@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
+using Mizan.Models;
 
 namespace Mizan.Services
 {
@@ -53,6 +54,9 @@ namespace Mizan.Services
                 // Günü gelen tekrar eden işlemleri otomatik kontrol et
                 await tekrarService.GünüGelenleriIsleAsync(null, cancellationToken);
 
+                // 3 gün içinde günü gelecek tekrar eden ödemeler ve %80'i aşan bütçe limitleri için uygulama içi bildirim üret
+                await FinansBildirimleriniKontrolEtAsync(db, tekrarService, cancellationToken);
+
                 var simdi = DateTime.Now;
                 var bekleyenler = await db.Gorevler
                     .Include(g => g.Kullanici)
@@ -70,6 +74,30 @@ namespace Mizan.Services
 
                 foreach (var gorev in bekleyenler)
                 {
+                    // Uygulama içi bildirim (SMTP boş olsa bile her zaman oluşturulur)
+                    var bildirimBaslik = $"Hatırlatma: {gorev.Baslik}";
+                    bool bildirimVar = await db.Bildirimler.AnyAsync(b =>
+                        b.KullaniciId == gorev.KullaniciId &&
+                        b.Tur == "Hatirlatma" &&
+                        b.Baslik == bildirimBaslik &&
+                        b.OlusturmaTarihi >= DateTime.Today,
+                        cancellationToken);
+
+                    if (!bildirimVar)
+                    {
+                        db.Bildirimler.Add(new Bildirim
+                        {
+                            Baslik = bildirimBaslik,
+                            Mesaj = string.IsNullOrWhiteSpace(gorev.Aciklama)
+                                ? "Planladığın görevin hatırlatma zamanı geldi."
+                                : gorev.Aciklama,
+                            Tur = "Hatirlatma",
+                            OkunduMu = false,
+                            OlusturmaTarihi = DateTime.Now,
+                            IlgiliUrl = $"/Gorev/Duzenle/{gorev.Id}",
+                            KullaniciId = gorev.KullaniciId
+                        });
+                    }
                     var kullaniciEmail = gorev.Kullanici?.Email;
                     if (string.IsNullOrWhiteSpace(kullaniciEmail))
                     {
@@ -118,6 +146,108 @@ namespace Mizan.Services
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Hatırlatma kontrolü sırasında beklenmeyen bir hata oluştu.");
+            }
+        }
+
+        private static async Task FinansBildirimleriniKontrolEtAsync(
+            MizanDbContext db,
+            ITekrarEdenIslemService tekrarService,
+            CancellationToken cancellationToken)
+        {
+            var bugun = DateTime.Today;
+            var ayBasi = new DateTime(bugun.Year, bugun.Month, 1);
+            var sonrakiAyBasi = ayBasi.AddMonths(1);
+            bool degisiklikVar = false;
+
+            // 1. 3 gün içinde günü gelecek tekrar eden ödemeler
+            var tekrarEdenler = await db.TekrarEdenIslemler
+                .AsNoTracking()
+                .Where(t => t.Durum == 1 && t.AktifMi && t.IslemTuru != "Gelir")
+                .ToListAsync(cancellationToken);
+
+            foreach (var t in tekrarEdenler)
+            {
+                var sonrakiTarih = tekrarService.SonrakiTarihiHesapla(t, bugun);
+                var kalanGun = (sonrakiTarih - bugun).Days;
+                if (kalanGun >= 0 && kalanGun <= 3)
+                {
+                    var baslik = $"Yaklaşan Ödeme: {t.Baslik}";
+                    bool mevcut = await db.Bildirimler.AnyAsync(b =>
+                        b.KullaniciId == t.KullaniciId &&
+                        b.Tur == "TekrarEden" &&
+                        b.Baslik == baslik &&
+                        b.OlusturmaTarihi >= ayBasi,
+                        cancellationToken);
+
+                    if (!mevcut)
+                    {
+                        var gunMetin = kalanGun == 0 ? "bugün" : $"{kalanGun} gün içinde";
+                        db.Bildirimler.Add(new Bildirim
+                        {
+                            Baslik = baslik,
+                            Mesaj = $"{t.Tutar:N0} ₺ tutarındaki sabit ödemen {gunMetin} gerçekleşecek.",
+                            Tur = "TekrarEden",
+                            OkunduMu = false,
+                            OlusturmaTarihi = DateTime.Now,
+                            IlgiliUrl = "/Harcama/Index?tab=tekrar",
+                            KullaniciId = t.KullaniciId
+                        });
+                        degisiklikVar = true;
+                    }
+                }
+            }
+
+            // 2. %80'i aşan aylık kategori bütçe limitleri
+            var limitliKategoriler = await db.Kategoriler
+                .AsNoTracking()
+                .Where(k => k.Tur == "Harcama" && k.Durum == 1 && k.AylikButceLimiti != null && k.AylikButceLimiti > 0)
+                .ToListAsync(cancellationToken);
+
+            if (limitliKategoriler.Count > 0)
+            {
+                var giderGruplari = await db.Harcamalar
+                    .AsNoTracking()
+                    .Where(h => h.Durum == 1 && h.IslemTuru != "Gelir" && h.KategoriId != null && h.Tarih >= ayBasi && h.Tarih < sonrakiAyBasi)
+                    .GroupBy(h => new { h.KullaniciId, KategoriId = h.KategoriId!.Value })
+                    .Select(g => new { g.Key.KullaniciId, g.Key.KategoriId, Toplam = g.Sum(x => x.Tutar) })
+                    .ToListAsync(cancellationToken);
+
+                var katMap = limitliKategoriler.ToDictionary(k => k.Id);
+                foreach (var g in giderGruplari)
+                {
+                    if (!katMap.TryGetValue(g.KategoriId, out var kat) || !kat.AylikButceLimiti.HasValue) continue;
+                    var oran = (int)Math.Round(g.Toplam * 100m / kat.AylikButceLimiti.Value);
+                    if (oran >= 80)
+                    {
+                        var baslik = $"Bütçe Uyarısı: {kat.KategoriAdi}";
+                        bool mevcut = await db.Bildirimler.AnyAsync(b =>
+                            b.KullaniciId == g.KullaniciId &&
+                            b.Tur == "Butce" &&
+                            b.Baslik == baslik &&
+                            b.OlusturmaTarihi >= ayBasi,
+                            cancellationToken);
+
+                        if (!mevcut)
+                        {
+                            db.Bildirimler.Add(new Bildirim
+                            {
+                                Baslik = baslik,
+                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {kat.AylikButceLimiti.Value:N0} ₺).",
+                                Tur = "Butce",
+                                OkunduMu = false,
+                                OlusturmaTarihi = DateTime.Now,
+                                IlgiliUrl = "/Harcama/Index?tab=butce",
+                                KullaniciId = g.KullaniciId
+                            });
+                            degisiklikVar = true;
+                        }
+                    }
+                }
+            }
+
+            if (degisiklikVar)
+            {
+                await db.SaveChangesAsync(cancellationToken);
             }
         }
     }

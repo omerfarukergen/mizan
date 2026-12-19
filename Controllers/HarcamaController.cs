@@ -61,12 +61,125 @@ namespace Mizan.Controllers
             // Bu ay gelir / gider özeti
             var buAyKayitlar = await _context.Harcamalar
                 .AsNoTracking()
+                .Include(h => h.Kategori)
                 .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.Tarih >= ayBasi && h.Tarih < sonrakiAyBasi)
-                .Select(h => new { h.IslemTuru, h.Tutar, h.KategoriId })
+                .ToListAsync();
+
+            var gecenAyBasi = ayBasi.AddMonths(-1);
+            var gecenAyGiderler = await _context.Harcamalar
+                .AsNoTracking()
+                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.IslemTuru != "Gelir" && h.Tarih >= gecenAyBasi && h.Tarih < ayBasi)
+                .Select(h => new { h.KategoriId, h.Tutar })
                 .ToListAsync();
 
             var buAyGelir = buAyKayitlar.Where(x => x.IslemTuru == "Gelir").Sum(x => x.Tutar);
             var buAyGider = buAyKayitlar.Where(x => x.IslemTuru != "Gelir").Sum(x => x.Tutar);
+
+            // V4: Kategori Dağılım Tablosu & Donut Chart (Bu Ay vs Geçen Ay)
+            var gecenAyKatMap = gecenAyGiderler
+                .GroupBy(x => x.KategoriId ?? 0)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Tutar));
+
+            var kategoriDagilimTablosu = buAyKayitlar
+                .Where(x => x.IslemTuru != "Gelir")
+                .GroupBy(x => new
+                {
+                    KatId = x.KategoriId ?? 0,
+                    Ad = x.Kategori?.KategoriAdi ?? "Diğer",
+                    Ikon = x.Kategori?.Ikon ?? "🏷️",
+                    Renk = x.Kategori?.Renk ?? "#94a3b8"
+                })
+                .Select(g =>
+                {
+                    var buAyTutar = g.Sum(x => x.Tutar);
+                    var gecenAyTutar = gecenAyKatMap.GetValueOrDefault(g.Key.KatId);
+                    int? degisim = gecenAyTutar > 0
+                        ? (int)Math.Round((buAyTutar - gecenAyTutar) * 100m / gecenAyTutar)
+                        : null;
+                    return new KategoriDagilimSatirDto
+                    {
+                        KategoriAdi = g.Key.Ad,
+                        Ikon = g.Key.Ikon,
+                        Renk = g.Key.Renk,
+                        IslemAdedi = g.Count(),
+                        BuAyTutar = buAyTutar,
+                        GecenAyTutar = gecenAyTutar,
+                        PayYuzde = buAyGider > 0 ? (int)Math.Round(buAyTutar * 100m / buAyGider) : 0,
+                        DegisimYuzde = degisim
+                    };
+                })
+                .OrderByDescending(x => x.BuAyTutar)
+                .ToList();
+
+            // V4: En Sık Harcamalar (İlk 4)
+            var gecmisGiderler = await _context.Harcamalar
+                .AsNoTracking()
+                .Include(h => h.Kategori)
+                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.IslemTuru != "Gelir")
+                .OrderByDescending(h => h.Tarih)
+                .ThenByDescending(h => h.Id)
+                .Take(100)
+                .ToListAsync();
+
+            var sikHarcamalar = gecmisGiderler
+                .GroupBy(h => h.Baslik.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Select(g =>
+                {
+                    var son = g.First();
+                    return new SikHarcamaDto
+                    {
+                        Baslik = son.Baslik,
+                        KategoriId = son.KategoriId,
+                        SonTutar = son.Tutar,
+                        Ikon = !string.IsNullOrWhiteSpace(son.Ikon) ? son.Ikon : (son.Kategori?.Ikon ?? "🏷️"),
+                        Frekans = g.Count()
+                    };
+                })
+                .OrderByDescending(x => x.Frekans)
+                .ThenByDescending(x => x.SonTutar)
+                .Take(4)
+                .ToList();
+
+            // V4: "Sıfır Harcama Günü" Isı Haritası
+            int ayGunSayisi = DateTime.DaysInMonth(bugun.Year, bugun.Month);
+            var gunlukGiderMap = buAyKayitlar
+                .Where(x => x.IslemTuru != "Gelir")
+                .GroupBy(x => x.Tarih.Date)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Tutar));
+
+            var harcamaYapilanGunler = gunlukGiderMap.Values.Where(v => v > 0).ToList();
+            decimal gunlukOrtalama = harcamaYapilanGunler.Count > 0 ? harcamaYapilanGunler.Average() : 0m;
+
+            var isiHaritasi = new List<HarcamaIsiGunDto>();
+            int sifirGunSayisi = 0;
+
+            for (int d = 1; d <= ayGunSayisi; d++)
+            {
+                var tarih = new DateTime(bugun.Year, bugun.Month, d);
+                if (tarih > bugun)
+                {
+                    isiHaritasi.Add(new HarcamaIsiGunDto { Tarih = tarih, ToplamGider = 0m, Seviye = "future" });
+                }
+                else
+                {
+                    var tutar = gunlukGiderMap.GetValueOrDefault(tarih);
+                    string seviye;
+                    if (tutar == 0m)
+                    {
+                        seviye = "zero";
+                        sifirGunSayisi++;
+                    }
+                    else if (tutar <= gunlukOrtalama)
+                    {
+                        seviye = "low";
+                    }
+                    else
+                    {
+                        seviye = "high";
+                    }
+                    isiHaritasi.Add(new HarcamaIsiGunDto { Tarih = tarih, ToplamGider = tutar, Seviye = seviye });
+                }
+            }
 
             // 1. Sekme: İşlemler listesi + filtreler
             var sorgu = _context.Harcamalar
@@ -189,7 +302,11 @@ namespace Mizan.Controllers
                 SabitAylikGider = sabitAylikGider,
                 TumFinansKategorileri = tumFinansKategorileri,
                 KategoriButceleri = kategoriButceleri,
-                Hedefler = hedefler
+                Hedefler = hedefler,
+                KategoriDagilimTablosu = kategoriDagilimTablosu,
+                SikHarcamalar = sikHarcamalar,
+                SifirHarcamaHaritasi = isiHaritasi,
+                SifirHarcamaGunSayisi = sifirGunSayisi
             };
 
             ViewBag.IslemTuru = islemTuru;
@@ -340,6 +457,7 @@ namespace Mizan.Controllers
 
             mevcut.Baslik = model.Baslik.Trim();
             mevcut.IslemTuru = model.IslemTuru == "Gelir" ? "Gelir" : "Gider";
+            mevcut.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? null : model.Ikon.Trim();
             mevcut.Tutar = model.Tutar;
             mevcut.Tarih = model.Tarih;
             mevcut.KategoriId = model.KategoriId;
@@ -365,6 +483,31 @@ namespace Mizan.Controllers
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        public async Task<JsonResult> HizliTekrarEkle([FromBody] HizliTekrarHarcamaRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Baslik) || request.Tutar <= 0)
+                return Json(new { success = false, message = "Geçersiz harcama." });
+
+            var kullaniciId = AktifKullaniciId;
+            var harcama = new Harcama
+            {
+                Baslik = request.Baslik.Trim(),
+                Tutar = request.Tutar,
+                IslemTuru = "Gider",
+                Ikon = string.IsNullOrWhiteSpace(request.Ikon) ? null : request.Ikon.Trim(),
+                Tarih = DateTime.Today,
+                KategoriId = request.KategoriId,
+                KullaniciId = kullaniciId,
+                Durum = 1
+            };
+
+            _context.Harcamalar.Add(harcama);
+            await _context.SaveChangesAsync();
+
+            return Json(new { success = true, id = harcama.Id, baslik = harcama.Baslik, tutar = harcama.Tutar });
         }
 
         // ==================== TEKRAR EDEN İŞLEMLER ====================
@@ -553,5 +696,13 @@ namespace Mizan.Controllers
     {
         public int Id { get; set; }
         public decimal Tutar { get; set; }
+    }
+
+    public class HizliTekrarHarcamaRequest
+    {
+        public string Baslik { get; set; } = string.Empty;
+        public decimal Tutar { get; set; }
+        public int? KategoriId { get; set; }
+        public string? Ikon { get; set; }
     }
 }

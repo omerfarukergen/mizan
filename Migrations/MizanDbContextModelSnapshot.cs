@@ -241,6 +241,144 @@ namespace Mizan.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mizan.Models.AltGorev", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Baslik")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("GorevId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sira")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TamamlandiMi")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GorevId");
+
+                    b.ToTable("AltGorevler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Baslik = "Mimari diyagramı slayt 3'e ekle",
+                            GorevId = 1,
+                            Sira = 1,
+                            TamamlandiMi = true
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Baslik = "Canlı demo akışını 1 kez prova et",
+                            GorevId = 1,
+                            Sira = 2,
+                            TamamlandiMi = false
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Baslik = "Sonuç ve soru-cevap slaytını düzenle",
+                            GorevId = 1,
+                            Sira = 3,
+                            TamamlandiMi = false
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Baslik = "EF Core migration komutlarını özetle",
+                            GorevId = 2,
+                            Sira = 1,
+                            TamamlandiMi = true
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Baslik = "SQL Server yedekleme adımlarını not al",
+                            GorevId = 2,
+                            Sira = 2,
+                            TamamlandiMi = false
+                        });
+                });
+
+            modelBuilder.Entity("Mizan.Models.Bildirim", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Baslik")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("IlgiliUrl")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Mesaj")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("OkunduMu")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("OlusturmaTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Tur")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.ToTable("Bildirimler");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Baslik = "Mizan Bildirim Merkezi Hazır",
+                            IlgiliUrl = "/Ajanda/Index",
+                            KullaniciId = 1,
+                            Mesaj = "Görev hatırlatmaları, bütçe uyarıları ve yaklaşan sabit ödemelerin burada görünecek.",
+                            OkunduMu = false,
+                            OlusturmaTarihi = new DateTime(2026, 12, 19, 9, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tur = "Sistem"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Baslik = "Mizan'a Hoş Geldin",
+                            IlgiliUrl = "/Ajanda/Index",
+                            KullaniciId = 2,
+                            Mesaj = "Bildirim zilinden hatırlatmalarını ve odak uyarılarını takip edebilirsin.",
+                            OkunduMu = false,
+                            OlusturmaTarihi = new DateTime(2026, 12, 19, 9, 0, 0, 0, DateTimeKind.Unspecified),
+                            Tur = "Sistem"
+                        });
+                });
+
             modelBuilder.Entity("Mizan.Models.FinansHedef", b =>
                 {
                     b.Property<int>("Id")
@@ -401,6 +539,9 @@ namespace Mizan.Migrations
                     b.Property<bool>("MailGonderildiMi")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("NotKaydiId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Oncelik")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -417,6 +558,8 @@ namespace Mizan.Migrations
                     b.HasIndex("KategoriId");
 
                     b.HasIndex("KullaniciId");
+
+                    b.HasIndex("NotKaydiId");
 
                     b.ToTable("Gorevler");
 
@@ -541,6 +684,10 @@ namespace Mizan.Migrations
                     b.Property<string>("FisResmiYolu")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Ikon")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("IslemTuru")
                         .IsRequired()
@@ -679,10 +826,18 @@ namespace Mizan.Migrations
                     b.Property<int>("Durum")
                         .HasColumnType("int");
 
+                    b.Property<string>("Ikon")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("KategoriAdi")
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Renk")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("Tur")
                         .IsRequired()
@@ -698,42 +853,54 @@ namespace Mizan.Migrations
                         {
                             Id = 1,
                             Durum = 1,
+                            Ikon = "📚",
                             KategoriAdi = "Ders Notları",
+                            Renk = "#60a5fa",
                             Tur = "Not"
                         },
                         new
                         {
                             Id = 2,
                             Durum = 1,
+                            Ikon = "💡",
                             KategoriAdi = "Fikirler",
+                            Renk = "#fbbf24",
                             Tur = "Not"
                         },
                         new
                         {
                             Id = 3,
                             Durum = 1,
+                            Ikon = "🌿",
                             KategoriAdi = "Kişisel",
+                            Renk = "#34d399",
                             Tur = "Not"
                         },
                         new
                         {
                             Id = 4,
                             Durum = 1,
+                            Ikon = "🎓",
                             KategoriAdi = "Okul",
+                            Renk = "#60a5fa",
                             Tur = "Gorev"
                         },
                         new
                         {
                             Id = 5,
                             Durum = 1,
+                            Ikon = "🌿",
                             KategoriAdi = "Kişisel",
+                            Renk = "#34d399",
                             Tur = "Gorev"
                         },
                         new
                         {
                             Id = 6,
                             Durum = 1,
+                            Ikon = "💻",
                             KategoriAdi = "Proje",
+                            Renk = "#a78bfa",
                             Tur = "Gorev"
                         },
                         new
@@ -741,7 +908,9 @@ namespace Mizan.Migrations
                             Id = 7,
                             AylikButceLimiti = 3000m,
                             Durum = 1,
+                            Ikon = "☕",
                             KategoriAdi = "Yeme-İçme",
+                            Renk = "#fbbf24",
                             Tur = "Harcama"
                         },
                         new
@@ -749,7 +918,9 @@ namespace Mizan.Migrations
                             Id = 8,
                             AylikButceLimiti = 1200m,
                             Durum = 1,
+                            Ikon = "🚌",
                             KategoriAdi = "Ulaşım",
+                            Renk = "#60a5fa",
                             Tur = "Harcama"
                         },
                         new
@@ -757,7 +928,9 @@ namespace Mizan.Migrations
                             Id = 9,
                             AylikButceLimiti = 1500m,
                             Durum = 1,
+                            Ikon = "📚",
                             KategoriAdi = "Eğitim",
+                            Renk = "#a78bfa",
                             Tur = "Harcama"
                         },
                         new
@@ -765,35 +938,45 @@ namespace Mizan.Migrations
                             Id = 10,
                             AylikButceLimiti = 1000m,
                             Durum = 1,
+                            Ikon = "🏷️",
                             KategoriAdi = "Diğer",
+                            Renk = "#94a3b8",
                             Tur = "Harcama"
                         },
                         new
                         {
                             Id = 101,
                             Durum = 1,
+                            Ikon = "🎓",
                             KategoriAdi = "Burs",
+                            Renk = "#34d399",
                             Tur = "Gelir"
                         },
                         new
                         {
                             Id = 102,
                             Durum = 1,
+                            Ikon = "💰",
                             KategoriAdi = "Maaş",
+                            Renk = "#34d399",
                             Tur = "Gelir"
                         },
                         new
                         {
                             Id = 103,
                             Durum = 1,
+                            Ikon = "💼",
                             KategoriAdi = "Freelance",
+                            Renk = "#38bdf8",
                             Tur = "Gelir"
                         },
                         new
                         {
                             Id = 104,
                             Durum = 1,
+                            Ikon = "🎁",
                             KategoriAdi = "Harçlık",
+                            Renk = "#fbbf24",
                             Tur = "Gelir"
                         });
                 });
@@ -1207,6 +1390,86 @@ namespace Mizan.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mizan.Models.YerImi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Baslik")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("Durum")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ikon")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sira")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.ToTable("YerImleri");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Baslik = "GitHub",
+                            Durum = 1,
+                            Ikon = "💻",
+                            KullaniciId = 1,
+                            Sira = 1,
+                            Url = "https://github.com"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Baslik = "Ders Notları",
+                            Durum = 1,
+                            Ikon = "📚",
+                            KullaniciId = 1,
+                            Sira = 2,
+                            Url = "/Not/Index"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Baslik = "Takvim",
+                            Durum = 1,
+                            Ikon = "🎓",
+                            KullaniciId = 1,
+                            Sira = 3,
+                            Url = "/Takvim/Index"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Baslik = "GitHub",
+                            Durum = 1,
+                            Ikon = "💻",
+                            KullaniciId = 2,
+                            Sira = 1,
+                            Url = "https://github.com"
+                        });
+                });
+
             modelBuilder.Entity("Mizan.Models.AjandaMesaji", b =>
                 {
                     b.HasOne("Mizan.Models.Kullanici", "Kullanici")
@@ -1238,6 +1501,28 @@ namespace Mizan.Migrations
                         .IsRequired();
 
                     b.Navigation("Aliskanlik");
+                });
+
+            modelBuilder.Entity("Mizan.Models.AltGorev", b =>
+                {
+                    b.HasOne("Mizan.Models.Gorev", "Gorev")
+                        .WithMany("AltGorevler")
+                        .HasForeignKey("GorevId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Gorev");
+                });
+
+            modelBuilder.Entity("Mizan.Models.Bildirim", b =>
+                {
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany("Bildirimler")
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("Mizan.Models.FinansHedef", b =>
@@ -1275,9 +1560,16 @@ namespace Mizan.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Mizan.Models.NotKaydi", "NotKaydi")
+                        .WithMany()
+                        .HasForeignKey("NotKaydiId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.Navigation("Kategori");
 
                     b.Navigation("Kullanici");
+
+                    b.Navigation("NotKaydi");
                 });
 
             modelBuilder.Entity("Mizan.Models.GunSonuOzeti", b =>
@@ -1392,9 +1684,25 @@ namespace Mizan.Migrations
                     b.Navigation("Kullanici");
                 });
 
+            modelBuilder.Entity("Mizan.Models.YerImi", b =>
+                {
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany("YerImleri")
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Kullanici");
+                });
+
             modelBuilder.Entity("Mizan.Models.Aliskanlik", b =>
                 {
                     b.Navigation("Kayitlar");
+                });
+
+            modelBuilder.Entity("Mizan.Models.Gorev", b =>
+                {
+                    b.Navigation("AltGorevler");
                 });
 
             modelBuilder.Entity("Mizan.Models.Kategori", b =>
@@ -1414,6 +1722,8 @@ namespace Mizan.Migrations
 
                     b.Navigation("Aliskanliklar");
 
+                    b.Navigation("Bildirimler");
+
                     b.Navigation("FinansHedefleri");
 
                     b.Navigation("GelenKutusuKayitlari");
@@ -1431,6 +1741,8 @@ namespace Mizan.Migrations
                     b.Navigation("OnemliGunler");
 
                     b.Navigation("TekrarEdenIslemler");
+
+                    b.Navigation("YerImleri");
                 });
 
             modelBuilder.Entity("Mizan.Models.NotKaydi", b =>

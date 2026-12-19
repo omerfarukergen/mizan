@@ -23,6 +23,12 @@ namespace Mizan.Models.ViewModels
         // 3. Sekme: Bütçe & Hedefler
         public List<KategoriButceDurumDto> KategoriButceleri { get; set; } = new();
         public List<FinansHedef> Hedefler { get; set; } = new();
+
+        // V4: Donut + Kıyaslamalı Tablo, Sık Harcamalar, Sıfır Harcama Isı Haritası
+        public List<KategoriDagilimSatirDto> KategoriDagilimTablosu { get; set; } = new();
+        public List<SikHarcamaDto> SikHarcamalar { get; set; } = new();
+        public List<HarcamaIsiGunDto> SifirHarcamaHaritasi { get; set; } = new();
+        public int SifirHarcamaGunSayisi { get; set; }
     }
 
     public class TekrarEdenIslemKartDto

@@ -927,7 +927,7 @@
                 data.harcamalar.forEach(h => {
                     const t = Number(h.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     html += `<div class="mizan-list-item" style="padding:10px 14px;">
-                        <a href="/Harcama/Duzenle/${h.id}" style="font-size:13.5px;">${escapeHtmlV2(h.baslik)}</a>
+                        <a href="/Harcama/Duzenle/${h.id}" style="font-size:13.5px;">${escapeHtmlV2(h.ikon || '🏷️')} ${escapeHtmlV2(h.baslik)}</a>
                         <strong style="font-size:13px;">${t} ₺</strong>
                     </div>`;
                 });
@@ -1280,6 +1280,580 @@
     });
 
     function escapeHtmlV3(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+})();
+
+
+// ==================== V4 ÖZELLİKLERİ ====================
+(function () {
+    'use strict';
+
+    // 1. GÜNDÜZ / GECE TEMA GEÇİŞİ (Koyu Titanyum <-> Sıcak Kağıt)
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const themeToggleIcon = document.getElementById('themeToggleIcon');
+
+    function syncThemeIcon() {
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+        if (themeToggleIcon) themeToggleIcon.textContent = isLight ? '🌙' : '☀️';
+    }
+
+    if (themeToggleBtn) {
+        syncThemeIcon();
+        themeToggleBtn.addEventListener('click', () => {
+            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+            if (isLight) {
+                document.documentElement.removeAttribute('data-theme');
+                localStorage.setItem('mizan_theme', 'dark');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+                localStorage.setItem('mizan_theme', 'light');
+            }
+            syncThemeIcon();
+            if (window.mizanRenderDonutChart) window.mizanRenderDonutChart();
+        });
+    }
+
+    // 2. UYGULAMA İÇİ BİLDİRİM ZİLİ + TARAYICI BİLDİRİMİ
+    const notifToggleBtn = document.getElementById('notifToggleBtn');
+    const notifPanel = document.getElementById('notifPanel');
+    const notifBadge = document.getElementById('notifBadge');
+    const notifList = document.getElementById('notifList');
+    const notifMarkAllBtn = document.getElementById('notifMarkAllBtn');
+    const notifEnableBrowserBtn = document.getElementById('notifEnableBrowserBtn');
+    let lastUnreadCount = null;
+
+    function showDesktopNotif(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            try { new Notification(title, { body }); } catch { /* ignore */ }
+        }
+    }
+
+    async function fetchNotifications() {
+        if (!notifBadge || !notifList) return;
+        try {
+            const res = await fetch('/Bildirim/SonBildirimler');
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.success) return;
+
+            const count = data.okunmamisSayisi || 0;
+            notifBadge.textContent = String(count);
+            notifBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+
+            if (lastUnreadCount !== null && count > lastUnreadCount && data.bildirimler && data.bildirimler.length > 0) {
+                const newest = data.bildirimler[0];
+                showDesktopNotif(newest.baslik, newest.mesaj);
+            }
+            lastUnreadCount = count;
+
+            if (!data.bildirimler || data.bildirimler.length === 0) {
+                notifList.innerHTML = '<div class="empty-state" style="padding:18px;">Henüz bildirim yok.</div>';
+                return;
+            }
+
+            notifList.innerHTML = '';
+            data.bildirimler.forEach(b => {
+                const item = document.createElement('a');
+                item.href = b.ilgiliUrl || '/Ajanda/Index';
+                item.className = `notif-item ${b.okunduMu ? '' : 'unread'}`;
+                item.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:500;color:var(--text-primary);">
+                        <span>${escapeHtmlV4(b.baslik)}</span>
+                        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">${escapeHtmlV4(b.tarih)}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${escapeHtmlV4(b.mesaj)}</div>`;
+                item.addEventListener('click', () => {
+                    if (!b.okunduMu) {
+                        fetch(`/Bildirim/OkunduYap?id=${b.id}`, { method: 'POST' });
+                    }
+                });
+                notifList.appendChild(item);
+            });
+        } catch { /* ignore */ }
+    }
+
+    if (notifToggleBtn && notifPanel) {
+        notifToggleBtn.addEventListener('click', () => {
+            notifPanel.classList.toggle('open');
+            if (notifPanel.classList.contains('open')) fetchNotifications();
+        });
+
+        if (notifMarkAllBtn) {
+            notifMarkAllBtn.addEventListener('click', async () => {
+                await fetch('/Bildirim/TumunuOkunduYap', { method: 'POST' });
+                await fetchNotifications();
+            });
+        }
+
+        if (notifEnableBrowserBtn) {
+            notifEnableBrowserBtn.addEventListener('click', async () => {
+                if (!('Notification' in window)) {
+                    alert('Tarayıcınız masaüstü bildirimlerini desteklemiyor.');
+                    return;
+                }
+                const perm = await Notification.requestPermission();
+                if (perm === 'granted') {
+                    notifEnableBrowserBtn.textContent = '✓ İzin Açık';
+                    showDesktopNotif('Mizan Bildirimleri Aktif', 'Hatırlatma ve odak uyarıları masaüstüne düşecek.');
+                }
+            });
+        }
+
+        fetchNotifications();
+        setInterval(fetchNotifications, 60000);
+    }
+
+    // 3. ZEN TAM EKRAN ODAK MODU & WEB AUDIO API (ORTAM SESİ + ZİL)
+    const openZenModeBtn = document.getElementById('openZenModeBtn');
+    const closeZenModeBtn = document.getElementById('closeZenModeBtn');
+    const zenOverlay = document.getElementById('zenFocusOverlay');
+    const zenBigClock = document.getElementById('zenBigClock');
+    const zenTaskTitle = document.getElementById('zenTaskTitle');
+    const zenStartPauseBtn = document.getElementById('zenStartPauseBtn');
+    const zenFinishBtn = document.getElementById('zenFinishBtn');
+    const zenAmbientBtn = document.getElementById('zenAmbientBtn');
+
+    let audioCtx = null;
+    let ambientNode = null;
+    let ambientGain = null;
+    let ambientPlaying = false;
+
+    function toggleAmbientNoise() {
+        if (ambientPlaying) {
+            try { ambientNode?.stop(); } catch { }
+            ambientNode = null;
+            ambientPlaying = false;
+            if (zenAmbientBtn) zenAmbientBtn.textContent = '🌧️ Ortam Sesi: Kapalı';
+            return;
+        }
+
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!audioCtx) audioCtx = new Ctx();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const bufferSize = 2 * audioCtx.sampleRate;
+            const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            let lastOut = 0.0;
+            for (let i = 0; i < bufferSize; i++) {
+                const white = Math.random() * 2 - 1;
+                // Yumuşak yağmur / kahverengi gürültü filtresi
+                output[i] = (lastOut + (0.02 * white)) / 1.02;
+                lastOut = output[i];
+                output[i] *= 1.8;
+            }
+
+            const src = audioCtx.createBufferSource();
+            src.buffer = noiseBuffer;
+            src.loop = true;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 650;
+
+            const gain = audioCtx.createGain();
+            gain.gain.value = 0.14;
+
+            src.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            src.start(0);
+
+            ambientNode = src;
+            ambientGain = gain;
+            ambientPlaying = true;
+            if (zenAmbientBtn) zenAmbientBtn.textContent = '🌧️ Ortam Sesi: Açık';
+        } catch (err) {
+            console.error('Ortam sesi başlatılamadı:', err);
+        }
+    }
+
+    window.mizanPlayGentleChime = function () {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            const ctx = audioCtx || new Ctx();
+            if (ctx.state === 'suspended') ctx.resume();
+
+            const now = ctx.currentTime;
+            [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.18);
+                gain.gain.setValueAtTime(0.001, now + idx * 0.18);
+                gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.18 + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.18 + 1.1);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(now + idx * 0.18);
+                osc.stop(now + idx * 0.18 + 1.15);
+            });
+        } catch { /* ignore */ }
+    };
+
+    if (zenOverlay) {
+        function syncZenDisplay() {
+            const clockSrc = document.getElementById('focusClockText');
+            const taskSrc = document.getElementById('focusLinkedTaskTitle');
+            const startSrc = document.getElementById('focusStartPauseBtn');
+            const fbSrc = document.getElementById('focusFeedback');
+
+            if (zenBigClock && clockSrc) zenBigClock.textContent = clockSrc.textContent;
+            if (zenTaskTitle) {
+                const txt = taskSrc && taskSrc.textContent.trim() ? taskSrc.textContent.trim() : 'Derin Çalışma Oturumu';
+                zenTaskTitle.textContent = txt;
+            }
+            if (zenStartPauseBtn && startSrc) zenStartPauseBtn.textContent = startSrc.textContent;
+            const zenFb = document.getElementById('zenFeedback');
+            if (zenFb && fbSrc) zenFb.textContent = fbSrc.textContent;
+
+            if (clockSrc && clockSrc.textContent === '00:00' && fbSrc && fbSrc.textContent.includes('kaydedildi') && !zenOverlay.dataset.chimed) {
+                zenOverlay.dataset.chimed = '1';
+                window.mizanPlayGentleChime();
+                showDesktopNotif('Odak Oturumu Tamamlandı', 'Harika iş! Kısa bir mola verebilirsin.');
+            } else if (clockSrc && clockSrc.textContent !== '00:00') {
+                delete zenOverlay.dataset.chimed;
+            }
+        }
+
+        if (openZenModeBtn) {
+            openZenModeBtn.addEventListener('click', () => {
+                syncZenDisplay();
+                zenOverlay.classList.add('open');
+                const fp = document.getElementById('focusPanel');
+                if (fp) fp.classList.remove('open');
+            });
+        }
+
+        if (closeZenModeBtn) {
+            closeZenModeBtn.addEventListener('click', () => {
+                zenOverlay.classList.remove('open');
+                if (ambientPlaying) toggleAmbientNoise();
+            });
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && zenOverlay.classList.contains('open')) {
+                zenOverlay.classList.remove('open');
+                if (ambientPlaying) toggleAmbientNoise();
+            }
+        });
+
+        if (zenStartPauseBtn) {
+            zenStartPauseBtn.addEventListener('click', () => {
+                document.getElementById('focusStartPauseBtn')?.click();
+                setTimeout(syncZenDisplay, 50);
+            });
+        }
+
+        if (zenFinishBtn) {
+            zenFinishBtn.addEventListener('click', () => {
+                document.getElementById('focusFinishSaveBtn')?.click();
+                window.mizanPlayGentleChime();
+                setTimeout(syncZenDisplay, 200);
+            });
+        }
+
+        if (zenAmbientBtn) {
+            zenAmbientBtn.addEventListener('click', toggleAmbientNoise);
+        }
+
+        setInterval(syncZenDisplay, 500);
+    }
+
+    // 4. ALT GÖREVLER (SUBTASKS) AJAX
+    const subtaskAddForm = document.getElementById('subtaskAddForm');
+    const subtaskAddInput = document.getElementById('subtaskAddInput');
+    const subtaskList = document.getElementById('subtaskList');
+
+    if (subtaskAddForm && subtaskAddInput && subtaskList) {
+        subtaskAddForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const baslik = subtaskAddInput.value.trim();
+            const gorevId = Number(subtaskAddForm.getAttribute('data-gorev-id'));
+            if (!baslik) return;
+
+            const res = await fetch('/Gorev/AltGorevEkle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ gorevId, baslik })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const empty = subtaskList.querySelector('.empty-state');
+                if (empty) empty.remove();
+
+                const row = document.createElement('div');
+                row.setAttribute('data-subtask-item', data.id);
+                row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);';
+                row.innerHTML = `
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <button type="button" class="task-check-btn" data-toggle-subtask="${data.id}">✓</button>
+                        <span class="subtask-title" style="font-size:13.5px;">${escapeHtmlV4(data.baslik)}</span>
+                    </div>
+                    <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-delete-subtask="${data.id}">Sil</button>`;
+                subtaskList.appendChild(row);
+                subtaskAddInput.value = '';
+            }
+        });
+    }
+
+    document.addEventListener('click', async (e) => {
+        const toggleSub = e.target.closest('[data-toggle-subtask]');
+        if (toggleSub) {
+            const id = toggleSub.getAttribute('data-toggle-subtask');
+            const res = await fetch(`/Gorev/AltGorevToggle?id=${encodeURIComponent(id)}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                toggleSub.classList.toggle('checked', data.tamamlandiMi);
+                const item = toggleSub.closest('[data-subtask-item]');
+                const title = item?.querySelector('.subtask-title');
+                if (title) {
+                    title.classList.toggle('task-title', data.tamamlandiMi);
+                    title.classList.toggle('completed', data.tamamlandiMi);
+                }
+                const prog = document.querySelector(`[data-subtask-progress="${data.gorevId}"]`);
+                if (prog && data.toplam > 0) {
+                    const pct = Math.round(data.tamamlanan * 100 / data.toplam);
+                    prog.innerHTML = `<span>${data.tamamlanan}/${data.toplam}</span><span class="subtask-mini-bar"><span class="subtask-mini-fill" style="width:${pct}%;"></span></span>`;
+                }
+            }
+            return;
+        }
+
+        const delSub = e.target.closest('[data-delete-subtask]');
+        if (delSub) {
+            const id = delSub.getAttribute('data-delete-subtask');
+            const res = await fetch(`/Gorev/AltGorevSil?id=${encodeURIComponent(id)}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.success) {
+                delSub.closest('[data-subtask-item]')?.remove();
+            }
+        }
+    });
+
+    // 5. NOT ŞABLONLARI & NOTA GÖREV EKLEME
+    const templates = {
+        ders: {
+            baslik: 'Ders Notu — [Konu Adı]',
+            icerik: '## Temel Kavramlar\n- \n\n## Önemli Noktalar & Örnekler\n- \n\n## Tekrar Edilecek Sorular\n- [ ] '
+        },
+        proje: {
+            baslik: 'Proje / Toplantı Planı — [Başlık]',
+            icerik: '## Amaç ve Kapsam\n\n## Alınan Kararlar\n- \n\n## Aksiyon Adımları\n- [ ] \n- [ ] '
+        },
+        haftalik: {
+            baslik: 'Haftalık Değerlendirme',
+            icerik: '## Bu Hafta Neler İyi Gitti?\n- \n\n## Zorlandığım Noktalar\n- \n\n## Gelecek Haftanın 3 Ana Odağı\n1. \n2. \n3. '
+        }
+    };
+
+    document.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-note-template]');
+        if (!btn) return;
+        const key = btn.getAttribute('data-note-template');
+        const tpl = templates[key];
+        if (!tpl) return;
+        const bInput = document.getElementById('notBaslikInput');
+        const iInput = document.getElementById('notIcerikInput');
+        if (bInput && !bInput.value.trim()) bInput.value = tpl.baslik;
+        if (iInput) iInput.value = tpl.icerik;
+    });
+
+    const noteLinkTaskForm = document.getElementById('noteLinkTaskForm');
+    const noteLinkTaskInput = document.getElementById('noteLinkTaskInput');
+    const noteLinkedTasksList = document.getElementById('noteLinkedTasksList');
+
+    if (noteLinkTaskForm && noteLinkTaskInput && noteLinkedTasksList) {
+        noteLinkTaskForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const baslik = noteLinkTaskInput.value.trim();
+            const notKaydiId = Number(noteLinkTaskForm.getAttribute('data-not-id'));
+            if (!baslik) return;
+
+            const res = await fetch('/Not/NotaGorevEkle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ notKaydiId, baslik })
+            });
+            const data = await res.json();
+            if (data.success) {
+                const empty = noteLinkedTasksList.querySelector('.empty-state');
+                if (empty) empty.remove();
+
+                const row = document.createElement('div');
+                row.className = 'mizan-list-item';
+                row.setAttribute('data-gorev-row', data.id);
+                row.style.padding = '10px 14px';
+                row.innerHTML = `
+                    <div style="display:flex;align-items:center;gap:10px;">
+                        <button type="button" class="task-check-btn" data-toggle-gorev="${data.id}">✓</button>
+                        <a href="/Gorev/Duzenle/${data.id}" class="task-title" style="font-size:13.5px;">${escapeHtmlV4(data.baslik)}</a>
+                    </div>
+                    <span class="mizan-badge badge-muted">Orta</span>`;
+                noteLinkedTasksList.prepend(row);
+                noteLinkTaskInput.value = '';
+            }
+        });
+    }
+
+    // 6. HIZLI LİNKLER (YER İMLERİ) AJAX
+    const openYerImiBtn = document.getElementById('openYerImiModalBtn');
+    const yerImiModal = document.getElementById('yerImiModal');
+    const yerImiForm = document.getElementById('yerImiForm');
+    const quickLinksBar = document.getElementById('quickLinksBar');
+
+    if (openYerImiBtn && yerImiModal) {
+        openYerImiBtn.addEventListener('click', () => yerImiModal.classList.add('open'));
+        yerImiModal.addEventListener('click', (e) => {
+            if (e.target === yerImiModal || e.target.closest('[data-close-yerimi]')) {
+                yerImiModal.classList.remove('open');
+            }
+        });
+
+        if (yerImiForm && quickLinksBar) {
+            yerImiForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const baslik = document.getElementById('yerImiBaslik')?.value.trim();
+                const url = document.getElementById('yerImiUrl')?.value.trim();
+                const ikon = document.getElementById('yerImiIkon')?.value.trim() || '🔗';
+                if (!baslik || !url) return;
+
+                const res = await fetch('/YerImi/Ekle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ baslik, url, ikon })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    const harici = data.url.startsWith('http');
+                    const chip = document.createElement('span');
+                    chip.className = 'quick-link-chip';
+                    chip.setAttribute('data-yerimi-id', data.id);
+                    chip.innerHTML = `
+                        <a href="${escapeHtmlV4(data.url)}" target="${harici ? '_blank' : '_self'}" style="display:inline-flex;align-items:center;gap:5px;">
+                            <span>${escapeHtmlV4(data.ikon)}</span>
+                            <span>${escapeHtmlV4(data.baslik)}</span>
+                        </a>
+                        <button type="button" class="quick-link-del" data-delete-yerimi="${data.id}" title="Kaldır">✕</button>`;
+                    quickLinksBar.insertBefore(chip, openYerImiBtn);
+                    yerImiForm.reset();
+                    yerImiModal.classList.remove('open');
+                }
+            });
+        }
+    }
+
+    document.addEventListener('click', async (e) => {
+        const del = e.target.closest('[data-delete-yerimi]');
+        if (!del) return;
+        const id = del.getAttribute('data-delete-yerimi');
+        const res = await fetch(`/YerImi/Sil?id=${encodeURIComponent(id)}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) del.closest('[data-yerimi-id]')?.remove();
+    });
+
+    // 7. SEMBOL SEÇİCİ (ICON PICKER)
+    document.addEventListener('click', (e) => {
+        const pick = e.target.closest('[data-pick-icon]');
+        if (!pick) return;
+        const grid = pick.closest('[data-icon-picker]');
+        const targetId = grid?.getAttribute('data-icon-picker');
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (input) input.value = pick.getAttribute('data-pick-icon');
+        grid?.querySelectorAll('.icon-pick-btn').forEach(b => b.classList.remove('selected'));
+        pick.classList.add('selected');
+    });
+
+    // 8. TEK TIKLA "SIK HARCAMALAR" AJAX
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-freq-add]');
+        if (!btn) return;
+        btn.disabled = true;
+        const baslik = btn.getAttribute('data-baslik');
+        const tutar = Number(btn.getAttribute('data-tutar'));
+        const katRaw = btn.getAttribute('data-kategori-id');
+        const kategoriId = katRaw ? Number(katRaw) : null;
+        const ikon = btn.getAttribute('data-ikon');
+
+        try {
+            const res = await fetch('/Harcama/HizliTekrarEkle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ baslik, tutar, kategoriId, ikon })
+            });
+            const data = await res.json();
+            if (data.success) {
+                window.location.reload();
+            } else {
+                btn.disabled = false;
+            }
+        } catch {
+            btn.disabled = false;
+        }
+    });
+
+    // 9. CHART.JS HALKA GRAFİK (DONUT CHART)
+    let donutInstance = null;
+    window.mizanRenderDonutChart = function () {
+        const canvas = document.getElementById('mizanDonutChart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        const raw = canvas.getAttribute('data-chart');
+        if (!raw) return;
+        let items = [];
+        try { items = JSON.parse(raw); } catch { return; }
+        if (!items.length) return;
+
+        if (donutInstance) donutInstance.destroy();
+        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+        donutInstance = new Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: items.map(x => x.label),
+                datasets: [{
+                    data: items.map(x => x.value),
+                    backgroundColor: items.map(x => x.color || '#94a3b8'),
+                    borderColor: isLight ? '#ffffff' : '#1c1c20',
+                    borderWidth: 3,
+                    hoverOffset: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: true,
+                cutout: '72%',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: isLight ? '#1f2937' : '#27272a',
+                        titleColor: '#f4f4f5',
+                        bodyColor: '#f4f4f5',
+                        callbacks: {
+                            label: (ctx) => {
+                                const item = items[ctx.dataIndex];
+                                const t = Number(item.value).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
+                                return ` ${t} ₺ (%${item.pay})`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    };
+
+    window.addEventListener('load', () => {
+        if (window.mizanRenderDonutChart) window.mizanRenderDonutChart();
+    });
+
+    function escapeHtmlV4(str) {
         return String(str ?? '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')

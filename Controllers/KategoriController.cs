@@ -51,6 +51,8 @@ namespace Mizan.Controllers
             }
 
             model.KategoriAdi = model.KategoriAdi.Trim();
+            model.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? "🏷️" : model.Ikon.Trim();
+            model.Renk = string.IsNullOrWhiteSpace(model.Renk) ? "#71717a" : model.Renk.Trim();
             model.Durum = 1;
 
             _context.Kategoriler.Add(model);
@@ -94,6 +96,8 @@ namespace Mizan.Controllers
 
             mevcut.KategoriAdi = model.KategoriAdi.Trim();
             mevcut.Tur = model.Tur;
+            mevcut.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? "🏷️" : model.Ikon.Trim();
+            mevcut.Renk = string.IsNullOrWhiteSpace(model.Renk) ? "#71717a" : model.Renk.Trim();
             mevcut.AylikButceLimiti = model.Tur == "Harcama" ? model.AylikButceLimiti : null;
             mevcut.Durum = model.Durum;
 

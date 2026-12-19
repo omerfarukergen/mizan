@@ -58,6 +58,17 @@
                 </div>
             </div>
 
+            <div class="mizan-form-group">
+                <label asp-for="Ikon" class="mizan-label">Sembol Seç (Boş bırakılırsa kategori ikonu kullanılır)</label>
+                <input asp-for="Ikon" id="iconPickerInput" class="mizan-input" placeholder="Opsiyonel sembol..." style="max-width:160px;" />
+                <div class="icon-picker-grid" data-icon-picker="iconPickerInput">
+                    @foreach (var ic in new[] { "☕", "🍔", "🚌", "🏠", "📚", "💻", "🎬", "🛒", "💊", "⚡", "🎮", "✈️", "🎓", "💼", "💰", "🎁", "🏷️" })
+                    {
+                        <button type="button" class="icon-pick-btn @(Model.Ikon == ic ? "selected" : "")" data-pick-icon="@ic">@ic</button>
+                    }
+                </div>
+            </div>
+
             @if (!string.IsNullOrWhiteSpace(Model.FisResmiYolu))
             {
                 <div class="mizan-form-group">

@@ -143,8 +143,42 @@ namespace Mizan.Controllers
                 return NotFound();
             }
 
+            ViewBag.BagliGorevler = await _context.Gorevler
+                .AsNoTracking()
+                .Where(g => g.KullaniciId == AktifKullaniciId && g.Durum == 1 && g.NotKaydiId == id)
+                .OrderBy(g => g.TamamlandiMi)
+                .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
+                .ToListAsync();
+
             await KategorileriYukleAsync(notKaydi.KategoriId);
             return View(notKaydi);
+        }
+
+        [HttpPost]
+        public async Task<JsonResult> NotaGorevEkle([FromBody] NotaGorevRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.Baslik))
+                return Json(new { success = false, message = "Görev başlığı zorunludur." });
+
+            var kullaniciId = AktifKullaniciId;
+            var notVar = await _context.Notlar.AnyAsync(n => n.Id == request.NotKaydiId && n.KullaniciId == kullaniciId && n.Durum == 1);
+            if (!notVar) return Json(new { success = false, message = "Not bulunamadı." });
+
+            var gorev = new Gorev
+            {
+                Baslik = request.Baslik.Trim(),
+                SonTarih = DateTime.Today,
+                Oncelik = "Orta",
+                TamamlandiMi = false,
+                Durum = 1,
+                NotKaydiId = request.NotKaydiId,
+                KullaniciId = kullaniciId
+            };
+
+            _context.Gorevler.Add(gorev);
+            await _context.SaveChangesAsync();
+
+            return Json(new { success = true, id = gorev.Id, baslik = gorev.Baslik });
         }
 
         [HttpPost]
@@ -347,5 +381,11 @@ namespace Mizan.Controllers
 
             ViewBag.Kategoriler = new SelectList(kategoriler, "Id", "KategoriAdi", seciliId);
         }
+    }
+
+    public class NotaGorevRequest
+    {
+        public int NotKaydiId { get; set; }
+        public string Baslik { get; set; } = string.Empty;
     }
 }

@@ -14,6 +14,22 @@
         </div>
     </div>
 
+    <!-- Mizan Kişisel İçgörü Kartı -->
+    @if (Model.MizanIcgoruleri.Any())
+    {
+        <div class="insight-card">
+            <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--accent-emerald);">
+                ✦ Mizan İçgörüsü
+            </div>
+            <ul class="insight-list">
+                @foreach (var icgoru in Model.MizanIcgoruleri)
+                {
+                    <li>@icgoru</li>
+                }
+            </ul>
+        </div>
+    }
+
     <div class="stat-grid">
         <div class="stat-card">
             <div class="stat-label">Görev Tamamlama</div>

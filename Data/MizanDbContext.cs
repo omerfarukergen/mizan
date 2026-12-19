@@ -24,6 +24,9 @@ namespace Mizan.Data
         public DbSet<GelenKutusuKaydi> GelenKutusu => Set<GelenKutusuKaydi>();
         public DbSet<GunSonuOzeti> GunSonuOzetleri => Set<GunSonuOzeti>();
         public DbSet<OnemliGun> OnemliGunler => Set<OnemliGun>();
+        public DbSet<AltGorev> AltGorevler => Set<AltGorev>();
+        public DbSet<Bildirim> Bildirimler => Set<Bildirim>();
+        public DbSet<YerImi> YerImleri => Set<YerImi>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -65,6 +68,30 @@ namespace Mizan.Data
                 .HasOne(g => g.Kullanici)
                 .WithMany(u => u.Gorevler)
                 .HasForeignKey(g => g.KullaniciId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Gorev>()
+                .HasOne(g => g.NotKaydi)
+                .WithMany()
+                .HasForeignKey(g => g.NotKaydiId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<AltGorev>()
+                .HasOne(ag => ag.Gorev)
+                .WithMany(g => g.AltGorevler)
+                .HasForeignKey(ag => ag.GorevId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<Bildirim>()
+                .HasOne(b => b.Kullanici)
+                .WithMany(u => u.Bildirimler)
+                .HasForeignKey(b => b.KullaniciId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<YerImi>()
+                .HasOne(y => y.Kullanici)
+                .WithMany(u => u.YerImleri)
+                .HasForeignKey(y => y.KullaniciId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             modelBuilder.Entity<Harcama>()
@@ -188,21 +215,21 @@ namespace Mizan.Data
             );
 
             modelBuilder.Entity<Kategori>().HasData(
-                new Kategori { Id = 1, KategoriAdi = "Ders Notları", Tur = "Not", Durum = 1 },
-                new Kategori { Id = 2, KategoriAdi = "Fikirler", Tur = "Not", Durum = 1 },
-                new Kategori { Id = 3, KategoriAdi = "Kişisel", Tur = "Not", Durum = 1 },
-                new Kategori { Id = 4, KategoriAdi = "Okul", Tur = "Gorev", Durum = 1 },
-                new Kategori { Id = 5, KategoriAdi = "Kişisel", Tur = "Gorev", Durum = 1 },
-                new Kategori { Id = 6, KategoriAdi = "Proje", Tur = "Gorev", Durum = 1 },
-                new Kategori { Id = 7, KategoriAdi = "Yeme-İçme", Tur = "Harcama", AylikButceLimiti = 3000m, Durum = 1 },
-                new Kategori { Id = 8, KategoriAdi = "Ulaşım", Tur = "Harcama", AylikButceLimiti = 1200m, Durum = 1 },
-                new Kategori { Id = 9, KategoriAdi = "Eğitim", Tur = "Harcama", AylikButceLimiti = 1500m, Durum = 1 },
-                new Kategori { Id = 10, KategoriAdi = "Diğer", Tur = "Harcama", AylikButceLimiti = 1000m, Durum = 1 },
+                new Kategori { Id = 1, KategoriAdi = "Ders Notları", Tur = "Not", Ikon = "📚", Renk = "#60a5fa", Durum = 1 },
+                new Kategori { Id = 2, KategoriAdi = "Fikirler", Tur = "Not", Ikon = "💡", Renk = "#fbbf24", Durum = 1 },
+                new Kategori { Id = 3, KategoriAdi = "Kişisel", Tur = "Not", Ikon = "🌿", Renk = "#34d399", Durum = 1 },
+                new Kategori { Id = 4, KategoriAdi = "Okul", Tur = "Gorev", Ikon = "🎓", Renk = "#60a5fa", Durum = 1 },
+                new Kategori { Id = 5, KategoriAdi = "Kişisel", Tur = "Gorev", Ikon = "🌿", Renk = "#34d399", Durum = 1 },
+                new Kategori { Id = 6, KategoriAdi = "Proje", Tur = "Gorev", Ikon = "💻", Renk = "#a78bfa", Durum = 1 },
+                new Kategori { Id = 7, KategoriAdi = "Yeme-İçme", Tur = "Harcama", Ikon = "☕", Renk = "#fbbf24", AylikButceLimiti = 3000m, Durum = 1 },
+                new Kategori { Id = 8, KategoriAdi = "Ulaşım", Tur = "Harcama", Ikon = "🚌", Renk = "#60a5fa", AylikButceLimiti = 1200m, Durum = 1 },
+                new Kategori { Id = 9, KategoriAdi = "Eğitim", Tur = "Harcama", Ikon = "📚", Renk = "#a78bfa", AylikButceLimiti = 1500m, Durum = 1 },
+                new Kategori { Id = 10, KategoriAdi = "Diğer", Tur = "Harcama", Ikon = "🏷️", Renk = "#94a3b8", AylikButceLimiti = 1000m, Durum = 1 },
                 // Gelir kategorileri (mevcut kullanıcı kayıtlarıyla çakışmaması için 101+ ID)
-                new Kategori { Id = 101, KategoriAdi = "Burs", Tur = "Gelir", Durum = 1 },
-                new Kategori { Id = 102, KategoriAdi = "Maaş", Tur = "Gelir", Durum = 1 },
-                new Kategori { Id = 103, KategoriAdi = "Freelance", Tur = "Gelir", Durum = 1 },
-                new Kategori { Id = 104, KategoriAdi = "Harçlık", Tur = "Gelir", Durum = 1 }
+                new Kategori { Id = 101, KategoriAdi = "Burs", Tur = "Gelir", Ikon = "🎓", Renk = "#34d399", Durum = 1 },
+                new Kategori { Id = 102, KategoriAdi = "Maaş", Tur = "Gelir", Ikon = "💰", Renk = "#34d399", Durum = 1 },
+                new Kategori { Id = 103, KategoriAdi = "Freelance", Tur = "Gelir", Ikon = "💼", Renk = "#38bdf8", Durum = 1 },
+                new Kategori { Id = 104, KategoriAdi = "Harçlık", Tur = "Gelir", Ikon = "🎁", Renk = "#fbbf24", Durum = 1 }
             );
 
             modelBuilder.Entity<NotKaydi>().HasData(
@@ -317,6 +344,27 @@ namespace Mizan.Data
                 new OnemliGun { Id = 1, Baslik = "Web Programlama Teslimi", HedefTarih = baseDate.Date.AddDays(12), Aciklama = "Final proje sunumu ve rapor teslimi", SabitlendiMi = true, Durum = 1, KullaniciId = 1 },
                 new OnemliGun { Id = 2, Baslik = "Dönem Sonu Sınavları", HedefTarih = baseDate.Date.AddDays(24), Aciklama = "Sınav haftası başlangıcı", SabitlendiMi = true, Durum = 1, KullaniciId = 1 },
                 new OnemliGun { Id = 3, Baslik = "Staj Başvuru Son Günü", HedefTarih = baseDate.Date.AddDays(15), Aciklama = "CV ve portfolyo güncellemesi", SabitlendiMi = true, Durum = 1, KullaniciId = 2 }
+            );
+
+            // V4 Seed Data
+            modelBuilder.Entity<AltGorev>().HasData(
+                new AltGorev { Id = 1, Baslik = "Mimari diyagramı slayt 3'e ekle", TamamlandiMi = true, Sira = 1, GorevId = 1 },
+                new AltGorev { Id = 2, Baslik = "Canlı demo akışını 1 kez prova et", TamamlandiMi = false, Sira = 2, GorevId = 1 },
+                new AltGorev { Id = 3, Baslik = "Sonuç ve soru-cevap slaytını düzenle", TamamlandiMi = false, Sira = 3, GorevId = 1 },
+                new AltGorev { Id = 4, Baslik = "EF Core migration komutlarını özetle", TamamlandiMi = true, Sira = 1, GorevId = 2 },
+                new AltGorev { Id = 5, Baslik = "SQL Server yedekleme adımlarını not al", TamamlandiMi = false, Sira = 2, GorevId = 2 }
+            );
+
+            modelBuilder.Entity<Bildirim>().HasData(
+                new Bildirim { Id = 1, Baslik = "Mizan Bildirim Merkezi Hazır", Mesaj = "Görev hatırlatmaları, bütçe uyarıları ve yaklaşan sabit ödemelerin burada görünecek.", Tur = "Sistem", OkunduMu = false, OlusturmaTarihi = baseDate, IlgiliUrl = "/Ajanda/Index", KullaniciId = 1 },
+                new Bildirim { Id = 2, Baslik = "Mizan'a Hoş Geldin", Mesaj = "Bildirim zilinden hatırlatmalarını ve odak uyarılarını takip edebilirsin.", Tur = "Sistem", OkunduMu = false, OlusturmaTarihi = baseDate, IlgiliUrl = "/Ajanda/Index", KullaniciId = 2 }
+            );
+
+            modelBuilder.Entity<YerImi>().HasData(
+                new YerImi { Id = 1, Baslik = "GitHub", Url = "https://github.com", Ikon = "💻", Sira = 1, Durum = 1, KullaniciId = 1 },
+                new YerImi { Id = 2, Baslik = "Ders Notları", Url = "/Not/Index", Ikon = "📚", Sira = 2, Durum = 1, KullaniciId = 1 },
+                new YerImi { Id = 3, Baslik = "Takvim", Url = "/Takvim/Index", Ikon = "🎓", Sira = 3, Durum = 1, KullaniciId = 1 },
+                new YerImi { Id = 4, Baslik = "GitHub", Url = "https://github.com", Ikon = "💻", Sira = 1, Durum = 1, KullaniciId = 2 }
             );
         }
     }

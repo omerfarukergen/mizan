@@ -47,5 +47,7 @@ namespace Mizan.Models
         public ICollection<GelenKutusuKaydi> GelenKutusuKayitlari { get; set; } = new List<GelenKutusuKaydi>();
         public ICollection<GunSonuOzeti> GunSonuOzetleri { get; set; } = new List<GunSonuOzeti>();
         public ICollection<OnemliGun> OnemliGunler { get; set; } = new List<OnemliGun>();
+        public ICollection<Bildirim> Bildirimler { get; set; } = new List<Bildirim>();
+        public ICollection<YerImi> YerImleri { get; set; } = new List<YerImi>();
     }
 }

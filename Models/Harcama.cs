@@ -30,6 +30,10 @@ namespace Mizan.Models
         [Display(Name = "İşlem Türü")]
         public string IslemTuru { get; set; } = "Gider"; // "Gelir" veya "Gider"
 
+        [StringLength(20)]
+        [Display(Name = "Sembol / İkon")]
+        public string? Ikon { get; set; }
+
         [StringLength(500)]
         [Display(Name = "Fiş / Fatura Görseli")]
         public string? FisResmiYolu { get; set; }

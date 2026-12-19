@@ -54,6 +54,13 @@
             </div>
 
             <div class="mizan-form-group">
+                <label asp-for="NotKaydiId" class="mizan-label">İlgili Not (Opsiyonel)</label>
+                <select asp-for="NotKaydiId" asp-items="ViewBag.Notlar" class="mizan-select">
+                    <option value="">Not Bağlantısı Yok</option>
+                </select>
+            </div>
+
+            <div class="mizan-form-group">
                 <label asp-for="HatirlatmaZamani" class="mizan-label">E-Posta Hatırlatma Zamanı (Opsiyonel)</label>
                 <input asp-for="HatirlatmaZamani" type="datetime-local" value="@(Model.HatirlatmaZamani?.ToString("yyyy-MM-ddTHH:mm"))" class="mizan-input" />
                 @if (Model.MailGonderildiMi)
@@ -74,5 +81,37 @@
                 <button type="submit" class="btn-mizan btn-mizan-primary">Değişiklikleri Kaydet</button>
             </div>
         </form>
+    </div>
+
+    <!-- Alt Görevler (Subtasks) -->
+    <div class="mizan-card" style="margin-top:20px;">
+        <div style="font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:12px;">
+            Alt Görevler
+        </div>
+
+        <form id="subtaskAddForm" data-gorev-id="@Model.Id" style="display:flex;gap:8px;margin-bottom:14px;">
+            <input type="text" id="subtaskAddInput" class="mizan-input" placeholder="Yeni alt görev adımı ekle..." autocomplete="off" />
+            <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Ekle</button>
+        </form>
+
+        <div id="subtaskList" style="display:flex;flex-direction:column;gap:8px;">
+            @if (Model.AltGorevler != null && Model.AltGorevler.Any())
+            {
+                foreach (var alt in Model.AltGorevler)
+                {
+                    <div data-subtask-item="@alt.Id" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="button" class="task-check-btn @(alt.TamamlandiMi ? "checked" : "")" data-toggle-subtask="@alt.Id">✓</button>
+                            <span class="subtask-title @(alt.TamamlandiMi ? "task-title completed" : "")" style="font-size:13.5px;">@alt.Baslik</span>
+                        </div>
+                        <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-delete-subtask="@alt.Id">Sil</button>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-state" style="padding:14px 0;">Henüz alt görev eklenmemiş.</div>
+            }
+        </div>
     </div>
 </div>

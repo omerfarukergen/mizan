@@ -43,7 +43,13 @@ namespace Mizan.Models
         public int? KategoriId { get; set; }
         public Kategori? Kategori { get; set; }
 
+        [Display(Name = "İlgili Not")]
+        public int? NotKaydiId { get; set; }
+        public NotKaydi? NotKaydi { get; set; }
+
         public int KullaniciId { get; set; }
         public Kullanici? Kullanici { get; set; }
+
+        public ICollection<AltGorev> AltGorevler { get; set; } = new List<AltGorev>();
     }
 }

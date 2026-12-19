@@ -6,6 +6,7 @@ namespace Mizan.Models.ViewModels
         public string KullaniciAdSoyad { get; set; } = string.Empty;
         public List<AliskanlikBugunDto> BugununAliskanliklari { get; set; } = new();
         public List<OnemliGun> OnemliGunler { get; set; } = new();
+        public List<YerImi> YerImleri { get; set; } = new();
         public GunSonuOzeti? BugununKapanisi { get; set; }
         public List<NotKaydi> SabitNotlar { get; set; } = new();
         public List<Gorev> BugunkuGorevler { get; set; } = new();

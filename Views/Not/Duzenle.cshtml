@@ -104,4 +104,39 @@
     <form id="notSilForm" asp-action="Sil" asp-route-id="@Model.Id" method="post" style="display:none;">
         @Html.AntiForgeryToken()
     </form>
+
+    <!-- Bu Nota Bağlı Görevler -->
+    @{
+        var bagliGorevler = ViewBag.BagliGorevler as List<Mizan.Models.Gorev> ?? new();
+    }
+    <div class="note-media-box">
+        <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">
+            Bu Nota Bağlı Görevler
+        </div>
+
+        <form id="noteLinkTaskForm" data-not-id="@Model.Id" style="display:flex;gap:8px;margin-bottom:12px;">
+            <input type="text" id="noteLinkTaskInput" class="mizan-input" placeholder="Bu nota bağlı yeni görev ekle..." autocomplete="off" />
+            <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm" style="white-space:nowrap;">+ Bu Nota Görev Ekle</button>
+        </form>
+
+        <div id="noteLinkedTasksList" class="mizan-list">
+            @if (bagliGorevler.Any())
+            {
+                foreach (var bg in bagliGorevler)
+                {
+                    <div class="mizan-list-item" data-gorev-row="@bg.Id" style="padding:10px 14px;">
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <button type="button" class="task-check-btn @(bg.TamamlandiMi ? "checked" : "")" data-toggle-gorev="@bg.Id">✓</button>
+                            <a asp-controller="Gorev" asp-action="Duzenle" asp-route-id="@bg.Id" class="task-title @(bg.TamamlandiMi ? "completed" : "")" style="font-size:13.5px;">@bg.Baslik</a>
+                        </div>
+                        <span class="mizan-badge badge-muted">@bg.Oncelik</span>
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="empty-state" style="padding:16px;">Bu nota bağlı görev bulunmuyor.</div>
+            }
+        </div>
+    </div>
 </div>

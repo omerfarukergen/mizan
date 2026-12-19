@@ -26,7 +26,7 @@
     </div>
 
     <!-- Üst 3 Özet Kartı -->
-    <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:22px;">
+    <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));margin-bottom:18px;">
         <div class="stat-card">
             <div class="stat-label">Bu Ay Gelir (+)</div>
             <div class="stat-value" style="color:var(--accent-emerald);">+@Model.BuAyGelir.ToString("N2", tr) ₺</div>
@@ -42,6 +42,133 @@
             </div>
         </div>
     </div>
+
+    <!-- Tek Tıkla "Sık Harcamalar" Şeridi -->
+    @if (Model.SikHarcamalar.Any())
+    {
+        <div class="freq-strip">
+            <span style="font-size:12px;color:var(--text-muted);margin-right:2px;">Hızlı Tekrar:</span>
+            @foreach (var sik in Model.SikHarcamalar)
+            {
+                <button type="button"
+                        class="freq-pill"
+                        data-freq-add
+                        data-baslik="@sik.Baslik"
+                        data-tutar="@sik.SonTutar.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                        data-kategori-id="@(sik.KategoriId?.ToString() ?? "")"
+                        data-ikon="@sik.Ikon"
+                        title="Bugün için tek tıkla ekle">
+                    <span>@sik.Ikon</span>
+                    <span>@sik.Baslik</span>
+                    <span style="color:var(--text-muted);">· @sik.SonTutar.ToString("N0", tr) ₺</span>
+                </button>
+            }
+        </div>
+    }
+
+    <!-- Halka Grafik (Donut) + Geçen Aya Göre Kıyaslamalı Kategori Dağılım Tablosu -->
+    @if (Model.AktifSekme == "islemler" && Model.KategoriDagilimTablosu.Any())
+    {
+        var chartDataJson = System.Text.Json.JsonSerializer.Serialize(Model.KategoriDagilimTablosu.Select(k => new
+        {
+            label = $"{k.Ikon} {k.KategoriAdi}",
+            value = k.BuAyTutar,
+            color = k.Renk,
+            pay = k.PayYuzde
+        }));
+
+        <div class="finance-analytics-grid">
+            <div class="mizan-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
+                <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px;">
+                    Gider Dağılımı
+                </div>
+                <div class="donut-wrap">
+                    <canvas id="mizanDonutChart" data-chart='@Html.Raw(chartDataJson)'></canvas>
+                    <div class="donut-center-label">
+                        <span style="font-size:11px;color:var(--text-muted);">Bu Ay Gider</span>
+                        <strong style="font-size:17px;font-weight:600;">@Model.BuAyGider.ToString("N0", tr) ₺</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mizan-card" style="overflow-x:auto;">
+                <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px;">
+                    Kategori Dağılım Tablosu (Geçen Aya Göre)
+                </div>
+                <table class="mizan-table" style="font-size:13px;">
+                    <thead>
+                        <tr>
+                            <th>Kategori</th>
+                            <th>Adet</th>
+                            <th style="text-align:right;">Bu Ay</th>
+                            <th style="text-align:right;">Pay</th>
+                            <th style="text-align:right;">Değişim</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in Model.KategoriDagilimTablosu)
+                        {
+                            <tr>
+                                <td style="font-weight:500;">
+                                    <span style="display:inline-flex;align-items:center;gap:6px;">
+                                        <span>@row.Ikon</span>
+                                        <span>@row.KategoriAdi</span>
+                                    </span>
+                                </td>
+                                <td style="color:var(--text-secondary);">@row.IslemAdedi</td>
+                                <td style="text-align:right;font-weight:500;">@row.BuAyTutar.ToString("N2", tr) ₺</td>
+                                <td style="text-align:right;color:var(--text-secondary);">%@row.PayYuzde</td>
+                                <td style="text-align:right;">
+                                    @if (!row.DegisimYuzde.HasValue)
+                                    {
+                                        <span class="mizan-badge badge-muted">Yeni</span>
+                                    }
+                                    else if (row.DegisimYuzde.Value > 0)
+                                    {
+                                        <span style="color:#fca5a5;font-weight:500;">▲ %@row.DegisimYuzde.Value</span>
+                                    }
+                                    else if (row.DegisimYuzde.Value < 0)
+                                    {
+                                        <span style="color:var(--accent-emerald);font-weight:500;">▼ %@Math.Abs(row.DegisimYuzde.Value)</span>
+                                    }
+                                    else
+                                    {
+                                        <span style="color:var(--text-muted);">%0</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- "Sıfır Harcama Günü" Isı Haritası -->
+    @if (Model.AktifSekme == "islemler" && Model.SifirHarcamaHaritasi.Any())
+    {
+        <div class="mizan-card-compact" style="margin-bottom:22px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <div style="font-size:13px;font-weight:500;">
+                    Bu ay <strong style="color:var(--accent-emerald);">@Model.SifirHarcamaGunSayisi sıfır harcama günün</strong> var
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--text-muted);">
+                    <span><span style="color:var(--accent-emerald);">■</span> 0 ₺</span>
+                    <span><span style="color:#94a3b8;">■</span> Ortalama altı</span>
+                    <span><span style="color:var(--accent-amber);">■</span> Yoğun</span>
+                </div>
+            </div>
+            <div class="heatmap-grid">
+                @foreach (var gun in Model.SifirHarcamaHaritasi)
+                {
+                    var tooltip = gun.Seviye == "future"
+                        ? $"{gun.Tarih:dd MMM} · Gelecek"
+                        : $"{gun.Tarih:dd MMM yyyy} · {gun.ToplamGider:N2} ₺ gider";
+                    <div class="heat-cell @gun.Seviye" title="@tooltip">@gun.Tarih.Day</div>
+                }
+            </div>
+        </div>
+    }
 
     <!-- Sekmeler -->
     <div class="mizan-tabs">
@@ -92,12 +219,17 @@
                         @foreach (var h in Model.Islemler.Items)
                         {
                             var gelirMi = h.IslemTuru == "Gelir";
+                            var ikon = !string.IsNullOrWhiteSpace(h.Ikon) ? h.Ikon : (h.Kategori?.Ikon ?? "🏷️");
                             <tr>
-                                <td style="font-weight:500;">@h.Baslik</td>
+                                <td style="font-weight:500;">@ikon @h.Baslik</td>
                                 <td>
                                     <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")">@h.IslemTuru</span>
                                 </td>
-                                <td><span class="mizan-badge badge-muted">@(h.Kategori?.KategoriAdi ?? "Genel")</span></td>
+                                <td>
+                                    <span class="mizan-badge badge-muted" style="@(!string.IsNullOrWhiteSpace(h.Kategori?.Renk) ? $"border-left:3px solid {h.Kategori.Renk};" : "")">
+                                        @(h.Kategori?.KategoriAdi ?? "Genel")
+                                    </span>
+                                </td>
                                 <td style="color:var(--text-secondary);">@h.Tarih.ToString("dd MMM yyyy", tr)</td>
                                 <td>
                                     @if (!string.IsNullOrWhiteSpace(h.FisResmiYolu))
@@ -402,3 +534,7 @@
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+}

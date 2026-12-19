@@ -19,6 +19,14 @@ namespace Mizan.Models
         [Display(Name = "Tür")]
         public string Tur { get; set; } = "Not"; // "Not", "Gorev", "Harcama", "Gelir"
 
+        [StringLength(20)]
+        [Display(Name = "İkon")]
+        public string? Ikon { get; set; } = "🏷️";
+
+        [StringLength(20)]
+        [Display(Name = "Renk")]
+        public string? Renk { get; set; } = "#71717a";
+
         [Column(TypeName = "decimal(18,2)")]
         [Display(Name = "Aylık Bütçe Limiti (₺)")]
         public decimal? AylikButceLimiti { get; set; }

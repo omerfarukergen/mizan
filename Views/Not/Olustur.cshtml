@@ -26,10 +26,18 @@
 
         <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
 
-        <input asp-for="Baslik" class="notion-title-input" placeholder="Başlıksız Not..." autofocus />
+        <!-- Tek Tıkla Not Şablonları -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+            <span style="font-size:12px;color:var(--text-muted);">Şablon:</span>
+            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="ders">📚 Ders Notu</button>
+            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="proje">💻 Proje / Toplantı Planı</button>
+            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="haftalik">🌿 Haftalık Değerlendirme</button>
+        </div>
+
+        <input asp-for="Baslik" id="notBaslikInput" class="notion-title-input" placeholder="Başlıksız Not..." autofocus />
         <span asp-validation-for="Baslik" class="field-validation-error" style="display:block;margin-bottom:14px;"></span>
 
-        <textarea asp-for="Icerik" class="notion-body-textarea" placeholder="Yazmaya başla... (Markdown veya düz metin)"></textarea>
+        <textarea asp-for="Icerik" id="notIcerikInput" class="notion-body-textarea" placeholder="Yazmaya başla... (Markdown veya düz metin)"></textarea>
 
         <div class="note-media-box">
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">

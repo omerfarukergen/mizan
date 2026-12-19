@@ -37,6 +37,22 @@
         <button type="button" id="openCountdownModalBtn" class="countdown-add-btn">+ Geri Sayım</button>
     </div>
 
+    <!-- Sabit Hızlı Linkler / Yer İmleri -->
+    <div class="quick-links-bar" id="quickLinksBar">
+        @foreach (var link in Model.YerImleri)
+        {
+            var harici = link.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase);
+            <span class="quick-link-chip" data-yerimi-id="@link.Id">
+                <a href="@link.Url" target="@(harici ? "_blank" : "_self")" rel="@(harici ? "noopener noreferrer" : "")" style="display:inline-flex;align-items:center;gap:5px;">
+                    <span>@(string.IsNullOrWhiteSpace(link.Ikon) ? "🔗" : link.Ikon)</span>
+                    <span>@link.Baslik</span>
+                </a>
+                <button type="button" class="quick-link-del" data-delete-yerimi="@link.Id" title="Kaldır">✕</button>
+            </span>
+        }
+        <button type="button" id="openYerImiModalBtn" class="countdown-add-btn">+ Hızlı Link</button>
+    </div>
+
     <!-- Bugünün Alışkanlıkları (Yatay Hap Butonlar) -->
     @if (Model.BugununAliskanliklari.Any())
     {
@@ -121,12 +137,24 @@
                                style="display:block;font-weight:450;">
                                 @gorev.Baslik
                             </a>
-                            @if (!string.IsNullOrWhiteSpace(gorev.Aciklama))
-                            {
-                                <div style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                    @gorev.Aciklama
-                                </div>
-                            }
+                            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px;">
+                                @if (gorev.AltGorevler != null && gorev.AltGorevler.Any())
+                                {
+                                    var altTamam = gorev.AltGorevler.Count(a => a.TamamlandiMi);
+                                    var altToplam = gorev.AltGorevler.Count;
+                                    var altYuzde = (int)Math.Round((double)altTamam * 100 / altToplam);
+                                    <span class="subtask-pill">
+                                        <span>@altTamam/@altToplam</span>
+                                        <span class="subtask-mini-bar"><span class="subtask-mini-fill" style="width:@(altYuzde)%;"></span></span>
+                                    </span>
+                                }
+                                @if (gorev.NotKaydi != null)
+                                {
+                                    <a asp-controller="Not" asp-action="Duzenle" asp-route-id="@gorev.NotKaydi.Id" style="font-size:11.5px;color:var(--text-muted);text-decoration:underline;">
+                                        📄 @gorev.NotKaydi.Baslik
+                                    </a>
+                                }
+                            </div>
                         </div>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
@@ -165,10 +193,15 @@
             foreach (var h in Model.SonHarcamalar)
             {
                 var gelirMi = h.IslemTuru == "Gelir";
+                var ikon = !string.IsNullOrWhiteSpace(h.Ikon) ? h.Ikon : (h.Kategori?.Ikon ?? "🏷️");
                 <div class="mizan-list-item">
                     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                        <span>@ikon</span>
                         <a asp-controller="Harcama" asp-action="Duzenle" asp-route-id="@h.Id" style="font-weight:450;">@h.Baslik</a>
-                        <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")">@(h.Kategori?.KategoriAdi ?? h.IslemTuru)</span>
+                        <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")"
+                              style="@(!string.IsNullOrWhiteSpace(h.Kategori?.Renk) ? $"border-left:3px solid {h.Kategori.Renk};" : "")">
+                            @(h.Kategori?.KategoriAdi ?? h.IslemTuru)
+                        </span>
                     </div>
                     <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
                         <span style="color:var(--text-muted);font-size:12.5px;">@h.Tarih.ToString("dd MMM", tr)</span>
@@ -273,6 +306,34 @@
             </div>
             <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-countdown>İptal</button>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Ekle</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hızlı Link (Yer İmi) Ekle Modalı -->
+<div id="yerImiModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:420px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <h2 style="margin:0;font-size:16px;font-weight:600;">Yeni Hızlı Link</h2>
+            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-yerimi>Kapat</button>
+        </div>
+        <form id="yerImiForm">
+            <div class="mizan-form-group">
+                <label class="mizan-label">Başlık</label>
+                <input type="text" id="yerImiBaslik" class="mizan-input" placeholder="Örn: UBYS, GitHub, Drive" required />
+            </div>
+            <div class="mizan-form-group">
+                <label class="mizan-label">URL</label>
+                <input type="text" id="yerImiUrl" class="mizan-input" placeholder="https://..." required />
+            </div>
+            <div class="mizan-form-group">
+                <label class="mizan-label">İkon</label>
+                <input type="text" id="yerImiIkon" class="mizan-input" value="🔗" maxlength="10" />
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-yerimi>İptal</button>
                 <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Ekle</button>
             </div>
         </form>

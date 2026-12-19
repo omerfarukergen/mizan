@@ -58,6 +58,17 @@
             </div>
 
             <div class="mizan-form-group">
+                <label asp-for="Ikon" class="mizan-label">Sembol Seç (Boş bırakılırsa kategori ikonu kullanılır)</label>
+                <input asp-for="Ikon" id="iconPickerInput" class="mizan-input" placeholder="Opsiyonel sembol..." style="max-width:160px;" />
+                <div class="icon-picker-grid" data-icon-picker="iconPickerInput">
+                    @foreach (var ic in new[] { "☕", "🍔", "🚌", "🏠", "📚", "💻", "🎬", "🛒", "💊", "⚡", "🎮", "✈️", "🎓", "💼", "💰", "🎁", "🏷️" })
+                    {
+                        <button type="button" class="icon-pick-btn" data-pick-icon="@ic">@ic</button>
+                    }
+                </div>
+            </div>
+
+            <div class="mizan-form-group">
                 <label class="mizan-label" for="fisResmi">Fiş / Fatura Görseli (Opsiyonel)</label>
                 <input type="file" id="fisResmi" name="fisResmi" accept=".jpg,.jpeg,.png,.webp,.gif" class="mizan-input" />
                 <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">JPG, PNG, WEBP veya GIF · En fazla 5 MB</div>

@@ -93,6 +93,9 @@ namespace Mizan.Controllers
                         .FirstOrDefaultAsync(n => n.Id == id && n.KullaniciId == kullaniciId && n.Durum == 0);
                     if (notKaydi != null)
                     {
+                        var bagliGorevler = await _context.Gorevler.Where(g => g.NotKaydiId == notKaydi.Id).ToListAsync();
+                        foreach (var bg in bagliGorevler) bg.NotKaydiId = null;
+
                         FizikselDosyaSil(notKaydi.KapakResmiYolu);
                         foreach (var g in notKaydi.Gorseller)
                         {
@@ -138,6 +141,13 @@ namespace Mizan.Controllers
 
             var notlar = await _context.Notlar.Include(n => n.Gorseller)
                 .Where(n => n.KullaniciId == kullaniciId && n.Durum == 0).ToListAsync();
+            var notIdler = notlar.Select(n => n.Id).ToList();
+            if (notIdler.Count > 0)
+            {
+                var bagliGorevler = await _context.Gorevler
+                    .Where(g => g.NotKaydiId.HasValue && notIdler.Contains(g.NotKaydiId.Value)).ToListAsync();
+                foreach (var bg in bagliGorevler) bg.NotKaydiId = null;
+            }
             foreach (var n in notlar)
             {
                 FizikselDosyaSil(n.KapakResmiYolu);

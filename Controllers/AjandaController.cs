@@ -52,6 +52,13 @@ namespace Mizan.Controllers
                 .AsNoTracking()
                 .FirstOrDefaultAsync(g => g.KullaniciId == kullaniciId && g.Tarih == bugun);
 
+            var yerImleri = await _context.YerImleri
+                .AsNoTracking()
+                .Where(y => y.KullaniciId == kullaniciId && y.Durum == 1)
+                .OrderBy(y => y.Sira)
+                .ThenBy(y => y.Id)
+                .ToListAsync();
+
             var aliskanliklar = await _context.Aliskanliklar
                 .AsNoTracking()
                 .Include(a => a.Kayitlar)
@@ -88,6 +95,8 @@ namespace Mizan.Controllers
             var bugunkuGorevler = await _context.Gorevler
                 .AsNoTracking()
                 .Include(g => g.Kategori)
+                .Include(g => g.NotKaydi)
+                .Include(g => g.AltGorevler)
                 .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1)
                 .OrderBy(g => g.TamamlandiMi)
                 .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
@@ -131,6 +140,7 @@ namespace Mizan.Controllers
                 KullaniciAdSoyad = User.FindFirstValue("AdSoyad") ?? User.Identity?.Name ?? "Kullanıcı",
                 BugununAliskanliklari = bugununAliskanliklari,
                 OnemliGunler = onemliGunler,
+                YerImleri = yerImleri,
                 BugununKapanisi = bugununKapanisi,
                 SabitNotlar = sabitNotlar,
                 BugunkuGorevler = bugunkuGorevler,

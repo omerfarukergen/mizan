@@ -49,7 +49,12 @@
                     };
 
                     <tr>
-                        <td style="font-weight:500;">@k.KategoriAdi</td>
+                        <td style="font-weight:500;">
+                            <span style="display:inline-flex;align-items:center;gap:8px;">
+                                <span style="width:10px;height:10px;border-radius:50%;background:@(string.IsNullOrWhiteSpace(k.Renk) ? "#71717a" : k.Renk);display:inline-block;"></span>
+                                <span>@(string.IsNullOrWhiteSpace(k.Ikon) ? "🏷️" : k.Ikon) @k.KategoriAdi</span>
+                            </span>
+                        </td>
                         <td><span class="mizan-badge">@turEtiket</span></td>
                         <td>
                             <button type="button"

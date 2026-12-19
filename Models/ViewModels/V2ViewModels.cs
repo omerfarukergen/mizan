@@ -61,6 +61,7 @@ namespace Mizan.Models.ViewModels
 
         public decimal HaftalikToplamHarcama { get; set; }
         public List<KategoriHarcamaOzet> HarcamaKategoriDagilimi { get; set; } = new();
+        public List<string> MizanIcgoruleri { get; set; } = new();
     }
 
     public class GorevOdakOzet
