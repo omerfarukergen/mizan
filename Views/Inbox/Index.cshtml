@@ -1,0 +1,45 @@
+@model List<Mizan.Models.GelenKutusuKaydi>
+@using System.Globalization
+@{
+    ViewData["Title"] = "Gelen Kutusu";
+    var tr = new CultureInfo("tr-TR");
+}
+
+<div class="mizan-container">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Beyin Boşaltma</div>
+            <h1 class="page-title">Gelen Kutusu</h1>
+            <p class="page-subtitle">Kategori veya tarih düşünmeden aklına geleni hızla bırak, sonra tek tıkla işle.</p>
+        </div>
+    </div>
+
+    <form id="inboxQuickForm" class="mizan-card-compact" style="display:flex;gap:10px;margin-bottom:24px;">
+        <input type="text" id="inboxQuickInput" class="mizan-input" placeholder="Aklına gelen bir fikir, görev veya hatırlatmayı tek satırda yaz..." autocomplete="off" autofocus />
+        <button type="submit" class="btn-mizan btn-mizan-primary">Ekle</button>
+    </form>
+
+    <div id="inboxList" class="mizan-list">
+        @if (Model.Any())
+        {
+            foreach (var item in Model)
+            {
+                <div class="mizan-list-item" data-inbox-row="@item.Id">
+                    <div style="min-width:0;flex:1;">
+                        <div style="font-size:14.5px;color:var(--text-primary);">@item.Icerik</div>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">@item.OlusturmaTarihi.ToString("dd MMM HH:mm", tr)</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
+                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-task="@item.Id">Göreve Çevir</button>
+                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-note="@item.Id">Nota Çevir</button>
+                        <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-inbox-delete="@item.Id">Sil</button>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">Gelen kutun tertemiz. Zihnindeki her şeyi buraya bırakabilirsin.</div>
+        }
+    </div>
+</div>

@@ -1,0 +1,56 @@
+@model Mizan.Models.ViewModels.ProfilViewModel
+@{
+    ViewData["Title"] = "Profil";
+}
+
+<div class="mizan-container" style="max-width:580px;">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Hesap Ayarları</div>
+            <h1 class="page-title">Profil</h1>
+            <p class="page-subtitle">Otomatik görev hatırlatma e-postaları için e-posta adresinizi güncel tutun.</p>
+        </div>
+    </div>
+
+    <div class="mizan-card">
+        <form asp-action="Profil" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
+
+            <div class="mizan-form-group">
+                <label class="mizan-label">Kullanıcı Adı</label>
+                <input value="@Model.KullaniciAdi" class="mizan-input" disabled style="opacity:0.65;" />
+            </div>
+
+            <div class="mizan-form-group">
+                <label asp-for="AdSoyad" class="mizan-label"></label>
+                <input asp-for="AdSoyad" class="mizan-input" />
+                <span asp-validation-for="AdSoyad" class="field-validation-error"></span>
+            </div>
+
+            <div class="mizan-form-group">
+                <label asp-for="Email" class="mizan-label"></label>
+                <input asp-for="Email" type="email" class="mizan-input" placeholder="ornek@gmail.com" />
+                <span asp-validation-for="Email" class="field-validation-error"></span>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">
+                    Görevlerinize hatırlatma zamanı eklediğinizde bildirimler bu adrese gönderilir.
+                </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:10px;flex-wrap:wrap;">
+                <span class="mizan-badge">Rol: @Model.Rol</span>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="btn-mizan btn-mizan-secondary"
+                            onclick="document.getElementById('testMailForm').submit();">
+                        Test Maili Gönder
+                    </button>
+                    <button type="submit" class="btn-mizan btn-mizan-primary">Bilgileri Kaydet</button>
+                </div>
+            </div>
+        </form>
+
+        <form id="testMailForm" asp-action="TestMailGonder" method="post" style="display:none;">
+            @Html.AntiForgeryToken()
+        </form>
+    </div>
+</div>

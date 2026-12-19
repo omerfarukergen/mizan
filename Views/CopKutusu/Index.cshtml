@@ -1,0 +1,123 @@
+@model Mizan.Models.ViewModels.CopKutusuViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Çöp Kutusu";
+    var tr = new CultureInfo("tr-TR");
+}
+
+<div class="mizan-container-wide">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Arşiv & Temizlik</div>
+            <h1 class="page-title">Çöp Kutusu</h1>
+            <p class="page-subtitle">Silinen not, görev ve finans kayıtlarını geri yükleyebilir veya kalıcı olarak temizleyebilirsin.</p>
+        </div>
+        @if (Model.ToplamSayi > 0)
+        {
+            <form asp-action="Bosalt" method="post" onsubmit="return confirm('Çöp kutusundaki tüm kayıtlar ve ilişkili dosyalar kalıcı olarak silinecek. Emin misiniz?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn-mizan btn-mizan-danger btn-sm">Çöp Kutusunu Boşalt (@Model.ToplamSayi)</button>
+            </form>
+        }
+    </div>
+
+    @if (Model.ToplamSayi == 0)
+    {
+        <div class="mizan-card empty-state">Çöp kutusu boş.</div>
+    }
+    else
+    {
+        <!-- Silinen Notlar -->
+        @if (Model.SilinenNotlar.Any())
+        {
+            <div class="section-heading"><h2>Notlar (@Model.SilinenNotlar.Count)</h2></div>
+            <div class="mizan-list">
+                @foreach (var n in Model.SilinenNotlar)
+                {
+                    <div class="mizan-list-item">
+                        <div>
+                            <div style="font-weight:500;">@n.Baslik</div>
+                            <div style="font-size:12px;color:var(--text-muted);">@(n.Kategori?.KategoriAdi ?? "Genel") · @n.GuncellemeTarihi.ToString("dd MMM yyyy", tr)</div>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <form asp-action="GeriYukle" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="not" />
+                                <input type="hidden" name="id" value="@n.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Geri Yükle</button>
+                            </form>
+                            <form asp-action="KaliciSil" method="post" style="margin:0;" onsubmit="return confirm('Bu not ve görselleri kalıcı olarak silinecek. Devam edilsin mi?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="not" />
+                                <input type="hidden" name="id" value="@n.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-danger btn-sm">Kalıcı Sil</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Silinen Görevler -->
+        @if (Model.SilinenGorevler.Any())
+        {
+            <div class="section-heading"><h2>Görevler (@Model.SilinenGorevler.Count)</h2></div>
+            <div class="mizan-list">
+                @foreach (var g in Model.SilinenGorevler)
+                {
+                    <div class="mizan-list-item">
+                        <div>
+                            <div style="font-weight:500;">@g.Baslik</div>
+                            <div style="font-size:12px;color:var(--text-muted);">@(g.Kategori?.KategoriAdi ?? "Genel") · @(g.SonTarih?.ToString("dd MMM yyyy", tr) ?? "Tarihsiz")</div>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <form asp-action="GeriYukle" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="gorev" />
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Geri Yükle</button>
+                            </form>
+                            <form asp-action="KaliciSil" method="post" style="margin:0;" onsubmit="return confirm('Bu görev kalıcı olarak silinecek. Devam edilsin mi?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="gorev" />
+                                <input type="hidden" name="id" value="@g.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-danger btn-sm">Kalıcı Sil</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+
+        <!-- Silinen Finans Kayıtları -->
+        @if (Model.SilinenIslemler.Any())
+        {
+            <div class="section-heading"><h2>Finans Kayıtları (@Model.SilinenIslemler.Count)</h2></div>
+            <div class="mizan-list">
+                @foreach (var h in Model.SilinenIslemler)
+                {
+                    <div class="mizan-list-item">
+                        <div>
+                            <div style="font-weight:500;">@h.Baslik <span class="mizan-badge @(h.IslemTuru == "Gelir" ? "badge-emerald" : "badge-muted")" style="margin-left:6px;">@h.IslemTuru</span></div>
+                            <div style="font-size:12px;color:var(--text-muted);">@h.Tarih.ToString("dd MMM yyyy", tr) · @h.Tutar.ToString("N2", tr) ₺</div>
+                        </div>
+                        <div style="display:flex;gap:8px;">
+                            <form asp-action="GeriYukle" method="post" style="margin:0;">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="finans" />
+                                <input type="hidden" name="id" value="@h.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Geri Yükle</button>
+                            </form>
+                            <form asp-action="KaliciSil" method="post" style="margin:0;" onsubmit="return confirm('Bu finans kaydı ve varsa fiş görseli kalıcı olarak silinecek. Devam edilsin mi?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="tur" value="finans" />
+                                <input type="hidden" name="id" value="@h.Id" />
+                                <button type="submit" class="btn-mizan btn-mizan-danger btn-sm">Kalıcı Sil</button>
+                            </form>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>

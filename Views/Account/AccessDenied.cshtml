@@ -1,0 +1,14 @@
+@{
+    ViewData["Title"] = "Erişim Engellendi";
+}
+
+<div class="mizan-container" style="padding-top:60px;">
+    <div class="mizan-card" style="text-align:center;padding:44px 28px;">
+        <div class="mizan-badge badge-amber" style="margin-bottom:14px;">Yetkisiz Erişim</div>
+        <h1 class="page-title" style="font-size:22px;margin-bottom:10px;">Bu sayfayı görüntüleme yetkiniz yok</h1>
+        <p style="color:var(--text-secondary);max-width:420px;margin:0 auto 24px;">
+            Bu alan yalnızca yönetici (Admin) rolüne sahip kullanıcılar için erişilebilirdir.
+        </p>
+        <a asp-controller="Ajanda" asp-action="Index" class="btn-mizan btn-mizan-primary">Bugün Ekranına Dön</a>
+    </div>
+</div>

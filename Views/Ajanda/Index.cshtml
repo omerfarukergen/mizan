@@ -1,0 +1,305 @@
+@model Mizan.Models.ViewModels.AjandaIndexViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Bugün";
+    var tr = new CultureInfo("tr-TR");
+    var tarihMetni = Model.Bugun.ToString("d MMMM yyyy, dddd", tr);
+}
+
+<div class="mizan-container">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">@tarihMetni</div>
+            <h1 class="page-title">Merhaba, @Model.KullaniciAdSoyad</h1>
+            <p class="page-subtitle">Bugün zihnini sade tut — tek seferde bir adım yeterli.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="openGunuKapatBtn" class="btn-mizan btn-mizan-secondary btn-sm">Günü Kapat</button>
+            <a asp-controller="Not" asp-action="Olustur" class="btn-mizan btn-mizan-secondary btn-sm">+ Not</a>
+            <a asp-controller="Gorev" asp-action="Olustur" class="btn-mizan btn-mizan-secondary btn-sm">+ Görev</a>
+            <a asp-controller="Harcama" asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ Finans</a>
+        </div>
+    </div>
+
+    <!-- İnce Önemli Gün / Teslim Geri Sayım Şeridi -->
+    <div class="countdown-strip" id="countdownStrip">
+        @foreach (var gun in Model.OnemliGunler)
+        {
+            var kalan = (gun.HedefTarih.Date - Model.Bugun).Days;
+            var kalanMetin = kalan == 0 ? "Bugün" : kalan == 1 ? "Yarın" : $"{kalan} gün kaldı";
+            <span class="countdown-pill" data-countdown-id="@gun.Id">
+                <span>@gun.Baslik</span>
+                <span style="color:var(--text-muted);">·</span>
+                <strong style="color:var(--accent-amber);font-weight:500;">@kalanMetin</strong>
+                <button type="button" class="countdown-del" data-delete-countdown="@gun.Id" title="Kaldır">✕</button>
+            </span>
+        }
+        <button type="button" id="openCountdownModalBtn" class="countdown-add-btn">+ Geri Sayım</button>
+    </div>
+
+    <!-- Bugünün Alışkanlıkları (Yatay Hap Butonlar) -->
+    @if (Model.BugununAliskanliklari.Any())
+    {
+        <div class="habit-pills-row">
+            @foreach (var aliskanlik in Model.BugununAliskanliklari)
+            {
+                <button type="button"
+                        class="habit-pill @(aliskanlik.BugunTamamlandi ? "done" : "")"
+                        data-toggle-habit-today="@aliskanlik.Id"
+                        title="Bugün için işaretle">
+                    <span>@(string.IsNullOrWhiteSpace(aliskanlik.Ikon) ? "✦" : aliskanlik.Ikon)</span>
+                    <span>@aliskanlik.Ad</span>
+                    <span class="habit-streak">@(aliskanlik.GuncelSeri > 0 ? $"{aliskanlik.GuncelSeri}g" : "")</span>
+                </button>
+            }
+        </div>
+    }
+
+    <!-- Sabitlenen / Özet Notlar -->
+    <div class="section-heading">
+        <h2>Odak Notları</h2>
+        <a asp-controller="Not" asp-action="Index">Tüm notlar →</a>
+    </div>
+
+    @if (Model.SabitNotlar.Any())
+    {
+        <div class="notes-grid">
+            @foreach (var notKaydi in Model.SabitNotlar)
+            {
+                <a asp-controller="Not" asp-action="Duzenle" asp-route-id="@notKaydi.Id" class="note-card">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                        <h3 class="note-card-title">@notKaydi.Baslik</h3>
+                        @if (notKaydi.SabitlendiMi)
+                        {
+                            <span class="mizan-badge badge-amber">Sabit</span>
+                        }
+                    </div>
+                    <p class="note-card-excerpt">@(string.IsNullOrWhiteSpace(notKaydi.Icerik) ? "Henüz içerik eklenmemiş." : notKaydi.Icerik)</p>
+                    <div class="note-card-footer">
+                        <span>@(notKaydi.Kategori?.KategoriAdi ?? "Genel")</span>
+                        <span>@notKaydi.GuncellemeTarihi.ToString("dd MMM", tr)</span>
+                    </div>
+                </a>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="mizan-card empty-state">
+            Henüz sabitlenmiş bir notun yok. <a asp-controller="Not" asp-action="Olustur" style="color:var(--text-primary);text-decoration:underline;">İlk notunu oluştur</a>.
+        </div>
+    }
+
+    <!-- Bugünkü Aktif Görevler -->
+    <div class="section-heading">
+        <h2>Görevler</h2>
+        <a asp-controller="Gorev" asp-action="Index">Tümünü gör →</a>
+    </div>
+
+    <div id="todayTasksList" class="mizan-list">
+        @if (Model.BugunkuGorevler.Any())
+        {
+            foreach (var gorev in Model.BugunkuGorevler)
+            {
+                var oncelikSinif = gorev.Oncelik == "Yuksek" ? "badge-amber" : "badge-muted";
+                var oncelikEtiket = gorev.Oncelik switch
+                {
+                    "Yuksek" => "Yüksek",
+                    "Dusuk" => "Düşük",
+                    _ => "Orta"
+                };
+
+                <div class="mizan-list-item" data-gorev-row="@gorev.Id">
+                    <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+                        <button type="button"
+                                class="task-check-btn @(gorev.TamamlandiMi ? "checked" : "")"
+                                data-toggle-gorev="@gorev.Id"
+                                aria-label="Görevi tamamla">✓</button>
+                        <div style="min-width:0;">
+                            <a asp-controller="Gorev" asp-action="Duzenle" asp-route-id="@gorev.Id"
+                               class="task-title @(gorev.TamamlandiMi ? "completed" : "")"
+                               style="display:block;font-weight:450;">
+                                @gorev.Baslik
+                            </a>
+                            @if (!string.IsNullOrWhiteSpace(gorev.Aciklama))
+                            {
+                                <div style="font-size:12.5px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                    @gorev.Aciklama
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                        @if (!gorev.TamamlandiMi)
+                        {
+                            <button type="button"
+                                    class="task-play-btn"
+                                    data-start-focus-task="@gorev.Id"
+                                    data-task-title="@gorev.Baslik"
+                                    title="Bu görev için odak zamanlayıcıyı başlat">▶</button>
+                        }
+                        <span class="mizan-badge @oncelikSinif">@oncelikEtiket</span>
+                        @if (gorev.SonTarih.HasValue)
+                        {
+                            <span style="font-size:12px;color:var(--text-muted);">@gorev.SonTarih.Value.ToString("dd MMM", tr)</span>
+                        }
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">Bugün için bekleyen görevin yok. Aşağıdaki çubuktan hızlıca ekleyebilirsin.</div>
+        }
+    </div>
+
+    <!-- Son Finans Hareketleri -->
+    <div class="section-heading">
+        <h2>Son Finans Hareketleri</h2>
+        <a asp-controller="Harcama" asp-action="Index">Tüm finans →</a>
+    </div>
+
+    <div id="todayExpensesList" class="mizan-list">
+        @if (Model.SonHarcamalar.Any())
+        {
+            foreach (var h in Model.SonHarcamalar)
+            {
+                var gelirMi = h.IslemTuru == "Gelir";
+                <div class="mizan-list-item">
+                    <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                        <a asp-controller="Harcama" asp-action="Duzenle" asp-route-id="@h.Id" style="font-weight:450;">@h.Baslik</a>
+                        <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")">@(h.Kategori?.KategoriAdi ?? h.IslemTuru)</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
+                        <span style="color:var(--text-muted);font-size:12.5px;">@h.Tarih.ToString("dd MMM", tr)</span>
+                        <strong style="font-weight:500;color:@(gelirMi ? "var(--accent-emerald)" : "var(--text-primary)");">
+                            @(gelirMi ? "+" : "-")@h.Tutar.ToString("N2", tr) ₺
+                        </strong>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">Henüz finans kaydı bulunmuyor.</div>
+        }
+    </div>
+</div>
+
+<!-- Günü Kapat Modalı -->
+@{
+    var bugunTamamlanmayanlar = Model.BugunkuGorevler.Where(g => !g.TamamlandiMi).ToList();
+}
+<div id="gunuKapatModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="mizan-modal-content" style="text-align:left;padding:24px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <div>
+                <div style="font-size:11.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Gün Sonu Kapanışı</div>
+                <h2 style="margin:2px 0 0;font-size:18px;font-weight:600;">Günü Kapat</h2>
+            </div>
+            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-gunu-kapat>Kapat</button>
+        </div>
+
+        @if (bugunTamamlanmayanlar.Any())
+        {
+            <div class="mizan-card-compact" style="margin-bottom:16px;">
+                <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px;">
+                    Tamamlanmayan @bugunTamamlanmayanlar.Count görev bulunuyor:
+                </div>
+                <ul style="margin:0 0 10px;padding-left:18px;font-size:13px;color:var(--text-primary);">
+                    @foreach (var tg in bugunTamamlanmayanlar.Take(5))
+                    {
+                        <li>@tg.Baslik</li>
+                    }
+                </ul>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--accent-amber);cursor:pointer;">
+                    <input type="checkbox" id="gunuKapatYarinaAktar" checked />
+                    <span>Tamamlanmayanları yarına aktar (+1 gün)</span>
+                </label>
+            </div>
+        }
+        else
+        {
+            <div class="mizan-card-compact" style="margin-bottom:16px;font-size:13px;color:var(--accent-emerald);">
+                ✓ Bugün için bekleyen görevin kalmadı. Harika bir gün!
+            </div>
+        }
+
+        <form id="gunuKapatForm">
+            <div class="mizan-form-group">
+                <label class="mizan-label">Bugün nasıl geçti?</label>
+                <div class="mood-selector" id="moodSelector">
+                    <button type="button" class="mood-btn" data-mood="Verimli">Verimli</button>
+                    <button type="button" class="mood-btn active" data-mood="Sakin">Sakin</button>
+                    <button type="button" class="mood-btn" data-mood="Yorgun">Yorgun</button>
+                    <button type="button" class="mood-btn" data-mood="Daginik">Dağınık</button>
+                </div>
+            </div>
+
+            <div class="mizan-form-group">
+                <label class="mizan-label" for="gunSonuNotu">Kısa Gün Sonu Notu (Opsiyonel)</label>
+                <textarea id="gunSonuNotu" class="mizan-textarea" style="min-height:80px;" placeholder="Bugünden aklında kalan 1-2 cümle...">@(Model.BugununKapanisi?.GunSonuNotu)</textarea>
+            </div>
+
+            <div id="gunuKapatFeedback" style="font-size:13px;color:var(--accent-emerald);margin-bottom:10px;min-height:18px;"></div>
+
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-gunu-kapat>Vazgeç</button>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Günü Kapat & Kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Önemli Gün / Geri Sayım Ekle Modalı -->
+<div id="countdownModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:420px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <h2 style="margin:0;font-size:16px;font-weight:600;">Yeni Geri Sayım</h2>
+            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-countdown>Kapat</button>
+        </div>
+        <form id="countdownForm">
+            <div class="mizan-form-group">
+                <label class="mizan-label">Başlık</label>
+                <input type="text" id="countdownBaslik" class="mizan-input" placeholder="Örn: Web Programlama Teslimi" required />
+            </div>
+            <div class="mizan-form-group">
+                <label class="mizan-label">Hedef Tarih</label>
+                <input type="date" id="countdownTarih" class="mizan-input" value="@DateTime.Today.AddDays(7).ToString("yyyy-MM-dd")" required />
+            </div>
+            <div class="mizan-form-group">
+                <label class="mizan-label">Açıklama (Opsiyonel)</label>
+                <input type="text" id="countdownAciklama" class="mizan-input" placeholder="Kısa not..." />
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-countdown>İptal</button>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Ekle</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Yüzen Spotlight Asistan Çubuğu -->
+<div class="spotlight-dock">
+    <div class="spotlight-inner">
+        <div id="spotlightPopover" class="spotlight-popover">
+            <div class="spotlight-reply-header">
+                <span>Mizan Asistan</span>
+                <button type="button" id="spotlightClose" class="btn-mizan btn-mizan-ghost btn-sm" style="padding:2px 6px;font-size:11.5px;">Gizle</button>
+            </div>
+            <p id="spotlightReplyText" class="spotlight-reply-text"></p>
+            <div id="spotlightPills" class="spotlight-pills"></div>
+        </div>
+
+        <form id="spotlightForm" class="spotlight-bar" autocomplete="off">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--text-muted);flex-shrink:0;">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text"
+                   id="spotlightInput"
+                   placeholder="Not yaz, harcama ekle veya asistanla konuş... (ör. Kahve 140 TL, yarın sunumu bitir)" />
+            <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Gönder</button>
+        </form>
+    </div>
+</div>

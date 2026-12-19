@@ -1,0 +1,53 @@
+namespace Mizan.Models.ViewModels
+{
+    public class FinansIndexViewModel
+    {
+        public string AktifSekme { get; set; } = "islemler"; // "islemler", "tekrar", "butce"
+
+        // Üst özet şeridi
+        public decimal BuAyGelir { get; set; }
+        public decimal BuAyGider { get; set; }
+        public decimal NetBakiye => BuAyGelir - BuAyGider;
+
+        // 1. Sekme: İşlemler
+        public PagedListViewModel<Harcama> Islemler { get; set; } = new();
+        public decimal FiltrelenenToplam { get; set; }
+
+        // 2. Sekme: Tekrar Edenler
+        public List<TekrarEdenIslemKartDto> TekrarEdenler { get; set; } = new();
+        public decimal SabitAylikGelir { get; set; }
+        public decimal SabitAylikGider { get; set; }
+        public decimal NetHarcanabilir => SabitAylikGelir - SabitAylikGider;
+        public List<Kategori> TumFinansKategorileri { get; set; } = new();
+
+        // 3. Sekme: Bütçe & Hedefler
+        public List<KategoriButceDurumDto> KategoriButceleri { get; set; } = new();
+        public List<FinansHedef> Hedefler { get; set; } = new();
+    }
+
+    public class TekrarEdenIslemKartDto
+    {
+        public TekrarEdenIslem Islem { get; set; } = null!;
+        public int KalanGun { get; set; }
+        public DateTime SonrakiTarih { get; set; }
+    }
+
+    public class KategoriButceDurumDto
+    {
+        public int KategoriId { get; set; }
+        public string KategoriAdi { get; set; } = string.Empty;
+        public decimal? AylikLimit { get; set; }
+        public decimal BuAyHarcanan { get; set; }
+        public int Yuzde => AylikLimit.HasValue && AylikLimit.Value > 0
+            ? (int)Math.Round(BuAyHarcanan * 100m / AylikLimit.Value)
+            : 0;
+    }
+
+    public class CopKutusuViewModel
+    {
+        public List<NotKaydi> SilinenNotlar { get; set; } = new();
+        public List<Gorev> SilinenGorevler { get; set; } = new();
+        public List<Harcama> SilinenIslemler { get; set; } = new();
+        public int ToplamSayi => SilinenNotlar.Count + SilinenGorevler.Count + SilinenIslemler.Count;
+    }
+}

@@ -1,0 +1,71 @@
+@model List<Mizan.Models.NotKaydi>
+@using System.Globalization
+@{
+    ViewData["Title"] = "Notlarım";
+    var tr = new CultureInfo("tr-TR");
+    bool sadeceSabit = ViewBag.SadeceSabit == true;
+}
+
+<div class="mizan-container">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Çalışma Alanı</div>
+            <h1 class="page-title">@(sadeceSabit ? "Sabitlenen Notlar" : "Notlarım")</h1>
+            <p class="page-subtitle">Düşüncelerini, ders notlarını ve fikirlerini sade bir alanda topla.</p>
+        </div>
+        <a asp-action="Olustur" class="btn-mizan btn-mizan-primary">+ Yeni Not</a>
+    </div>
+
+    <form method="get" asp-action="Index" class="mizan-filter-bar">
+        <input type="text" name="arama" value="@ViewBag.Arama" class="mizan-input filter-search" placeholder="Başlık veya içerikte ara..." />
+        <select name="kategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select">
+            <option value="">Tüm Kategoriler</option>
+        </select>
+        @if (sadeceSabit)
+        {
+            <input type="hidden" name="sadeceSabit" value="true" />
+        }
+        <button type="submit" class="btn-mizan btn-mizan-secondary">Filtrele</button>
+        @if (!string.IsNullOrWhiteSpace(ViewBag.Arama as string) || ViewBag.KategoriId != null || sadeceSabit)
+        {
+            <a asp-action="Index" class="btn-mizan btn-mizan-ghost">Temizle</a>
+        }
+    </form>
+
+    @if (Model.Any())
+    {
+        <div class="notes-grid">
+            @foreach (var notKaydi in Model)
+            {
+                <div class="note-card">
+                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+                        <a asp-action="Duzenle" asp-route-id="@notKaydi.Id" class="note-card-title" style="flex:1;">
+                            @notKaydi.Baslik
+                        </a>
+                        <button type="button"
+                                data-toggle-pin="@notKaydi.Id"
+                                class="mizan-badge @(notKaydi.SabitlendiMi ? "badge-amber" : "badge-muted")"
+                                style="cursor:pointer;">
+                            @(notKaydi.SabitlendiMi ? "Sabitlendi" : "Sabitle")
+                        </button>
+                    </div>
+
+                    <a asp-action="Duzenle" asp-route-id="@notKaydi.Id" class="note-card-excerpt">
+                        @(string.IsNullOrWhiteSpace(notKaydi.Icerik) ? "İçerik eklemek için tıklayın..." : notKaydi.Icerik)
+                    </a>
+
+                    <div class="note-card-footer">
+                        <span>@(notKaydi.Kategori?.KategoriAdi ?? "Genel")</span>
+                        <span>@notKaydi.GuncellemeTarihi.ToString("dd MMM yyyy", tr)</span>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="mizan-card empty-state">
+            Eşleşen not bulunamadı. <a asp-action="Olustur" style="color:var(--text-primary);text-decoration:underline;">Yeni bir not oluştur</a>.
+        </div>
+    }
+</div>

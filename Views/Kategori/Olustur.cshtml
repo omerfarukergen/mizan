@@ -1,0 +1,47 @@
+@model Mizan.Models.Kategori
+@{
+    ViewData["Title"] = "Yeni Kategori";
+}
+
+<div class="mizan-container" style="max-width:540px;">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Yönetim</div>
+            <h1 class="page-title">Yeni Kategori</h1>
+        </div>
+        <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Listeye Dön</a>
+    </div>
+
+    <div class="mizan-card">
+        <form asp-action="Olustur" method="post">
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
+
+            <div class="mizan-form-group">
+                <label asp-for="KategoriAdi" class="mizan-label"></label>
+                <input asp-for="KategoriAdi" class="mizan-input" placeholder="Örn: Sağlık, Okul, Kitap" autofocus />
+                <span asp-validation-for="KategoriAdi" class="field-validation-error"></span>
+            </div>
+
+            <div class="mizan-form-group">
+                <label asp-for="Tur" class="mizan-label"></label>
+                <select asp-for="Tur" class="mizan-select">
+                    <option value="Not">Not</option>
+                    <option value="Gorev">Görev</option>
+                    <option value="Harcama">Gider (Harcama)</option>
+                    <option value="Gelir">Gelir</option>
+                </select>
+            </div>
+
+            <div class="mizan-form-group">
+                <label asp-for="AylikButceLimiti" class="mizan-label">Aylık Bütçe Limiti (Sadece Gider için opsiyonel)</label>
+                <input asp-for="AylikButceLimiti" type="number" step="50" min="0" class="mizan-input" placeholder="Örn: 2500" />
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+                <a asp-action="Index" class="btn-mizan btn-mizan-secondary">İptal</a>
+                <button type="submit" class="btn-mizan btn-mizan-primary">Kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,17 @@
+@model Mizan.Models.ViewModels.GununOzetiViewModel
+@{
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    var netIsaret = Model.NetBakiye >= 0 ? "+" : "";
+}
+
+<div class="mizan-summary-pill" title="Bekleyen görev, bugünkü odak ve bu ay net bakiye">
+    <div style="display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-size:12px;">
+        <strong id="summaryTaskCount">@Model.BekleyenGorevSayisi Görev</strong>
+        <span class="mizan-summary-dot">·</span>
+        <strong id="summaryFocusMinutes">@Model.BugunkuOdakDakika dk</strong>
+        <span class="mizan-summary-dot">·</span>
+        <strong id="summaryMonthlyExpense" style="color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "var(--text-primary)");">
+            @netIsaret@Model.NetBakiye.ToString("N0", tr) ₺
+        </strong>
+    </div>
+</div>

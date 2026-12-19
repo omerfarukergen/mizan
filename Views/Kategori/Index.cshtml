@@ -1,0 +1,70 @@
+@model List<Mizan.Models.Kategori>
+@{
+    ViewData["Title"] = "Kategoriler";
+}
+
+<div class="mizan-container-wide">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Yönetim</div>
+            <h1 class="page-title">Kategoriler</h1>
+            <p class="page-subtitle">Not, görev ve harcama kategorilerini düzenleyin veya aktif/pasif yapın.</p>
+        </div>
+        <a asp-action="Olustur" class="btn-mizan btn-mizan-primary">+ Yeni Kategori</a>
+    </div>
+
+    <form method="get" asp-action="Index" class="mizan-filter-bar">
+        <select name="tur" class="mizan-select">
+            <option value="">Tüm Türler</option>
+            <option value="Not" selected="@(ViewBag.Tur as string == "Not")">Not</option>
+            <option value="Gorev" selected="@(ViewBag.Tur as string == "Gorev")">Görev</option>
+            <option value="Harcama" selected="@(ViewBag.Tur as string == "Harcama")">Gider (Harcama)</option>
+            <option value="Gelir" selected="@(ViewBag.Tur as string == "Gelir")">Gelir</option>
+        </select>
+        <button type="submit" class="btn-mizan btn-mizan-secondary">Filtrele</button>
+        @if (!string.IsNullOrWhiteSpace(ViewBag.Tur as string))
+        {
+            <a asp-action="Index" class="btn-mizan btn-mizan-ghost">Tümü</a>
+        }
+    </form>
+
+    <div class="mizan-table-wrap">
+        <table class="mizan-table">
+            <thead>
+                <tr>
+                    <th>Kategori Adı</th>
+                    <th>Tür</th>
+                    <th>Durum (Tıkla Değiştir)</th>
+                    <th style="text-align:right;">İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in Model)
+                {
+                    var turEtiket = k.Tur switch
+                    {
+                        "Gorev" => "Görev",
+                        "Harcama" => "Harcama",
+                        _ => "Not"
+                    };
+
+                    <tr>
+                        <td style="font-weight:500;">@k.KategoriAdi</td>
+                        <td><span class="mizan-badge">@turEtiket</span></td>
+                        <td>
+                            <button type="button"
+                                    data-toggle-kategori="@k.Id"
+                                    class="mizan-badge @(k.Durum == 1 ? "badge-emerald" : "badge-muted")"
+                                    style="cursor:pointer;">
+                                @(k.Durum == 1 ? "Aktif" : "Pasif")
+                            </button>
+                        </td>
+                        <td style="text-align:right;">
+                            <a asp-action="Duzenle" asp-route-id="@k.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

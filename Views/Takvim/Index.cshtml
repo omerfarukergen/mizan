@@ -1,0 +1,107 @@
+@model Mizan.Models.ViewModels.TakvimAyViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = "Takvim";
+    var tr = new CultureInfo("tr-TR");
+    var ayBaslik = Model.AyBasi.ToString("MMMM yyyy", tr);
+    ayBaslik = char.ToUpper(ayBaslik[0], tr) + ayBaslik[1..];
+}
+
+<div class="mizan-container-wide">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Aylık Görünüm</div>
+            <h1 class="page-title">@ayBaslik</h1>
+            <p class="page-subtitle">Günün detaylarını görmek veya o tarihe görev eklemek için bir güne tıkla.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <a asp-action="Index" asp-route-yil="@Model.OncekiAy.Year" asp-route-ay="@Model.OncekiAy.Month" class="btn-mizan btn-mizan-secondary btn-sm">← Önceki</a>
+            <a asp-action="Index" class="btn-mizan btn-mizan-primary btn-sm">Bugün</a>
+            <a asp-action="Index" asp-route-yil="@Model.SonrakiAy.Year" asp-route-ay="@Model.SonrakiAy.Month" class="btn-mizan btn-mizan-secondary btn-sm">Sonraki →</a>
+        </div>
+    </div>
+
+    <div class="cal-grid">
+        <div class="cal-weekday">Pzt</div>
+        <div class="cal-weekday">Sal</div>
+        <div class="cal-weekday">Çar</div>
+        <div class="cal-weekday">Per</div>
+        <div class="cal-weekday">Cum</div>
+        <div class="cal-weekday">Cmt</div>
+        <div class="cal-weekday">Paz</div>
+
+        @foreach (var gun in Model.Gunler)
+        {
+            var sinif = "cal-cell";
+            if (!gun.BuAydaMi) sinif += " other-month";
+            if (gun.BugunMu) sinif += " today";
+
+            <div class="@sinif" data-cal-date="@gun.Tarih.ToString("yyyy-MM-dd")">
+                <span class="cal-day-num">@gun.Tarih.Day</span>
+                <div class="cal-dots">
+                    @foreach (var og in gun.OnemliGunBasliklari)
+                    {
+                        <span class="cal-tag cal-tag-countdown" title="@og">★ @og</span>
+                    }
+                    @if (gun.GorevSayisi > 0)
+                    {
+                        <span class="cal-tag cal-tag-task">@gun.GorevSayisi görev</span>
+                    }
+                    @if (gun.HarcamaSayisi > 0)
+                    {
+                        <span class="cal-tag cal-tag-exp">@gun.HarcamaSayisi finans</span>
+                    }
+                    @if (gun.TekrarEdenSayisi > 0)
+                    {
+                        <span class="cal-tag cal-tag-exp">↻ @gun.TekrarEdenSayisi sabit</span>
+                    }
+                    @if (gun.NotSayisi > 0)
+                    {
+                        <span class="cal-tag">@gun.NotSayisi not</span>
+                    }
+                    @if (gun.OdakDakika > 0)
+                    {
+                        <span class="cal-tag">@gun.OdakDakika dk</span>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<!-- Sağdan Kayan Gün Detay Paneli -->
+<div id="calDrawerBackdrop" class="cal-drawer-backdrop">
+    <div class="cal-drawer">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <h2 id="calDrawerDateTitle" style="margin:0;font-size:17px;font-weight:600;">Gün Detayı</h2>
+            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-cal-drawer>Kapat</button>
+        </div>
+
+        <div id="calDrawerBody"></div>
+
+        <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--border-hairline);">
+            <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:10px;">
+                Bu Tarihe Yeni Görev Ekle
+            </div>
+            <form id="calQuickTaskForm" style="display:flex;flex-direction:column;gap:8px;">
+                <input type="hidden" id="calQuickTaskDate" />
+                <input type="text" id="calQuickTaskTitle" class="mizan-input" placeholder="Görev başlığı..." required />
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                    <select id="calQuickTaskPriority" class="mizan-select">
+                        <option value="Dusuk">Düşük</option>
+                        <option value="Orta" selected>Orta</option>
+                        <option value="Yuksek">Yüksek</option>
+                    </select>
+                    <select id="calQuickTaskCategory" class="mizan-select">
+                        <option value="">Kategori Yok</option>
+                        @foreach (var k in Model.GorevKategorileri)
+                        {
+                            <option value="@k.Id">@k.KategoriAdi</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">+ Görev Ekle</button>
+            </form>
+        </div>
+    </div>
+</div>

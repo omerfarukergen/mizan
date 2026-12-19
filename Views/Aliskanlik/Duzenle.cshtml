@@ -1,0 +1,46 @@
+@model Mizan.Models.Aliskanlik
+@{
+    ViewData["Title"] = "Alışkanlık Düzenle";
+}
+
+<div class="mizan-container" style="max-width:560px;">
+    <div class="page-header">
+        <div>
+            <div class="page-eyebrow">Alışkanlıklar</div>
+            <h1 class="page-title">Alışkanlığı Düzenle</h1>
+        </div>
+        <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Listeye Dön</a>
+    </div>
+
+    <div class="mizan-card">
+        <form asp-action="Duzenle" asp-route-id="@Model.Id" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
+
+            <div class="mizan-form-group">
+                <label asp-for="Ad" class="mizan-label"></label>
+                <input asp-for="Ad" class="mizan-input" />
+                <span asp-validation-for="Ad" class="field-validation-error"></span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                <div class="mizan-form-group">
+                    <label asp-for="Ikon" class="mizan-label">İkon / Emoji</label>
+                    <input asp-for="Ikon" class="mizan-input" />
+                </div>
+
+                <div class="mizan-form-group">
+                    <label asp-for="HedefGunSayisi" class="mizan-label"></label>
+                    <input asp-for="HedefGunSayisi" type="number" min="1" max="365" class="mizan-input" />
+                    <span asp-validation-for="HedefGunSayisi" class="field-validation-error"></span>
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
+                <a asp-action="Index" class="btn-mizan btn-mizan-secondary">İptal</a>
+                <button type="submit" class="btn-mizan btn-mizan-primary">Değişiklikleri Kaydet</button>
+            </div>
+        </form>
+    </div>
+</div>

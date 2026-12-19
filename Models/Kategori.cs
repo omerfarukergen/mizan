@@ -1,0 +1,34 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Mizan.Models
+{
+    [Table("Kategoriler")]
+    public class Kategori
+    {
+        [Key]
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "Kategori adı zorunludur.")]
+        [StringLength(80)]
+        [Display(Name = "Kategori Adı")]
+        public string KategoriAdi { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Kategori türü zorunludur.")]
+        [StringLength(20)]
+        [Display(Name = "Tür")]
+        public string Tur { get; set; } = "Not"; // "Not", "Gorev", "Harcama", "Gelir"
+
+        [Column(TypeName = "decimal(18,2)")]
+        [Display(Name = "Aylık Bütçe Limiti (₺)")]
+        public decimal? AylikButceLimiti { get; set; }
+
+        [Display(Name = "Durum")]
+        public int Durum { get; set; } = 1;
+
+        public ICollection<NotKaydi> Notlar { get; set; } = new List<NotKaydi>();
+        public ICollection<Gorev> Gorevler { get; set; } = new List<Gorev>();
+        public ICollection<Harcama> Harcamalar { get; set; } = new List<Harcama>();
+        public ICollection<TekrarEdenIslem> TekrarEdenIslemler { get; set; } = new List<TekrarEdenIslem>();
+    }
+}

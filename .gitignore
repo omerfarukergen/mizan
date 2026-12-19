@@ -1,0 +1,17 @@
+# Build & IDE
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+
+# Local secrets & environment config
+appsettings.Development.json
+
+# Uploaded user images (keep folder placeholders)
+wwwroot/FisImages/*
+!wwwroot/FisImages/.gitkeep
+wwwroot/NotImages/*
+!wwwroot/NotImages/.gitkeep

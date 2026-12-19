@@ -1,0 +1,107 @@
+@model Mizan.Models.NotKaydi
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Baslik;
+    var tr = new CultureInfo("tr-TR");
+}
+
+<div class="notion-editor-wrap">
+    <form asp-action="Duzenle" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" id="notDuzenleForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="Id" />
+
+        <div class="notion-toolbar">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Notlarım</a>
+                <span style="font-size:12px;color:var(--text-muted);">
+                    Son güncelleme: @Model.GuncellemeTarihi.ToString("dd MMM yyyy HH:mm", tr)
+                </span>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <select asp-for="KategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select" style="width:auto;padding:6px 10px;font-size:13px;">
+                    <option value="">Kategori Yok</option>
+                </select>
+
+                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
+                    <input asp-for="SabitlendiMi" type="checkbox" />
+                    <span>Sabitle</span>
+                </label>
+
+                <a asp-action="MarkdownIndir" asp-route-id="@Model.Id" class="btn-mizan btn-mizan-secondary btn-sm">.md İndir</a>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kaydet</button>
+                <button type="button" class="btn-mizan btn-mizan-danger btn-sm"
+                        onclick="if(confirm('Bu notu arşivlemek istediğinize emin misiniz?')) document.getElementById('notSilForm').submit();">
+                    Sil
+                </button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.KapakResmiYolu))
+        {
+            <div class="note-cover-wrap">
+                <img src="@Model.KapakResmiYolu" alt="Not kapağı"
+                     data-preview-receipt="@Model.KapakResmiYolu"
+                     data-preview-title="@Model.Baslik — Kapak Görseli"
+                     style="cursor:pointer;" />
+                <button type="button" class="note-cover-remove" data-remove-note-cover="@Model.Id">Kapağı Kaldır</button>
+            </div>
+        }
+
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
+
+        <input asp-for="Baslik" class="notion-title-input" placeholder="Başlıksız Not..." />
+        <span asp-validation-for="Baslik" class="field-validation-error" style="display:block;margin-bottom:14px;"></span>
+
+        <textarea asp-for="Icerik" class="notion-body-textarea" placeholder="Yazmaya başla..."></textarea>
+
+        <!-- Kapak & Ek Görsel Yükleme ve Galeri -->
+        <div class="note-media-box">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-bottom:18px;">
+                <div class="mizan-form-group" style="margin-bottom:0;">
+                    <label class="mizan-label" for="kapakResmi">Kapak Görseli Yükle / Değiştir</label>
+                    <input type="file" id="kapakResmi" name="kapakResmi" accept=".jpg,.jpeg,.png,.webp,.gif" class="mizan-input" />
+                    @if (ViewData.ModelState["kapakResmi"]?.Errors.Count > 0)
+                    {
+                        <div class="field-validation-error">@ViewData.ModelState["kapakResmi"]!.Errors[0].ErrorMessage</div>
+                    }
+                </div>
+
+                <div class="mizan-form-group" style="margin-bottom:0;">
+                    <label class="mizan-label" for="ekGorseller">Ek Görsel Ekle (Çoklu)</label>
+                    <input type="file" id="ekGorseller" name="ekGorseller" accept=".jpg,.jpeg,.png,.webp,.gif" multiple class="mizan-input" />
+                    @if (ViewData.ModelState["ekGorseller"]?.Errors.Count > 0)
+                    {
+                        <div class="field-validation-error">@ViewData.ModelState["ekGorseller"]!.Errors[0].ErrorMessage</div>
+                    }
+                </div>
+            </div>
+
+            @if (Model.Gorseller != null && Model.Gorseller.Any())
+            {
+                <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;">
+                    Ekli Görseller (@Model.Gorseller.Count) — Büyütmek için tıklayın
+                </div>
+                <div class="note-gallery">
+                    @foreach (var gorsel in Model.Gorseller.OrderByDescending(g => g.YuklenmeTarihi))
+                    {
+                        <div class="note-gallery-item">
+                            <img src="@gorsel.DosyaYolu"
+                                 alt="Not görseli"
+                                 data-preview-receipt="@gorsel.DosyaYolu"
+                                 data-preview-title="@Model.Baslik — Ek Görsel" />
+                            <button type="button"
+                                    class="note-gallery-del"
+                                    data-delete-note-img="@gorsel.Id"
+                                    title="Görseli sil">✕</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </form>
+
+    <form id="notSilForm" asp-action="Sil" asp-route-id="@Model.Id" method="post" style="display:none;">
+        @Html.AntiForgeryToken()
+    </form>
+</div>
