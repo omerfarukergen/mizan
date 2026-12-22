@@ -39,7 +39,14 @@
         }
         else
         {
-            <div class="empty-state">Gelen kutun tertemiz. Zihnindeki her şeyi buraya bırakabilirsin.</div>
+            <div class="empty-state-rich">
+                <div class="empty-state-icon">📥</div>
+                <div>Gelen kutun tertemiz. Aklına gelen ilk fikri yukarıdaki kutuya bırakabilirsin.</div>
+            </div>
         }
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

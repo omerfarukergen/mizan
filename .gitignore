@@ -15,3 +15,5 @@ wwwroot/FisImages/*
 !wwwroot/FisImages/.gitkeep
 wwwroot/NotImages/*
 !wwwroot/NotImages/.gitkeep
+wwwroot/ProfileImages/*
+!wwwroot/ProfileImages/.gitkeep

@@ -5,33 +5,39 @@
     var tr = new CultureInfo("tr-TR");
 }
 
-<div class="notion-editor-wrap">
+<div class="notion-editor-wrap" id="notEditorWrap">
     <form asp-action="Duzenle" asp-route-id="@Model.Id" method="post" enctype="multipart/form-data" id="notDuzenleForm">
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Id" />
 
         <div class="notion-toolbar">
-            <div style="display:flex;align-items:center;gap:12px;">
-                <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Notlarım</a>
-                <span style="font-size:12px;color:var(--text-muted);">
-                    Son güncelleme: @Model.GuncellemeTarihi.ToString("dd MMM yyyy HH:mm", tr)
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Notlar</a>
+                <span id="notAutosaveStatus" class="not-save-status saved" title="Ctrl+S ile anında kaydet">
+                    Kaydedildi · @Model.GuncellemeTarihi.ToString("HH:mm", tr)
                 </span>
             </div>
 
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <select asp-for="KategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select" style="width:auto;padding:6px 10px;font-size:13px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="md-mode-switcher" role="tablist" aria-label="Markdown görünüm modu">
+                    <button type="button" class="md-mode-btn active" data-md-mode="edit">Düzenle</button>
+                    <button type="button" class="md-mode-btn md-split-only" data-md-mode="split">Bölünmüş</button>
+                    <button type="button" class="md-mode-btn" data-md-mode="preview">Önizle</button>
+                </div>
+
+                <select asp-for="KategoriId" id="notKategoriSelect" asp-items="ViewBag.Kategoriler" class="mizan-select" style="width:auto;padding:6px 10px;font-size:13px;">
                     <option value="">Kategori Yok</option>
                 </select>
 
                 <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
-                    <input asp-for="SabitlendiMi" type="checkbox" />
+                    <input asp-for="SabitlendiMi" id="notSabitCheck" type="checkbox" />
                     <span>Sabitle</span>
                 </label>
 
                 <a asp-action="MarkdownIndir" asp-route-id="@Model.Id" class="btn-mizan btn-mizan-secondary btn-sm">.md İndir</a>
                 <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kaydet</button>
                 <button type="button" class="btn-mizan btn-mizan-danger btn-sm"
-                        onclick="if(confirm('Bu notu arşivlemek istediğinize emin misiniz?')) document.getElementById('notSilForm').submit();">
+                        onclick="document.getElementById('notSilForm').requestSubmit();">
                     Sil
                 </button>
             </div>
@@ -50,10 +56,17 @@
 
         <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
 
-        <input asp-for="Baslik" class="notion-title-input" placeholder="Başlıksız Not..." />
+        <input asp-for="Baslik" id="notBaslikInput" class="notion-title-input" placeholder="Başlıksız Not..." />
         <span asp-validation-for="Baslik" class="field-validation-error" style="display:block;margin-bottom:14px;"></span>
 
-        <textarea asp-for="Icerik" class="notion-body-textarea" placeholder="Yazmaya başla..."></textarea>
+        <div id="notEditorSurface" class="md-editor-surface mode-edit" data-not-id="@Model.Id">
+            <div class="md-editor-pane">
+                <textarea asp-for="Icerik" id="notIcerikInput" class="notion-body-textarea" placeholder="Markdown ile yazmaya başla... (# Başlık, **kalın**, - [ ] görev, ```kod```)"></textarea>
+            </div>
+            <div class="md-preview-pane">
+                <div id="notMarkdownPreview" class="md-preview"></div>
+            </div>
+        </div>
 
         <!-- Kapak & Ek Görsel Yükleme ve Galeri -->
         <div class="note-media-box">
@@ -101,7 +114,9 @@
         </div>
     </form>
 
-    <form id="notSilForm" asp-action="Sil" asp-route-id="@Model.Id" method="post" style="display:none;">
+    <form id="notSilForm" asp-action="Sil" asp-route-id="@Model.Id" method="post" style="display:none;"
+          data-confirm="Bu notu çöp kutusuna taşımak istediğinize emin misiniz?"
+          data-confirm-title="Notu Sil" data-confirm-ok="Çöp Kutusuna Taşı">
         @Html.AntiForgeryToken()
     </form>
 
@@ -140,3 +155,8 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/notes.js" asp-append-version="true"></script>
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

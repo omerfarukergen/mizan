@@ -7,5 +7,6 @@ namespace Mizan.Models.ViewModels
         public decimal AylikGider { get; set; }
         public decimal NetBakiye => AylikGelir - AylikGider;
         public int BugunkuOdakDakika { get; set; }
+        public string ParaBirimi { get; set; } = "₺";
     }
 }

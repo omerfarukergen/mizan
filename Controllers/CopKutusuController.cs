@@ -7,8 +7,7 @@ using Mizan.Models.ViewModels;
 
 namespace Mizan.Controllers
 {
-    [Authorize]
-    public class CopKutusuController : Controller
+    public class CopKutusuController : MizanBaseController
     {
         private readonly MizanDbContext _context;
         private readonly IWebHostEnvironment _env;
@@ -18,8 +17,6 @@ namespace Mizan.Controllers
             _context = context;
             _env = env;
         }
-
-        private int AktifKullaniciId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         [HttpGet]
         public async Task<IActionResult> Index()

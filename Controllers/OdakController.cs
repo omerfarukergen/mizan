@@ -7,8 +7,7 @@ using Mizan.Models;
 
 namespace Mizan.Controllers
 {
-    [Authorize]
-    public class OdakController : Controller
+    public class OdakController : MizanBaseController
     {
         private readonly MizanDbContext _context;
 
@@ -16,8 +15,6 @@ namespace Mizan.Controllers
         {
             _context = context;
         }
-
-        private int AktifKullaniciId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         [HttpPost]
         public async Task<JsonResult> OturumKaydet([FromBody] OdakOturumRequest request)

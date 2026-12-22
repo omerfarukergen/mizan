@@ -1,8 +1,21 @@
+@using System.Security.Claims
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+    var adSoyad = User.FindFirstValue("AdSoyad") ?? User.Identity?.Name ?? "Kullanıcı";
+    var profilResmi = User.FindFirstValue("ProfilResmi");
+    var paraBirimi = User.FindFirstValue("ParaBirimi") ?? "₺";
+    var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
+    var parcalar = adSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var monogram = parcalar.Length >= 2
+        ? $"{parcalar[0][0]}{parcalar[^1][0]}".ToUpper()
+        : (adSoyad.Length >= 2 ? adSoyad[..2].ToUpper() : "MZ");
+}
 <!DOCTYPE html>
 <html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="csrf-token" content="@csrfToken" />
     <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} — Mizan" : "Mizan")</title>
     <script>
         (function () {
@@ -13,31 +26,44 @@
             } catch (e) { }
         })();
     </script>
-    <link rel="stylesheet" href="~/css/mizan.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/base.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/components.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/pages.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
+<body data-currency="@paraBirimi">
     @if (User.Identity?.IsAuthenticated == true)
     {
         <div class="mizan-mobile-bar">
-            <div class="mizan-brand" style="padding:0;">
-                <span class="mizan-brand-mark">M</span>
-                <span>Mizan</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+                <button type="button" id="mizanMobileToggle" class="btn-mizan btn-mizan-secondary btn-sm" aria-label="Menüyü aç">☰</button>
+                <a asp-controller="Ajanda" asp-action="Index" class="mizan-brand" style="padding:0;">
+                    <span class="mizan-brand-mark">M</span>
+                    <span>Mizan</span>
+                </a>
             </div>
-            <button type="button" id="mizanMobileToggle" class="btn-mizan btn-mizan-secondary btn-sm">Menü</button>
         </div>
+
+        <div id="mizanSidebarBackdrop" class="mizan-sidebar-backdrop"></div>
 
         <div class="mizan-shell">
             @await Html.PartialAsync("_Navbar")
 
             <main class="mizan-main">
-                <!-- Sağ Üst Sabit Araç Çubuğu: Tema + Bildirim Zili + Odak Zamanlayıcı -->
+                <!-- Sağ Üst Sabit Araç Çubuğu: Bakiye Gizle + Kısayollar + Tema + Bildirim + Odak + Avatar -->
                 <div class="top-utility-dock" id="focusDock">
-                    <!-- Gündüz / Gece Tema Geçişi -->
+                    <button type="button" id="privacyToggleBtn" class="utility-icon-btn" title="Bakiye Gizle / Göster (B)">
+                        <span id="privacyToggleIcon">👁️</span>
+                    </button>
+
+                    <button type="button" id="shortcutsToggleBtn" class="utility-icon-btn" title="Klavye Kısayolları (?)">
+                        <span style="font-weight:600;font-size:13px;">?</span>
+                    </button>
+
                     <button type="button" id="themeToggleBtn" class="utility-icon-btn" title="Temayı Değiştir (Gece / Gündüz)">
                         <span id="themeToggleIcon">☀️</span>
                     </button>
 
-                    <!-- Uygulama İçi Bildirim Zili -->
                     <div class="notif-wrap">
                         <button type="button" id="notifToggleBtn" class="utility-icon-btn" title="Bildirimler">
                             <span>🔔</span>
@@ -58,7 +84,6 @@
                         </div>
                     </div>
 
-                    <!-- Odak Zamanlayıcı -->
                     <div style="position:relative;">
                         <button type="button" id="focusToggleBtn" class="focus-pill-trigger" title="Odak Zamanlayıcı">
                             <span class="focus-dot" id="focusStatusDot"></span>
@@ -107,23 +132,33 @@
                             <div id="focusFeedback" class="focus-feedback"></div>
                         </div>
                     </div>
+
+                    <a asp-controller="Account" asp-action="Profil" class="utility-avatar-link" title="@adSoyad — Profil">
+                        @if (!string.IsNullOrWhiteSpace(profilResmi))
+                        {
+                            <img src="@profilResmi" alt="@adSoyad" class="mizan-avatar-img" style="width:32px;height:32px;" />
+                        }
+                        else
+                        {
+                            <span class="mizan-avatar" style="width:32px;height:32px;font-size:11.5px;">@monogram</span>
+                        }
+                    </a>
                 </div>
 
                 @if (TempData["Mesaj"] != null)
                 {
-                    <div class="mizan-container">
-                        <div class="mizan-toast">
-                            <span>@TempData["Mesaj"]</span>
-                            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" onclick="this.parentElement.remove()">Kapat</button>
-                        </div>
-                    </div>
+                    <div data-flash-toast="@TempData["Mesaj"]" data-flash-type="success" style="display:none;"></div>
+                }
+                @if (TempData["Hata"] != null)
+                {
+                    <div data-flash-toast="@TempData["Hata"]" data-flash-type="error" style="display:none;"></div>
                 }
 
                 @RenderBody()
             </main>
         </div>
 
-        <!-- Tam Ekran Zen Odak Modu (Web Audio API Ortam Sesi) -->
+        <!-- Tam Ekran Zen Odak Modu -->
         <div id="zenFocusOverlay" class="zen-overlay" aria-hidden="true">
             <button type="button" id="closeZenModeBtn" class="btn-mizan btn-mizan-secondary btn-sm zen-close-btn">Zen Modundan Çık (Esc)</button>
             <div class="zen-center">
@@ -158,7 +193,7 @@
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
-                    <input type="text" id="cmdInput" placeholder="Not, görev, harcama ara veya bir eylem seç..." autocomplete="off" />
+                    <input type="text" id="cmdInput" placeholder="Not, görev, finans ara veya bir eylem seç..." autocomplete="off" />
                     <kbd>ESC</kbd>
                 </div>
                 <div id="cmdResults" class="cmd-results"></div>
@@ -168,13 +203,48 @@
                 </div>
             </div>
         </div>
+
+        <!-- Klavye Kısayolları Rehberi Modalı (?) -->
+        <div id="shortcutsModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
+            <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:440px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+                    <h2 style="margin:0;font-size:16px;font-weight:600;">Klavye Kısayolları</h2>
+                    <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-shortcuts>Kapat</button>
+                </div>
+                <div class="shortcuts-list">
+                    <div class="shortcut-row"><span>Hızlı Komut & Arama Penceresi</span><kbd>Ctrl + K</kbd></div>
+                    <div class="shortcut-row"><span>Bakiye Gizle / Göster</span><kbd>B</kbd></div>
+                    <div class="shortcut-row"><span>Zen Tam Ekran Odak Modu</span><kbd>Z</kbd></div>
+                    <div class="shortcut-row"><span>Hesap Makinesi (Finans sayfasında)</span><kbd>C</kbd></div>
+                    <div class="shortcut-row"><span>Bu Kısayol Rehberini Aç</span><kbd>?</kbd></div>
+                    <div class="shortcut-row"><span>Açık Pencere / Paneli Kapat</span><kbd>Esc</kbd></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Özel Mizan Onay Modalı (window.mizanConfirm) -->
+        <div id="mizanConfirmModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true" style="z-index:250;">
+            <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:400px;">
+                <h2 id="mizanConfirmTitle" style="margin:0 0 8px;font-size:16px;font-weight:600;">Onay</h2>
+                <p id="mizanConfirmMessage" style="margin:0 0 18px;font-size:13.5px;color:var(--text-secondary);line-height:1.55;"></p>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" id="mizanConfirmCancel" class="btn-mizan btn-mizan-secondary btn-sm">Vazgeç</button>
+                    <button type="button" id="mizanConfirmOk" class="btn-mizan btn-mizan-danger btn-sm">Onayla</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sağ Alt Toast Bildirim Yığını -->
+        <div id="mizanToastStack" class="mizan-toast-stack" aria-live="polite"></div>
     }
     else
     {
         @RenderBody()
     }
 
-    <script src="~/js/mizan.js" asp-append-version="true"></script>
+    <script src="~/js/core.js" asp-append-version="true"></script>
+    <script src="~/js/spotlight.js" asp-append-version="true"></script>
+    <script src="~/js/focus.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

@@ -8,13 +8,11 @@ using Mizan.Models;
 
 namespace Mizan.Controllers
 {
-    [Authorize]
-    public class NotController : Controller
+    public class NotController : MizanBaseController
     {
         private readonly MizanDbContext _context;
         private readonly IWebHostEnvironment _env;
 
-        private static readonly string[] IzinliUzantilar = { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
         private const long MaxDosyaBoyutu = 5 * 1024 * 1024; // 5 MB
 
         public NotController(MizanDbContext context, IWebHostEnvironment env)
@@ -22,8 +20,6 @@ namespace Mizan.Controllers
             _context = context;
             _env = env;
         }
-
-        private int AktifKullaniciId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         [HttpGet]
         public async Task<IActionResult> Index(string? arama, int? kategoriId, bool sadeceSabit = false)
@@ -346,36 +342,60 @@ namespace Mizan.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private async Task<(bool Basarili, string YolVeyaHata)> NotGorseliKaydetAsync(IFormFile dosya)
+        [HttpPost]
+        public async Task<JsonResult> OtomatikKaydet([FromBody] NotOtomatikKaydetRequest request)
         {
-            if (dosya.Length > MaxDosyaBoyutu)
+            if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.Baslik))
+                return AjaxHata("Başlık boş olamaz.");
+
+            var kullaniciId = AktifKullaniciId;
+            var mevcut = await _context.Notlar
+                .FirstOrDefaultAsync(n => n.Id == request.Id && n.KullaniciId == kullaniciId && n.Durum == 1);
+
+            if (mevcut == null)
+                return AjaxHata("Not bulunamadı.");
+
+            int? gecerliKategoriId = null;
+            if (request.KategoriId.HasValue)
             {
-                return (false, "Her bir görsel en fazla 5 MB olabilir.");
+                var katVar = await _context.Kategoriler.AsNoTracking().AnyAsync(k =>
+                    k.Id == request.KategoriId.Value && k.Tur == "Not" && k.Durum == 1 &&
+                    (k.KullaniciId == null || k.KullaniciId == kullaniciId));
+                if (katVar) gecerliKategoriId = request.KategoriId.Value;
             }
 
-            var uzanti = Path.GetExtension(dosya.FileName).ToLowerInvariant();
-            if (!IzinliUzantilar.Contains(uzanti))
+            mevcut.Baslik = request.Baslik.Trim();
+            if (mevcut.Baslik.Length > 200) mevcut.Baslik = mevcut.Baslik[..200];
+            mevcut.Icerik = request.Icerik;
+            mevcut.KategoriId = gecerliKategoriId;
+            mevcut.SabitlendiMi = request.SabitlendiMi;
+            mevcut.GuncellemeTarihi = DateTime.Now;
+
+            await _context.SaveChangesAsync();
+
+            return Json(new
             {
-                return (false, "Sadece JPG, PNG, WEBP veya GIF görselleri yüklenebilir.");
-            }
+                success = true,
+                saat = mevcut.GuncellemeTarihi.ToString("HH:mm")
+            });
+        }
 
-            var hedefKlasor = Path.Combine(_env.WebRootPath, "NotImages");
-            Directory.CreateDirectory(hedefKlasor);
-
-            var benzersizAd = $"{Guid.NewGuid():N}{uzanti}";
-            var tamYol = Path.Combine(hedefKlasor, benzersizAd);
-
-            await using var stream = new FileStream(tamYol, FileMode.Create);
-            await dosya.CopyToAsync(stream);
-
-            return (true, $"/NotImages/{benzersizAd}");
+        private Task<(bool Basarili, string YolVeyaHata)> NotGorseliKaydetAsync(IFormFile dosya)
+        {
+            return Mizan.Services.DosyaDogrulamaHelper.GuvenliGorselKaydetAsync(
+                dosya,
+                _env.WebRootPath,
+                "NotImages",
+                MaxDosyaBoyutu,
+                gifIzinli: true);
         }
 
         private async Task KategorileriYukleAsync(int? seciliId = null)
         {
+            var kullaniciId = AktifKullaniciId;
             var kategoriler = await _context.Kategoriler
                 .AsNoTracking()
-                .Where(k => k.Tur == "Not" && k.Durum == 1)
+                .Where(k => k.Tur == "Not" && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId))
                 .OrderBy(k => k.KategoriAdi)
                 .ToListAsync();
 
@@ -387,5 +407,14 @@ namespace Mizan.Controllers
     {
         public int NotKaydiId { get; set; }
         public string Baslik { get; set; } = string.Empty;
+    }
+
+    public class NotOtomatikKaydetRequest
+    {
+        public int Id { get; set; }
+        public string Baslik { get; set; } = string.Empty;
+        public string? Icerik { get; set; }
+        public int? KategoriId { get; set; }
+        public bool SabitlendiMi { get; set; }
     }
 }

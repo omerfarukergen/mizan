@@ -9,8 +9,7 @@ using Mizan.Models.ViewModels;
 
 namespace Mizan.Controllers
 {
-    [Authorize]
-    public class GorevController : Controller
+    public class GorevController : MizanBaseController
     {
         private readonly MizanDbContext _context;
 
@@ -18,8 +17,6 @@ namespace Mizan.Controllers
         {
             _context = context;
         }
-
-        private int AktifKullaniciId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
         [HttpGet]
         public async Task<IActionResult> Index(
@@ -337,9 +334,10 @@ namespace Mizan.Controllers
 
         private async Task KategorileriYukleAsync(int? seciliId = null)
         {
+            var kullaniciId = AktifKullaniciId;
             var kategoriler = await _context.Kategoriler
                 .AsNoTracking()
-                .Where(k => k.Tur == "Gorev" && k.Durum == 1)
+                .Where(k => k.Tur == "Gorev" && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId))
                 .OrderBy(k => k.KategoriAdi)
                 .ToListAsync();
 

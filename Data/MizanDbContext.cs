@@ -27,6 +27,8 @@ namespace Mizan.Data
         public DbSet<AltGorev> AltGorevler => Set<AltGorev>();
         public DbSet<Bildirim> Bildirimler => Set<Bildirim>();
         public DbSet<YerImi> YerImleri => Set<YerImi>();
+        public DbSet<IlgiAlani> IlgiAlanlari => Set<IlgiAlani>();
+        public DbSet<RadarOgesi> RadarOgeleri => Set<RadarOgesi>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -36,9 +38,83 @@ namespace Mizan.Data
                 .HasIndex(k => k.KullaniciAdi)
                 .IsUnique();
 
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.Parola)
+                .HasMaxLength(256);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.AylikTasarrufHedefi)
+                .HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.ParaBirimi)
+                .HasDefaultValue("₺");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.EmailHatirlatmaAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.TarayiciBildirimAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarMailAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarBultenSaati)
+                .HasDefaultValue("08:30");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarKritikEsik)
+                .HasDefaultValue(8);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarKritikMailAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarGlobalKaynakAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarSabahAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarSabahSaat)
+                .HasDefaultValue("08:30");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarOgleAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarOgleSaat)
+                .HasDefaultValue("13:00");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarAksamAktif)
+                .HasDefaultValue(true);
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.RadarAksamSaat)
+                .HasDefaultValue("19:30");
+
+            modelBuilder.Entity<Kullanici>()
+                .Property(k => k.KritikMailBeklemeDakika)
+                .HasDefaultValue(60);
+
             modelBuilder.Entity<Kategori>()
                 .Property(k => k.AylikButceLimiti)
                 .HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<Kategori>()
+                .HasOne(k => k.Kullanici)
+                .WithMany(u => u.OzelKategoriler)
+                .HasForeignKey(k => k.KullaniciId)
+                .OnDelete(DeleteBehavior.NoAction);
 
             modelBuilder.Entity<NotKaydi>()
                 .HasOne(n => n.Kategori)
@@ -206,12 +282,92 @@ namespace Mizan.Data
                 .HasForeignKey(o => o.KullaniciId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // V6: Mizan Radar
+            modelBuilder.Entity<IlgiAlani>()
+                .HasOne(i => i.Kullanici)
+                .WithMany(u => u.IlgiAlanlari)
+                .HasForeignKey(i => i.KullaniciId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RadarOgesi>()
+                .HasOne(r => r.Kullanici)
+                .WithMany(u => u.RadarOgeleri)
+                .HasForeignKey(r => r.KullaniciId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<RadarOgesi>()
+                .HasOne(r => r.IlgiAlani)
+                .WithMany(i => i.RadarOgeleri)
+                .HasForeignKey(r => r.IlgiAlaniId)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            modelBuilder.Entity<RadarOgesi>()
+                .Property(r => r.LinkHash)
+                .HasMaxLength(64);
+
+            modelBuilder.Entity<RadarOgesi>()
+                .HasIndex(r => new { r.KullaniciId, r.LinkHash });
+
             // Seed Data
             var baseDate = new DateTime(2026, 12, 19, 9, 0, 0);
 
             modelBuilder.Entity<Kullanici>().HasData(
-                new Kullanici { Id = 1, KullaniciAdi = "admin", Parola = "1234", AdSoyad = "Mizan Yönetici", Email = "admin@mizan.local", Rol = "Admin", Durum = 1 },
-                new Kullanici { Id = 2, KullaniciAdi = "kullanici", Parola = "1234", AdSoyad = "Ahmet Yılmaz", Email = "ahmet@mizan.local", Rol = "User", Durum = 1 }
+                new Kullanici
+                {
+                    Id = 1,
+                    KullaniciAdi = "admin",
+                    Parola = "1234",
+                    AdSoyad = "Mizan Yönetici",
+                    Email = "admin@mizan.local",
+                    Unvan = "Sistem Yöneticisi",
+                    ParaBirimi = "₺",
+                    AylikTasarrufHedefi = 2500m,
+                    KayitTarihi = new DateTime(2026, 12, 1, 9, 0, 0),
+                    EmailHatirlatmaAktif = true,
+                    TarayiciBildirimAktif = true,
+                    RadarMailAktif = true,
+                    RadarBultenSaati = "08:30",
+                    RadarKritikEsik = 8,
+                    RadarKritikMailAktif = true,
+                    RadarGlobalKaynakAktif = true,
+                    RadarSabahAktif = true,
+                    RadarSabahSaat = "08:30",
+                    RadarOgleAktif = true,
+                    RadarOgleSaat = "13:00",
+                    RadarAksamAktif = true,
+                    RadarAksamSaat = "19:30",
+                    KritikMailBeklemeDakika = 60,
+                    Rol = "Admin",
+                    Durum = 1
+                },
+                new Kullanici
+                {
+                    Id = 2,
+                    KullaniciAdi = "kullanici",
+                    Parola = "1234",
+                    AdSoyad = "Ahmet Yılmaz",
+                    Email = "ahmet@mizan.local",
+                    Unvan = "YBS Öğrencisi",
+                    ParaBirimi = "₺",
+                    AylikTasarrufHedefi = 1000m,
+                    KayitTarihi = new DateTime(2026, 12, 1, 9, 0, 0),
+                    EmailHatirlatmaAktif = true,
+                    TarayiciBildirimAktif = true,
+                    RadarMailAktif = true,
+                    RadarBultenSaati = "08:30",
+                    RadarKritikEsik = 8,
+                    RadarKritikMailAktif = true,
+                    RadarGlobalKaynakAktif = true,
+                    RadarSabahAktif = true,
+                    RadarSabahSaat = "08:30",
+                    RadarOgleAktif = true,
+                    RadarOgleSaat = "13:00",
+                    RadarAksamAktif = true,
+                    RadarAksamSaat = "19:30",
+                    KritikMailBeklemeDakika = 60,
+                    Rol = "User",
+                    Durum = 1
+                }
             );
 
             modelBuilder.Entity<Kategori>().HasData(
@@ -365,6 +521,20 @@ namespace Mizan.Data
                 new YerImi { Id = 2, Baslik = "Ders Notları", Url = "/Not/Index", Ikon = "📚", Sira = 2, Durum = 1, KullaniciId = 1 },
                 new YerImi { Id = 3, Baslik = "Takvim", Url = "/Takvim/Index", Ikon = "🎓", Sira = 3, Durum = 1, KullaniciId = 1 },
                 new YerImi { Id = 4, Baslik = "GitHub", Url = "https://github.com", Ikon = "💻", Sira = 1, Durum = 1, KullaniciId = 2 }
+            );
+
+            // V6 Seed Data: Varsayılan İlgi Alanları
+            modelBuilder.Entity<IlgiAlani>().HasData(
+                new IlgiAlani { Id = 1, Ad = "Yapay Zeka", AnahtarKelimeler = "yapay zeka, LLM, AI, Gemini, makine öğrenmesi", Ikon = "🤖", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 1 },
+                new IlgiAlani { Id = 2, Ad = "Yazılım & .NET", AnahtarKelimeler = ".NET, C#, ASP.NET Core, yazılım geliştirme, GitHub", Ikon = "💻", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 1 },
+                new IlgiAlani { Id = 3, Ad = "Finans & Ekonomi", AnahtarKelimeler = "ekonomi, faiz, merkez bankası, borsa, enflasyon", Ikon = "💹", DilTercihi = "TR", Durum = 1, KullaniciId = 1 },
+                new IlgiAlani { Id = 4, Ad = "Dünya Gündemi", AnahtarKelimeler = "dünya gündemi, küresel ekonomi, teknoloji haberleri", Ikon = "🌍", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 1 },
+                new IlgiAlani { Id = 5, Ad = "Sertifika & Bootcamp", AnahtarKelimeler = "ücretsiz sertifika, bootcamp, burs, free certification, scholarship", Ikon = "🎓", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 1 },
+                new IlgiAlani { Id = 6, Ad = "Yapay Zeka", AnahtarKelimeler = "yapay zeka, LLM, AI, Gemini, makine öğrenmesi", Ikon = "🤖", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 2 },
+                new IlgiAlani { Id = 7, Ad = "Yazılım & .NET", AnahtarKelimeler = ".NET, C#, ASP.NET Core, yazılım geliştirme, GitHub", Ikon = "💻", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 2 },
+                new IlgiAlani { Id = 8, Ad = "Finans & Ekonomi", AnahtarKelimeler = "ekonomi, faiz, merkez bankası, borsa, enflasyon", Ikon = "💹", DilTercihi = "TR", Durum = 1, KullaniciId = 2 },
+                new IlgiAlani { Id = 9, Ad = "Dünya Gündemi", AnahtarKelimeler = "dünya gündemi, küresel ekonomi, teknoloji haberleri", Ikon = "🌍", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 2 },
+                new IlgiAlani { Id = 10, Ad = "Sertifika & Bootcamp", AnahtarKelimeler = "ücretsiz sertifika, bootcamp, burs, free certification, scholarship", Ikon = "🎓", DilTercihi = "TR+EN", Durum = 1, KullaniciId = 2 }
             );
         }
     }

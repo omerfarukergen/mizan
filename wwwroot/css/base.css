@@ -1,0 +1,494 @@
+/* Mizan Base: Tema Değişkenleri (Koyu Titanyum & Sıcak Kağıt), Reset, Tipografi, Layout & Sidebar */
+
+:root {
+    --bg-main: #121214;
+    --bg-sidebar: #18181b;
+    --bg-surface: #1c1c20;
+    --bg-surface-hover: #232328;
+    --bg-input: #161619;
+    --border-hairline: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --text-primary: #f4f4f5;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --accent-emerald: #34d399;
+    --accent-emerald-bg: rgba(52, 211, 153, 0.12);
+    --accent-amber: #fbbf24;
+    --accent-amber-bg: rgba(251, 191, 36, 0.12);
+    --accent-danger: #f87171;
+    --accent-danger-bg: rgba(248, 113, 113, 0.12);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 14px;
+    --sidebar-width: 256px;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+}
+
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+/* ==================== APP SHELL ==================== */
+.mizan-shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+.mizan-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-width);
+    background: rgba(24, 24, 27, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-right: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    padding: 18px 14px 16px;
+    z-index: 40;
+    transition: transform 0.22s ease;
+}
+
+.mizan-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 10px 14px;
+    font-weight: 600;
+    font-size: 16px;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+}
+
+.mizan-brand-mark {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--text-primary);
+    color: var(--bg-main);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.mizan-sidebar-search {
+    margin: 2px 2px 14px;
+}
+
+.mizan-sidebar-search input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    color: var(--text-primary);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.mizan-sidebar-search input::placeholder {
+    color: var(--text-muted);
+}
+
+.mizan-sidebar-search input:focus {
+    border-color: var(--border-strong);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.mizan-nav {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mizan-nav-section {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    opacity: 0.78;
+    padding: 13px 10px 5px;
+    margin-top: 6px;
+    border-top: 1px solid var(--border-hairline);
+}
+
+.mizan-nav-section-first {
+    margin-top: 0;
+    padding-top: 4px;
+    border-top: none;
+}
+
+.mizan-nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 450;
+    transition: background 0.14s ease, color 0.14s ease;
+    cursor: pointer;
+}
+
+.mizan-nav-link:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-primary);
+}
+
+.mizan-nav-link.active {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.mizan-nav-icon {
+    width: 16px;
+    height: 16px;
+    opacity: 0.78;
+    flex-shrink: 0;
+}
+
+.mizan-nav-group-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    background: none;
+    border: none;
+    font-family: inherit;
+    text-align: left;
+}
+
+.mizan-nav-chevron {
+    width: 14px;
+    height: 14px;
+    opacity: 0.55;
+    transition: transform 0.16s ease;
+}
+
+.mizan-nav-group.open .mizan-nav-chevron {
+    transform: rotate(90deg);
+}
+
+.mizan-nav-sub {
+    display: none;
+    flex-direction: column;
+    gap: 1px;
+    padding-left: 24px;
+    margin-top: 2px;
+}
+
+.mizan-nav-group.open .mizan-nav-sub {
+    display: flex;
+}
+
+.mizan-nav-sub a {
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+    transition: color 0.14s ease, background 0.14s ease;
+}
+
+.mizan-nav-sub a:hover,
+.mizan-nav-sub a.active {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.mizan-sidebar-footer {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mizan-summary-pill {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-hairline);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+}
+
+.mizan-summary-pill strong {
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.mizan-summary-dot {
+    color: var(--text-muted);
+    margin: 0 5px;
+}
+
+.mizan-user-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+}
+
+.mizan-user-meta {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.mizan-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--bg-surface-hover);
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-primary);
+    flex-shrink: 0;
+}
+
+.mizan-user-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.mizan-user-role {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.mizan-logout-btn {
+    background: none;
+    border: 1px solid var(--border-hairline);
+    color: var(--text-secondary);
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mizan-logout-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+    background: rgba(255, 255, 255, 0.04);
+}
+
+/* ==================== MAIN WORKSPACE ==================== */
+.mizan-main {
+    margin-left: var(--sidebar-width);
+    flex: 1;
+    min-width: 0;
+    padding: 44px 36px 120px;
+}
+
+.mizan-container {
+    max-width: 820px;
+    margin: 0 auto;
+}
+
+.mizan-container-wide {
+    max-width: 980px;
+    margin: 0 auto;
+}
+
+.mizan-mobile-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border-hairline);
+    background: var(--bg-sidebar);
+    position: sticky;
+    top: 0;
+    z-index: 35;
+}
+
+/* ==================== HEADINGS & PAGE HEADER ==================== */
+.page-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+}
+
+.page-eyebrow {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
+    margin-bottom: 4px;
+}
+
+.page-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+    line-height: 1.25;
+}
+
+.page-subtitle {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 32px 0 14px;
+}
+
+.section-heading h2 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+
+.section-heading a {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    transition: color 0.14s ease;
+}
+
+.section-heading a:hover {
+    color: var(--text-primary);
+}
+
+
+/* ==================== V4: GÜNDÜZ (SICAK KAĞIT / PARCHMENT) TEMASI ==================== */
+[data-theme="light"] {
+    --bg-main: #f6f4ef;
+    --bg-sidebar: #efece5;
+    --bg-surface: #ffffff;
+    --bg-surface-hover: #faf8f4;
+    --bg-input: #f9f7f3;
+    --border-hairline: rgba(31, 41, 55, 0.10);
+    --border-strong: rgba(31, 41, 55, 0.20);
+    --text-primary: #1f2937;
+    --text-secondary: #4b5563;
+    --text-muted: #6b7280;
+    --accent-emerald: #14532d;
+    --accent-emerald-bg: rgba(20, 83, 45, 0.10);
+    --accent-amber: #b45309;
+    --accent-amber-bg: rgba(180, 83, 9, 0.10);
+    --accent-danger: #b91c1c;
+    --accent-danger-bg: rgba(185, 28, 28, 0.10);
+}
+
+[data-theme="light"] .mizan-sidebar {
+    background: rgba(239, 236, 229, 0.96);
+}
+
+/* ==================== V5: BENTO GRID, FINTECH, CALCULATOR, PROFILE, TOAST & RESPONSIVE ==================== */
+.mizan-avatar-img {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--border-strong);
+    flex-shrink: 0;
+    display: block;
+}
+
+.utility-avatar-link {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 50%;
+    transition: transform 0.14s ease;
+}
+
+.utility-avatar-link:hover {
+    transform: scale(1.04);
+}
+
+.mobile-only-btn {
+    display: none;
+}
+
+.mizan-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    display: none;
+    z-index: 38;
+}
+
+.mizan-sidebar-backdrop.open {
+    display: block;
+}
+
+
+@keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 860px) {
+    .mizan-sidebar {
+        transform: translateX(-100%);
+    }
+    .mizan-sidebar.open {
+        transform: translateX(0);
+    }
+    .mizan-mobile-bar {
+        display: flex;
+    }
+    .mizan-main {
+        margin-left: 0;
+        padding: 24px 18px 120px;
+    }
+    .spotlight-dock {
+        left: 0;
+        padding: 0 14px;
+    }
+}
+

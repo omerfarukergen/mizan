@@ -34,7 +34,8 @@
                             <span class="mizan-badge badge-emerald" data-habit-streak-text>@item.GuncelSeri gün seri</span>
                             <a asp-action="Duzenle" asp-route-id="@item.Aliskanlik.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
                             <form asp-action="Sil" asp-route-id="@item.Aliskanlik.Id" method="post" style="margin:0;"
-                                  onsubmit="return confirm('Bu alışkanlığı pasife almak istediğinize emin misiniz?');">
+                                  data-confirm="Bu alışkanlığı pasife almak istediğinize emin misiniz?"
+                                  data-confirm-title="Alışkanlığı Pasife Al" data-confirm-ok="Pasife Al">
                                 @Html.AntiForgeryToken()
                                 <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Pasife Al</button>
                             </form>
@@ -60,8 +61,14 @@
     }
     else
     {
-        <div class="mizan-card empty-state">
-            Henüz aktif alışkanlığın yok. <a asp-action="Olustur" style="color:var(--text-primary);text-decoration:underline;">İlk alışkanlığını ekle</a>.
+        <div class="mizan-card empty-state-rich">
+            <div class="empty-state-icon">🎯</div>
+            <div>Henüz aktif bir alışkanlığın yok. Küçük günlük rutinler oluşturmaya başla.</div>
+            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Alışkanlığı Ekle</a>
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

@@ -34,6 +34,10 @@ namespace Mizan.Models
         [Display(Name = "Sembol / İkon")]
         public string? Ikon { get; set; }
 
+        [StringLength(250)]
+        [Display(Name = "Hesaplama Notu")]
+        public string? HesaplamaNotu { get; set; }
+
         [StringLength(500)]
         [Display(Name = "Fiş / Fatura Görseli")]
         public string? FisResmiYolu { get; set; }

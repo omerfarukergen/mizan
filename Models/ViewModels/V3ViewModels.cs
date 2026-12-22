@@ -5,9 +5,14 @@ namespace Mizan.Models.ViewModels
         public string AktifSekme { get; set; } = "islemler"; // "islemler", "tekrar", "butce"
 
         // Üst özet şeridi
+        public string ParaBirimi { get; set; } = "₺";
         public decimal BuAyGelir { get; set; }
         public decimal BuAyGider { get; set; }
         public decimal NetBakiye => BuAyGelir - BuAyGider;
+        public decimal? AylikTasarrufHedefi { get; set; }
+        public int TasarrufOraniYuzde => BuAyGelir > 0
+            ? (int)Math.Round(Math.Max(0, NetBakiye) * 100m / BuAyGelir)
+            : 0;
 
         // 1. Sekme: İşlemler
         public PagedListViewModel<Harcama> Islemler { get; set; } = new();
@@ -24,11 +29,20 @@ namespace Mizan.Models.ViewModels
         public List<KategoriButceDurumDto> KategoriButceleri { get; set; } = new();
         public List<FinansHedef> Hedefler { get; set; } = new();
 
-        // V4: Donut + Kıyaslamalı Tablo, Sık Harcamalar, Sıfır Harcama Isı Haritası
+        // V4 & V5: Donut + Kıyaslamalı Tablo, 6 Ay Bar Grafik, En Büyük 3 Harcama, Sık Harcamalar, Isı Haritası
         public List<KategoriDagilimSatirDto> KategoriDagilimTablosu { get; set; } = new();
+        public List<AylikNakitAkisDto> Son6AyVerisi { get; set; } = new();
+        public List<Harcama> EnBuyuk3Harcama { get; set; } = new();
         public List<SikHarcamaDto> SikHarcamalar { get; set; } = new();
         public List<HarcamaIsiGunDto> SifirHarcamaHaritasi { get; set; } = new();
         public int SifirHarcamaGunSayisi { get; set; }
+    }
+
+    public class AylikNakitAkisDto
+    {
+        public string AyEtiketi { get; set; } = string.Empty;
+        public decimal Gelir { get; set; }
+        public decimal Gider { get; set; }
     }
 
     public class TekrarEdenIslemKartDto

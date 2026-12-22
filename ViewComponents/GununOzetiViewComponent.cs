@@ -31,6 +31,14 @@ namespace Mizan.ViewComponents
             var bugunBasi = DateTime.Today;
             var yarinBasi = bugunBasi.AddDays(1);
 
+            var kullanici = await _context.Kullanicilar
+                .AsNoTracking()
+                .Where(k => k.Id == kullaniciId)
+                .Select(k => new { k.ParaBirimi })
+                .FirstOrDefaultAsync();
+
+            model.ParaBirimi = string.IsNullOrWhiteSpace(kullanici?.ParaBirimi) ? "₺" : kullanici!.ParaBirimi;
+
             model.BekleyenGorevSayisi = await _context.Gorevler
                 .AsNoTracking()
                 .CountAsync(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi);

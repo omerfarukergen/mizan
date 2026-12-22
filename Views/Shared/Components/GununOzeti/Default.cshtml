@@ -2,6 +2,7 @@
 @{
     var tr = new System.Globalization.CultureInfo("tr-TR");
     var netIsaret = Model.NetBakiye >= 0 ? "+" : "";
+    var netMetin = $"{netIsaret}{Model.NetBakiye.ToString("N0", tr)} {Model.ParaBirimi}";
 }
 
 <div class="mizan-summary-pill" title="Bekleyen görev, bugünkü odak ve bu ay net bakiye">
@@ -10,8 +11,12 @@
         <span class="mizan-summary-dot">·</span>
         <strong id="summaryFocusMinutes">@Model.BugunkuOdakDakika dk</strong>
         <span class="mizan-summary-dot">·</span>
-        <strong id="summaryMonthlyExpense" style="color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "var(--text-primary)");">
-            @netIsaret@Model.NetBakiye.ToString("N0", tr) ₺
+        <strong id="summaryMonthlyExpense"
+                class="mizan-money"
+                data-real="@netMetin"
+                data-currency="@Model.ParaBirimi"
+                style="color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "var(--text-primary)");">
+            @netMetin
         </strong>
     </div>
 </div>

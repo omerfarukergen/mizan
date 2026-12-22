@@ -157,13 +157,21 @@
                                     <span class="mizan-badge">@g.Kategori.Ikon @g.Kategori.KategoriAdi</span>
                                 }
                                 <span class="mizan-badge @oncelikSinif">@oncelikEtiket</span>
+                                @if (g.HatirlatmaZamani.HasValue)
+                                {
+                                    <span class="mizan-badge @(g.MailGonderildiMi ? "badge-muted" : "badge-amber")"
+                                          title="@(g.MailGonderildiMi ? "Hatırlatma gönderildi" : "Planlı hatırlatma zamanı")">
+                                        🔔 @g.HatirlatmaZamani.Value.ToString("dd MMM HH:mm", tr)
+                                    </span>
+                                }
                                 @if (g.SonTarih.HasValue)
                                 {
                                     <span style="font-size:12.5px;color:var(--text-muted);">@g.SonTarih.Value.ToString("dd MMM yyyy", tr)</span>
                                 }
                                 <a asp-action="Duzenle" asp-route-id="@g.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
                                 <form asp-action="Sil" asp-route-id="@g.Id" method="post" style="margin:0;"
-                                      onsubmit="return confirm('Bu görevi çöp kutusuna taşımak istediğinize emin misiniz?');">
+                                      data-confirm="Bu görevi çöp kutusuna taşımak istediğinize emin misiniz?"
+                                      data-confirm-title="Görevi Sil" data-confirm-ok="Çöp Kutusuna Taşı">
                                     @Html.AntiForgeryToken()
                                     <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Sil</button>
                                 </form>
@@ -190,7 +198,11 @@
             }
             else
             {
-                <div class="empty-state">Gösterilecek görev bulunamadı.</div>
+                <div class="empty-state-rich">
+                    <div class="empty-state-icon">✓</div>
+                    <div>Gösterilecek görev bulunamadı.</div>
+                    <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Görevi Ekle</a>
+                </div>
             }
         </div>
 
@@ -224,3 +236,7 @@
         }
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

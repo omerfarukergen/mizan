@@ -685,6 +685,10 @@ namespace Mizan.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("HesaplamaNotu")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<string>("Ikon")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -812,6 +816,147 @@ namespace Mizan.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mizan.Models.IlgiAlani", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Ad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AnahtarKelimeler")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("DilTercihi")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("Durum")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ikon")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
+
+                    b.ToTable("IlgiAlanlari");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Ad = "Yapay Zeka",
+                            AnahtarKelimeler = "yapay zeka, LLM, AI, Gemini, makine öğrenmesi",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🤖",
+                            KullaniciId = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Ad = "Yazılım & .NET",
+                            AnahtarKelimeler = ".NET, C#, ASP.NET Core, yazılım geliştirme, GitHub",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "💻",
+                            KullaniciId = 1
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Ad = "Finans & Ekonomi",
+                            AnahtarKelimeler = "ekonomi, faiz, merkez bankası, borsa, enflasyon",
+                            DilTercihi = "TR",
+                            Durum = 1,
+                            Ikon = "💹",
+                            KullaniciId = 1
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Ad = "Dünya Gündemi",
+                            AnahtarKelimeler = "dünya gündemi, küresel ekonomi, teknoloji haberleri",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🌍",
+                            KullaniciId = 1
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Ad = "Sertifika & Bootcamp",
+                            AnahtarKelimeler = "ücretsiz sertifika, bootcamp, burs, free certification, scholarship",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🎓",
+                            KullaniciId = 1
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Ad = "Yapay Zeka",
+                            AnahtarKelimeler = "yapay zeka, LLM, AI, Gemini, makine öğrenmesi",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🤖",
+                            KullaniciId = 2
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Ad = "Yazılım & .NET",
+                            AnahtarKelimeler = ".NET, C#, ASP.NET Core, yazılım geliştirme, GitHub",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "💻",
+                            KullaniciId = 2
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Ad = "Finans & Ekonomi",
+                            AnahtarKelimeler = "ekonomi, faiz, merkez bankası, borsa, enflasyon",
+                            DilTercihi = "TR",
+                            Durum = 1,
+                            Ikon = "💹",
+                            KullaniciId = 2
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Ad = "Dünya Gündemi",
+                            AnahtarKelimeler = "dünya gündemi, küresel ekonomi, teknoloji haberleri",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🌍",
+                            KullaniciId = 2
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Ad = "Sertifika & Bootcamp",
+                            AnahtarKelimeler = "ücretsiz sertifika, bootcamp, burs, free certification, scholarship",
+                            DilTercihi = "TR+EN",
+                            Durum = 1,
+                            Ikon = "🎓",
+                            KullaniciId = 2
+                        });
+                });
+
             modelBuilder.Entity("Mizan.Models.Kategori", b =>
                 {
                     b.Property<int>("Id")
@@ -835,6 +980,9 @@ namespace Mizan.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<int?>("KullaniciId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Renk")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -845,6 +993,8 @@ namespace Mizan.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("KullaniciId");
 
                     b.ToTable("Kategoriler");
 
@@ -993,6 +1143,9 @@ namespace Mizan.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<decimal?>("AylikTasarrufHedefi")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Durum")
                         .HasColumnType("int");
 
@@ -1000,20 +1153,133 @@ namespace Mizan.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<bool>("EmailHatirlatmaAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime>("KayitTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("KritikMailBeklemeDakika")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(60);
+
                     b.Property<string>("KullaniciAdi")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<string>("ParaBirimi")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("₺");
+
                     b.Property<string>("Parola")
                         .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ProfilResmiYolu")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("RadarAksamAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("RadarAksamSaat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("19:30");
+
+                    b.Property<string>("RadarBultenSaati")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("08:30");
+
+                    b.Property<bool>("RadarGlobalKaynakAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<int>("RadarKritikEsik")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(8);
+
+                    b.Property<bool>("RadarKritikMailAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RadarMailAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("RadarOgleAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("RadarOgleSaat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("13:00");
+
+                    b.Property<bool>("RadarSabahAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("RadarSabahSaat")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("08:30");
 
                     b.Property<string>("Rol")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime?>("SonKritikMailTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SonRadarBultenTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("SonRadarSlotAnahtari")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("SonRadarTaramaTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("TarayiciBildirimAktif")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Telefon")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Unvan")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
 
                     b.HasKey("Id");
 
@@ -1027,21 +1293,57 @@ namespace Mizan.Migrations
                         {
                             Id = 1,
                             AdSoyad = "Mizan Yönetici",
+                            AylikTasarrufHedefi = 2500m,
                             Durum = 1,
                             Email = "admin@mizan.local",
+                            EmailHatirlatmaAktif = true,
+                            KayitTarihi = new DateTime(2026, 12, 1, 9, 0, 0, 0, DateTimeKind.Unspecified),
+                            KritikMailBeklemeDakika = 60,
                             KullaniciAdi = "admin",
+                            ParaBirimi = "₺",
                             Parola = "1234",
-                            Rol = "Admin"
+                            RadarAksamAktif = true,
+                            RadarAksamSaat = "19:30",
+                            RadarBultenSaati = "08:30",
+                            RadarGlobalKaynakAktif = true,
+                            RadarKritikEsik = 8,
+                            RadarKritikMailAktif = true,
+                            RadarMailAktif = true,
+                            RadarOgleAktif = true,
+                            RadarOgleSaat = "13:00",
+                            RadarSabahAktif = true,
+                            RadarSabahSaat = "08:30",
+                            Rol = "Admin",
+                            TarayiciBildirimAktif = true,
+                            Unvan = "Sistem Yöneticisi"
                         },
                         new
                         {
                             Id = 2,
                             AdSoyad = "Ahmet Yılmaz",
+                            AylikTasarrufHedefi = 1000m,
                             Durum = 1,
                             Email = "ahmet@mizan.local",
+                            EmailHatirlatmaAktif = true,
+                            KayitTarihi = new DateTime(2026, 12, 1, 9, 0, 0, 0, DateTimeKind.Unspecified),
+                            KritikMailBeklemeDakika = 60,
                             KullaniciAdi = "kullanici",
+                            ParaBirimi = "₺",
                             Parola = "1234",
-                            Rol = "User"
+                            RadarAksamAktif = true,
+                            RadarAksamSaat = "19:30",
+                            RadarBultenSaati = "08:30",
+                            RadarGlobalKaynakAktif = true,
+                            RadarKritikEsik = 8,
+                            RadarKritikMailAktif = true,
+                            RadarMailAktif = true,
+                            RadarOgleAktif = true,
+                            RadarOgleSaat = "13:00",
+                            RadarSabahAktif = true,
+                            RadarSabahSaat = "08:30",
+                            Rol = "User",
+                            TarayiciBildirimAktif = true,
+                            Unvan = "YBS Öğrencisi"
                         });
                 });
 
@@ -1291,6 +1593,87 @@ namespace Mizan.Migrations
                             KullaniciId = 2,
                             SabitlendiMi = true
                         });
+                });
+
+            modelBuilder.Entity("Mizan.Models.RadarOgesi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AnalizKaynagi")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Baslik")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("EklenmeTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("IlgiAlaniId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kategori")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("KaydedildiMi")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kaynak")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("nvarchar(1500)");
+
+                    b.Property<string>("LinkHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("MailGonderildiMi")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NedenOnemli")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("OkunduMu")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("OnemPuani")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ozet")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("SonTarihTahmini")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("YayinTarihi")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IlgiAlaniId");
+
+                    b.HasIndex("KullaniciId", "LinkHash");
+
+                    b.ToTable("RadarOgeleri");
                 });
 
             modelBuilder.Entity("Mizan.Models.TekrarEdenIslem", b =>
@@ -1608,6 +1991,27 @@ namespace Mizan.Migrations
                     b.Navigation("TekrarEdenIslem");
                 });
 
+            modelBuilder.Entity("Mizan.Models.IlgiAlani", b =>
+                {
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany("IlgiAlanlari")
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Kullanici");
+                });
+
+            modelBuilder.Entity("Mizan.Models.Kategori", b =>
+                {
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany("OzelKategoriler")
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Kullanici");
+                });
+
             modelBuilder.Entity("Mizan.Models.NotGorsel", b =>
                 {
                     b.HasOne("Mizan.Models.NotKaydi", "NotKaydi")
@@ -1666,6 +2070,24 @@ namespace Mizan.Migrations
                     b.Navigation("Kullanici");
                 });
 
+            modelBuilder.Entity("Mizan.Models.RadarOgesi", b =>
+                {
+                    b.HasOne("Mizan.Models.IlgiAlani", "IlgiAlani")
+                        .WithMany("RadarOgeleri")
+                        .HasForeignKey("IlgiAlaniId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany("RadarOgeleri")
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("IlgiAlani");
+
+                    b.Navigation("Kullanici");
+                });
+
             modelBuilder.Entity("Mizan.Models.TekrarEdenIslem", b =>
                 {
                     b.HasOne("Mizan.Models.Kategori", "Kategori")
@@ -1705,6 +2127,11 @@ namespace Mizan.Migrations
                     b.Navigation("AltGorevler");
                 });
 
+            modelBuilder.Entity("Mizan.Models.IlgiAlani", b =>
+                {
+                    b.Navigation("RadarOgeleri");
+                });
+
             modelBuilder.Entity("Mizan.Models.Kategori", b =>
                 {
                     b.Navigation("Gorevler");
@@ -1734,11 +2161,17 @@ namespace Mizan.Migrations
 
                     b.Navigation("Harcamalar");
 
+                    b.Navigation("IlgiAlanlari");
+
                     b.Navigation("Notlar");
 
                     b.Navigation("OdakOturumlari");
 
                     b.Navigation("OnemliGunler");
+
+                    b.Navigation("OzelKategoriler");
+
+                    b.Navigation("RadarOgeleri");
 
                     b.Navigation("TekrarEdenIslemler");
 

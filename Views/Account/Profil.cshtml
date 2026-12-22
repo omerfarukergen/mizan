@@ -1,56 +1,232 @@
 @model Mizan.Models.ViewModels.ProfilViewModel
+@using System.Globalization
 @{
     ViewData["Title"] = "Profil";
+    var tr = new CultureInfo("tr-TR");
+    var parcalar = (Model.AdSoyad ?? Model.KullaniciAdi).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var monogram = parcalar.Length >= 2
+        ? $"{parcalar[0][0]}{parcalar[^1][0]}".ToUpper()
+        : (Model.KullaniciAdi.Length >= 2 ? Model.KullaniciAdi[..2].ToUpper() : "MZ");
 }
 
-<div class="mizan-container" style="max-width:580px;">
+<div class="mizan-container-wide">
     <div class="page-header">
         <div>
-            <div class="page-eyebrow">Hesap Ayarları</div>
-            <h1 class="page-title">Profil</h1>
-            <p class="page-subtitle">Otomatik görev hatırlatma e-postaları için e-posta adresinizi güncel tutun.</p>
+            <div class="page-eyebrow">Hesap Merkezi</div>
+            <h1 class="page-title">Profil & Tercihler</h1>
+            <p class="page-subtitle">Kişisel bilgilerini, profil fotoğrafını, finans tercihlerini ve güvenliğini buradan yönet.</p>
+        </div>
+        <span class="mizan-badge">@Model.Rol</span>
+    </div>
+
+    <!-- 4 Mini Hesap İstatistiği -->
+    <div class="bento-kpi-grid" style="margin-bottom:22px;">
+        <div class="bento-kpi-card">
+            <div class="stat-label">Üyelik Tarihi</div>
+            <div class="stat-value" style="font-size:19px;">@Model.KayitTarihi.ToString("d MMM yyyy", tr)</div>
+        </div>
+        <div class="bento-kpi-card">
+            <div class="stat-label">Tamamlanan Görev</div>
+            <div class="stat-value" style="font-size:22px;">@Model.ToplamTamamlananGorev</div>
+        </div>
+        <div class="bento-kpi-card">
+            <div class="stat-label">Toplam Not</div>
+            <div class="stat-value" style="font-size:22px;">@Model.ToplamNotSayisi</div>
+        </div>
+        <div class="bento-kpi-card">
+            <div class="stat-label">En Uzun Seri</div>
+            <div class="stat-value" style="font-size:22px;color:var(--accent-emerald);">@Model.EnUzunAliskanlikSerisi gün</div>
         </div>
     </div>
 
-    <div class="mizan-card">
-        <form asp-action="Profil" method="post">
-            @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-            <div class="mizan-form-group">
-                <label class="mizan-label">Kullanıcı Adı</label>
-                <input value="@Model.KullaniciAdi" class="mizan-input" disabled style="opacity:0.65;" />
+    <div class="profile-grid">
+        <!-- Kişisel Bilgiler, Fotoğraf & Finans Tercihleri -->
+        <div class="mizan-card">
+            <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:16px;">
+                Profil & Finans Tercihleri
             </div>
 
-            <div class="mizan-form-group">
-                <label asp-for="AdSoyad" class="mizan-label"></label>
-                <input asp-for="AdSoyad" class="mizan-input" />
-                <span asp-validation-for="AdSoyad" class="field-validation-error"></span>
-            </div>
+            <form asp-action="Profil" method="post" enctype="multipart/form-data">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
 
-            <div class="mizan-form-group">
-                <label asp-for="Email" class="mizan-label"></label>
-                <input asp-for="Email" type="email" class="mizan-input" placeholder="ornek@gmail.com" />
-                <span asp-validation-for="Email" class="field-validation-error"></span>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:5px;">
-                    Görevlerinize hatırlatma zamanı eklediğinizde bildirimler bu adrese gönderilir.
+                <!-- Avatar Yükleme & Önizleme -->
+                <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap;">
+                    <div class="avatar-xl-wrap" id="profilAvatarPreview">
+                        @if (!string.IsNullOrWhiteSpace(Model.ProfilResmiYolu))
+                        {
+                            <img src="@Model.ProfilResmiYolu" alt="@Model.AdSoyad" />
+                        }
+                        else
+                        {
+                            <span>@monogram</span>
+                        }
+                    </div>
+                    <div style="flex:1;min-width:180px;">
+                        <label class="mizan-label" for="profilResmiInput">Profil Fotoğrafı (JPG, PNG, WEBP · maks 3 MB)</label>
+                        <input type="file" id="profilResmiInput" name="profilResmi" accept=".jpg,.jpeg,.png,.webp" class="mizan-input" style="font-size:12.5px;padding:6px 8px;" />
+                        @if (ViewData.ModelState["profilResmi"]?.Errors.Count > 0)
+                        {
+                            <div class="field-validation-error">@ViewData.ModelState["profilResmi"]!.Errors[0].ErrorMessage</div>
+                        }
+                        @if (!string.IsNullOrWhiteSpace(Model.ProfilResmiYolu))
+                        {
+                            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);margin-top:6px;padding-left:0;"
+                                    onclick="document.getElementById('removeAvatarForm').requestSubmit();">
+                                Fotoğrafı Kaldır
+                            </button>
+                        }
+                    </div>
                 </div>
-            </div>
 
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:10px;flex-wrap:wrap;">
-                <span class="mizan-badge">Rol: @Model.Rol</span>
-                <div style="display:flex;gap:8px;">
-                    <button type="button" class="btn-mizan btn-mizan-secondary"
-                            onclick="document.getElementById('testMailForm').submit();">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="mizan-form-group">
+                        <label asp-for="AdSoyad" class="mizan-label"></label>
+                        <input asp-for="AdSoyad" class="mizan-input" />
+                        <span asp-validation-for="AdSoyad" class="field-validation-error"></span>
+                    </div>
+                    <div class="mizan-form-group">
+                        <label class="mizan-label">Kullanıcı Adı</label>
+                        <input value="@Model.KullaniciAdi" class="mizan-input" disabled style="opacity:0.65;" />
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="mizan-form-group">
+                        <label asp-for="Email" class="mizan-label"></label>
+                        <input asp-for="Email" type="email" class="mizan-input" placeholder="ornek@gmail.com" />
+                        <span asp-validation-for="Email" class="field-validation-error"></span>
+                    </div>
+                    <div class="mizan-form-group">
+                        <label asp-for="Telefon" class="mizan-label"></label>
+                        <input asp-for="Telefon" class="mizan-input" placeholder="05xx xxx xx xx" />
+                    </div>
+                </div>
+
+                <div class="mizan-form-group">
+                    <label asp-for="Unvan" class="mizan-label"></label>
+                    <input asp-for="Unvan" class="mizan-input" placeholder="Örn: YBS Öğrencisi, Yazılım Geliştirici" />
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div class="mizan-form-group">
+                        <label asp-for="ParaBirimi" class="mizan-label"></label>
+                        <select asp-for="ParaBirimi" class="mizan-select">
+                            <option value="₺">Türk Lirası (₺)</option>
+                            <option value="$">ABD Doları ($)</option>
+                            <option value="€">Euro (€)</option>
+                        </select>
+                    </div>
+                    <div class="mizan-form-group">
+                        <label asp-for="AylikTasarrufHedefi" class="mizan-label">Aylık Tasarruf Hedefi (@Model.ParaBirimi)</label>
+                        <input asp-for="AylikTasarrufHedefi" type="number" step="50" min="0" class="mizan-input" placeholder="Örn: 2000" />
+                    </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:18px;padding:12px;border-radius:var(--radius-sm);background:var(--bg-input);border:1px solid var(--border-hairline);">
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input asp-for="EmailHatirlatmaAktif" type="checkbox" />
+                        <span>E-Posta Hatırlatıcıları Aktif</span>
+                    </label>
+                    <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+                        <input asp-for="TarayiciBildirimAktif" type="checkbox" />
+                        <span>Tarayıcı Masaüstü Bildirimleri Aktif</span>
+                    </label>
+                </div>
+
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm"
+                            onclick="document.getElementById('testMailForm').requestSubmit();">
                         Test Maili Gönder
                     </button>
                     <button type="submit" class="btn-mizan btn-mizan-primary">Bilgileri Kaydet</button>
                 </div>
-            </div>
-        </form>
+            </form>
 
-        <form id="testMailForm" asp-action="TestMailGonder" method="post" style="display:none;">
-            @Html.AntiForgeryToken()
-        </form>
+            <form id="removeAvatarForm" asp-action="ProfilResmiKaldir" method="post" style="display:none;"
+                  data-confirm="Profil fotoğrafınızı kaldırmak istediğinize emin misiniz?"
+                  data-confirm-title="Fotoğrafı Kaldır" data-confirm-ok="Kaldır">
+                @Html.AntiForgeryToken()
+            </form>
+
+            <form id="testMailForm" asp-action="TestMailGonder" method="post" style="display:none;">
+                @Html.AntiForgeryToken()
+            </form>
+        </div>
+
+        <!-- Sağ Sütun: Güvenli Şifre Değiştirme + Görünüm Tercihi -->
+        <div style="display:flex;flex-direction:column;gap:18px;">
+            <div class="mizan-card">
+                <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:16px;">
+                    Güvenli Şifre Değiştir
+                </div>
+
+                <form asp-action="SifreDegistir" method="post">
+                    @Html.AntiForgeryToken()
+
+                    <div class="mizan-form-group">
+                        <label class="mizan-label" for="mevcutParolaInput">Mevcut Parola</label>
+                        <div class="pw-wrap">
+                            <input type="password" id="mevcutParolaInput" name="MevcutParola" class="mizan-input" required autocomplete="current-password" />
+                            <button type="button" class="pw-eye-btn" data-toggle-pw="mevcutParolaInput">👁️</button>
+                        </div>
+                    </div>
+
+                    <div class="mizan-form-group">
+                        <label class="mizan-label" for="yeniParolaInput">Yeni Parola</label>
+                        <div class="pw-wrap">
+                            <input type="password" id="yeniParolaInput" name="YeniParola" class="mizan-input" minlength="4" required autocomplete="new-password" />
+                            <button type="button" class="pw-eye-btn" data-toggle-pw="yeniParolaInput">👁️</button>
+                        </div>
+                        <div class="strength-track"><div id="pwStrengthFill" class="strength-fill"></div></div>
+                        <div id="pwStrengthText" style="font-size:11.5px;margin-top:4px;min-height:16px;"></div>
+                    </div>
+
+                    <div class="mizan-form-group">
+                        <label class="mizan-label" for="yeniParolaTekrarInput">Yeni Parola (Tekrar)</label>
+                        <div class="pw-wrap">
+                            <input type="password" id="yeniParolaTekrarInput" name="YeniParolaTekrar" class="mizan-input" minlength="4" required autocomplete="new-password" />
+                            <button type="button" class="pw-eye-btn" data-toggle-pw="yeniParolaTekrarInput">👁️</button>
+                        </div>
+                    </div>
+
+                    <div style="display:flex;justify-content:flex-end;">
+                        <button type="submit" class="btn-mizan btn-mizan-primary">Parolayı Güncelle</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="mizan-card">
+                <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:12px;">
+                    Görünüm &amp; Gizlilik
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm"
+                            onclick="document.documentElement.removeAttribute('data-theme');localStorage.setItem('mizan_theme','dark');window.mizanToast('Gece (Koyu Titanyum) temasına geçildi.','info');">
+                        🌙 Gece (Koyu Titanyum)
+                    </button>
+                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm"
+                            onclick="document.documentElement.setAttribute('data-theme','light');localStorage.setItem('mizan_theme','light');window.mizanToast('Gündüz (Sıcak Kağıt) temasına geçildi.','info');">
+                        ☀️ Gündüz (Sıcak Kağıt)
+                    </button>
+                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm"
+                            onclick="window.mizanTogglePrivacy && window.mizanTogglePrivacy();">
+                        👁️ Bakiye Gizle/Göster
+                    </button>
+                </div>
+            </div>
+
+            <div class="mizan-card">
+                <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:8px;">
+                    Verilerim &amp; Yedek
+                </div>
+                <p style="margin:0 0 14px;font-size:13px;color:var(--text-secondary);line-height:1.55;">
+                    Notların, görevlerin, finans kayıtların, alışkanlıkların, odak oturumların ve kayıtlı Radar öğelerin tek bir UTF-8 JSON dosyası olarak indirilir. Parola ve güvenlik anahtarları dışa aktarılmaz.
+                </p>
+                <a asp-controller="Account" asp-action="TamYedekIndir" class="btn-mizan btn-mizan-secondary btn-sm">
+                    📥 Tüm Verilerimi JSON İndir
+                </a>
+            </div>
+        </div>
     </div>
 </div>

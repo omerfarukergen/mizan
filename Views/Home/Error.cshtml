@@ -1,0 +1,33 @@
+@{
+    ViewData["Title"] = "Bir Sorun Oluştu";
+    var traceId = ViewData["TraceId"]?.ToString();
+}
+
+<div class="auth-shell">
+    <div class="auth-card" style="max-width:460px;text-align:center;">
+        <div style="font-size:38px;line-height:1;margin-bottom:14px;">🛠️</div>
+        <div class="mizan-badge badge-amber" style="margin-bottom:12px;">HTTP 500</div>
+        <h1 style="margin:0 0 8px;font-size:21px;font-weight:600;letter-spacing:-0.02em;color:var(--text-primary);">
+            Beklenmeyen Bir Hata Oluştu
+        </h1>
+        <p style="margin:0 0 22px;font-size:13.5px;color:var(--text-secondary);line-height:1.6;">
+            İsteğin işlenirken geçici bir sorun yaşandı. Verilerin güvende; sayfayı yenileyebilir veya panele dönebilirsin.
+        </p>
+
+        @if (!string.IsNullOrWhiteSpace(traceId))
+        {
+            <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:20px;padding:7px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);">
+                Referans Kodu: <code>@traceId</code>
+            </div>
+        }
+
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <a asp-controller="Ajanda" asp-action="Index" class="btn-mizan btn-mizan-primary">
+                Panele Dön
+            </a>
+            <button type="button" class="btn-mizan btn-mizan-secondary" onclick="window.history.back()">
+                Geri Git
+            </button>
+        </div>
+    </div>
+</div>

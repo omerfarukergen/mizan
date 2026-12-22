@@ -3,16 +3,24 @@
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var adSoyad = User.FindFirstValue("AdSoyad") ?? User.Identity?.Name ?? "Kullanıcı";
+    var profilResmi = User.FindFirstValue("ProfilResmi");
     var rol = User.FindFirstValue(ClaimTypes.Role) ?? "User";
-    var basHarf = string.IsNullOrWhiteSpace(adSoyad) ? "M" : adSoyad.Substring(0, 1).ToUpper();
     var notAcik = currentController == "Not";
+
+    var parcalar = adSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    var monogram = parcalar.Length >= 2
+        ? $"{parcalar[0][0]}{parcalar[^1][0]}".ToUpper()
+        : (adSoyad.Length >= 2 ? adSoyad[..2].ToUpper() : "MZ");
 }
 
 <aside id="mizanSidebar" class="mizan-sidebar">
-    <a asp-controller="Ajanda" asp-action="Index" class="mizan-brand">
-        <span class="mizan-brand-mark">M</span>
-        <span>Mizan</span>
-    </a>
+    <div style="display:flex;align-items:center;justify-content:space-between;">
+        <a asp-controller="Ajanda" asp-action="Index" class="mizan-brand">
+            <span class="mizan-brand-mark">M</span>
+            <span>Mizan</span>
+        </a>
+        <button type="button" id="mizanSidebarClose" class="btn-mizan btn-mizan-ghost btn-sm mobile-only-btn" style="padding:4px 8px;">✕</button>
+    </div>
 
     <button type="button" id="sidebarSearchTrigger" class="mizan-cmd-trigger" title="Hızlı arama ve komutlar (Ctrl+K)">
         <span style="display:flex;align-items:center;gap:8px;">
@@ -26,13 +34,17 @@
     </button>
 
     <nav class="mizan-nav">
+        <div class="mizan-nav-section mizan-nav-section-first">Akış</div>
+
         <a asp-controller="Ajanda" asp-action="Index"
            class="mizan-nav-link @(currentController == "Ajanda" ? "active" : "")">
             <svg class="mizan-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <circle cx="12" cy="12" r="4"></circle>
-                <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"></path>
+                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
             </svg>
-            <span>Bugün</span>
+            <span>Panel</span>
         </a>
 
         <a asp-controller="Inbox" asp-action="Index"
@@ -59,6 +71,19 @@
             <span>Takvim</span>
         </a>
 
+        <a asp-controller="Radar" asp-action="Index"
+           class="mizan-nav-link @(currentController == "Radar" ? "active" : "")">
+            <svg class="mizan-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="5"></circle>
+                <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+                <line x1="12" y1="12" x2="18.3" y2="5.7"></line>
+            </svg>
+            <span>Radar</span>
+        </a>
+
+        <div class="mizan-nav-section">Çalışma</div>
+
         <div class="mizan-nav-group @(notAcik ? "open" : "")">
             <button type="button" data-nav-toggle class="mizan-nav-link mizan-nav-group-toggle @(notAcik ? "active" : "")">
                 <span style="display:flex;align-items:center;gap:10px;">
@@ -66,7 +91,7 @@
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <polyline points="14 2 14 8 20 8"></polyline>
                     </svg>
-                    <span>Notlarım</span>
+                    <span>Notlar</span>
                 </span>
                 <svg class="mizan-nav-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="9 18 15 12 9 6"></polyline>
@@ -114,6 +139,8 @@
             </svg>
             <span>Alışkanlıklar</span>
         </a>
+
+        <div class="mizan-nav-section">Diğer</div>
 
         <a asp-controller="Rapor" asp-action="Index"
            class="mizan-nav-link @(currentController == "Rapor" ? "active" : "")">
@@ -176,7 +203,14 @@
 
         <div class="mizan-user-row">
             <a asp-controller="Account" asp-action="Profil" class="mizan-user-meta">
-                <div class="mizan-avatar">@basHarf</div>
+                @if (!string.IsNullOrWhiteSpace(profilResmi))
+                {
+                    <img src="@profilResmi" alt="@adSoyad" class="mizan-avatar-img" />
+                }
+                else
+                {
+                    <div class="mizan-avatar">@monogram</div>
+                }
                 <div style="min-width:0;">
                     <div class="mizan-user-name">@adSoyad</div>
                     <div class="mizan-user-role">@rol</div>

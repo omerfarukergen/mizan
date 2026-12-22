@@ -29,7 +29,11 @@
 
             <div class="mizan-form-group">
                 <label asp-for="Baslik" class="mizan-label"></label>
-                <input asp-for="Baslik" class="mizan-input" />
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <span id="formEmojiPreview" style="font-size:20px;width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);flex-shrink:0;">@(string.IsNullOrWhiteSpace(Model.Ikon) ? "🏷️" : Model.Ikon)</span>
+                    <input asp-for="Baslik" class="mizan-input"
+                           data-auto-emoji-target="iconPickerInput" data-auto-emoji-preview="formEmojiPreview" />
+                </div>
                 <span asp-validation-for="Baslik" class="field-validation-error"></span>
             </div>
 
@@ -48,25 +52,36 @@
 
                 <div class="mizan-form-group">
                     <label asp-for="KategoriId" class="mizan-label"></label>
-                    <select asp-for="KategoriId" id="finansKategoriSelect" class="mizan-select">
-                        <option value="">Kategori Yok</option>
-                        @foreach (var k in tumKategoriler)
-                        {
-                            <option value="@k.Id" data-kat-tur="@(k.Tur == "Gelir" ? "Gelir" : "Gider")" selected="@(Model.KategoriId == k.Id)">@k.KategoriAdi</option>
-                        }
-                    </select>
+                    <div style="display:flex;gap:6px;">
+                        <select asp-for="KategoriId" id="finansKategoriSelect" class="mizan-select"
+                                data-cat-emoji-target="iconPickerInput" data-cat-emoji-preview="formEmojiPreview">
+                            <option value="">Kategori Yok</option>
+                            @foreach (var k in tumKategoriler)
+                            {
+                                <option value="@k.Id" data-kat-tur="@(k.Tur == "Gelir" ? "Gelir" : "Gider")" data-kat-ikon="@(k.Ikon ?? "🏷️")" selected="@(Model.KategoriId == k.Id)">@k.Ikon @k.KategoriAdi</option>
+                            }
+                        </select>
+                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm"
+                                data-open-custom-cat="finansKategoriSelect" data-tur-source="finansIslemTuruSelect"
+                                title="Yeni özel kategori ekle">+</button>
+                    </div>
                 </div>
             </div>
 
             <div class="mizan-form-group">
-                <label asp-for="Ikon" class="mizan-label">Sembol Seç (Boş bırakılırsa kategori ikonu kullanılır)</label>
-                <input asp-for="Ikon" id="iconPickerInput" class="mizan-input" placeholder="Opsiyonel sembol..." style="max-width:160px;" />
-                <div class="icon-picker-grid" data-icon-picker="iconPickerInput">
+                <label asp-for="Ikon" class="mizan-label">Sembol Seç</label>
+                <input asp-for="Ikon" id="iconPickerInput" class="mizan-input" placeholder="Opsiyonel" style="max-width:160px;" />
+                <div class="icon-picker-grid" data-icon-picker="iconPickerInput" data-icon-preview="formEmojiPreview">
                     @foreach (var ic in new[] { "☕", "🍔", "🚌", "🏠", "📚", "💻", "🎬", "🛒", "💊", "⚡", "🎮", "✈️", "🎓", "💼", "💰", "🎁", "🏷️" })
                     {
                         <button type="button" class="icon-pick-btn @(Model.Ikon == ic ? "selected" : "")" data-pick-icon="@ic">@ic</button>
                     }
                 </div>
+            </div>
+
+            <div class="mizan-form-group">
+                <label asp-for="HesaplamaNotu" class="mizan-label">Hesaplama Notu (Opsiyonel)</label>
+                <input asp-for="HesaplamaNotu" class="mizan-input" />
             </div>
 
             @if (!string.IsNullOrWhiteSpace(Model.FisResmiYolu))
@@ -97,3 +112,51 @@
         </form>
     </div>
 </div>
+
+<!-- Özel Kategori Mini Modalı -->
+<div id="customCatModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true" style="z-index:160;">
+    <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:400px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+            <h2 style="margin:0;font-size:16px;font-weight:600;">Yeni Özel Kategori Ekle</h2>
+            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-cc>Kapat</button>
+        </div>
+        <form id="customCatForm" data-no-lock="1">
+            <div class="mizan-form-group">
+                <label class="mizan-label">Kategori Adı</label>
+                <input type="text" id="ccKategoriAdi" class="mizan-input" placeholder="Örn: Spor, Abonelik, Yan Gelir"
+                       data-auto-emoji-target="ccIkon" required />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="mizan-form-group">
+                    <label class="mizan-label">İşlem Türü</label>
+                    <select id="ccIslemTuru" class="mizan-select">
+                        <option value="Gider">Gider</option>
+                        <option value="Gelir">Gelir</option>
+                    </select>
+                </div>
+                <div class="mizan-form-group">
+                    <label class="mizan-label">Emoji</label>
+                    <input type="text" id="ccIkon" class="mizan-input" value="🏷️" maxlength="10" />
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                <div class="mizan-form-group">
+                    <label class="mizan-label">Renk</label>
+                    <input type="color" id="ccRenk" class="mizan-input" value="#60a5fa" style="height:38px;padding:3px;" />
+                </div>
+                <div class="mizan-form-group">
+                    <label class="mizan-label">Aylık Limit (Ops.)</label>
+                    <input type="number" id="ccLimit" step="50" min="0" class="mizan-input" placeholder="Opsiyonel" />
+                </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-cc>İptal</button>
+                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kategori Ekle</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/finance.js" asp-append-version="true"></script>
+}

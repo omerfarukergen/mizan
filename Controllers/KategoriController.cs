@@ -7,7 +7,7 @@ using Mizan.Models;
 namespace Mizan.Controllers
 {
     [Authorize(Roles = "Admin")]
-    public class KategoriController : Controller
+    public class KategoriController : MizanBaseController
     {
         private readonly MizanDbContext _context;
 
@@ -19,7 +19,9 @@ namespace Mizan.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(string? tur)
         {
-            var sorgu = _context.Kategoriler.AsNoTracking();
+            var sorgu = _context.Kategoriler
+                .AsNoTracking()
+                .Where(k => k.KullaniciId == null);
 
             if (!string.IsNullOrWhiteSpace(tur))
             {

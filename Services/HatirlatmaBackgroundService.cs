@@ -10,6 +10,7 @@ namespace Mizan.Services
     {
         private readonly IServiceScopeFactory _scopeFactory;
         private readonly ILogger<HatirlatmaBackgroundService> _logger;
+        private DateTime? _sonSaatlikKontrol;
 
         public HatirlatmaBackgroundService(
             IServiceScopeFactory scopeFactory,
@@ -25,7 +26,7 @@ namespace Mizan.Services
 
             using var timer = new PeriodicTimer(TimeSpan.FromSeconds(60));
 
-            // İlk kontrolü kısa bir gecikmeyle hemen yap, sonra her 60 saniyede bir tekrarla
+            // İlk kontrolü kısa bir gecikmeyle hemen yap, sonra her 60 saniyede bir görev hatırlatmalarını kontrol et
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
@@ -49,15 +50,19 @@ namespace Mizan.Services
                 using var scope = _scopeFactory.CreateScope();
                 var db = scope.ServiceProvider.GetRequiredService<MizanDbContext>();
                 var emailService = scope.ServiceProvider.GetRequiredService<IEmailService>();
-                var tekrarService = scope.ServiceProvider.GetRequiredService<ITekrarEdenIslemService>();
-
-                // Günü gelen tekrar eden işlemleri otomatik kontrol et
-                await tekrarService.GünüGelenleriIsleAsync(null, cancellationToken);
-
-                // 3 gün içinde günü gelecek tekrar eden ödemeler ve %80'i aşan bütçe limitleri için uygulama içi bildirim üret
-                await FinansBildirimleriniKontrolEtAsync(db, tekrarService, cancellationToken);
-
                 var simdi = DateTime.Now;
+
+                // Tekrar eden işlemler ve aylık bütçe bildirimleri ilk döngüde ve sonrasında saatte 1 kez çalışır
+                if (_sonSaatlikKontrol == null || (simdi - _sonSaatlikKontrol.Value) >= TimeSpan.FromHours(1))
+                {
+                    var tekrarService = scope.ServiceProvider.GetRequiredService<ITekrarEdenIslemService>();
+                    await tekrarService.GünüGelenleriIsleAsync(null, cancellationToken);
+                    await FinansBildirimleriniKontrolEtAsync(db, tekrarService, cancellationToken);
+                    _sonSaatlikKontrol = simdi;
+                    _logger.LogInformation("Saatlik tekrar eden işlem ve bütçe bildirimi kontrolü tamamlandı.");
+                }
+
+                // 60 saniyelik döngüde YALNIZCA zamanı gelen görev hatırlatmaları kontrol edilir
                 var bekleyenler = await db.Gorevler
                     .Include(g => g.Kullanici)
                     .Where(g => g.Durum == 1
@@ -71,10 +76,11 @@ namespace Mizan.Services
                     return;
 
                 var tr = new CultureInfo("tr-TR");
+                int gonderilenMailSayisi = 0;
 
                 foreach (var gorev in bekleyenler)
                 {
-                    // Uygulama içi bildirim (SMTP boş olsa bile her zaman oluşturulur)
+                    // Uygulama içi bildirim (SMTP/e-posta kapalı olsa bile her zaman oluşturulur)
                     var bildirimBaslik = $"Hatırlatma: {gorev.Baslik}";
                     bool bildirimVar = await db.Bildirimler.AnyAsync(b =>
                         b.KullaniciId == gorev.KullaniciId &&
@@ -98,6 +104,13 @@ namespace Mizan.Services
                             KullaniciId = gorev.KullaniciId
                         });
                     }
+
+                    if (gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
+                    {
+                        gorev.MailGonderildiMi = true;
+                        continue;
+                    }
+
                     var kullaniciEmail = gorev.Kullanici?.Email;
                     if (string.IsNullOrWhiteSpace(kullaniciEmail))
                     {
@@ -138,10 +151,14 @@ namespace Mizan.Services
                     if (basarili)
                     {
                         gorev.MailGonderildiMi = true;
+                        gonderilenMailSayisi++;
                     }
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
+                _logger.LogInformation(
+                    "Hatırlatma kontrolü tamamlandı: {KontrolSayisi} görev işlendi, {MailSayisi} e-posta gönderildi.",
+                    bekleyenler.Count, gonderilenMailSayisi);
             }
             catch (Exception ex)
             {

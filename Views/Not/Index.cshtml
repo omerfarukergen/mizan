@@ -64,8 +64,14 @@
     }
     else
     {
-        <div class="mizan-card empty-state">
-            Eşleşen not bulunamadı. <a asp-action="Olustur" style="color:var(--text-primary);text-decoration:underline;">Yeni bir not oluştur</a>.
+        <div class="mizan-card empty-state-rich">
+            <div class="empty-state-icon">📝</div>
+            <div>Henüz eşleşen bir not bulunamadı. Düşüncelerini sade bir sayfada topla.</div>
+            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Notu Oluştur</a>
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/notes.js" asp-append-version="true"></script>
+}

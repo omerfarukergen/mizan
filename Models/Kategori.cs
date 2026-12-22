@@ -34,6 +34,10 @@ namespace Mizan.Models
         [Display(Name = "Durum")]
         public int Durum { get; set; } = 1;
 
+        // NULL ise Admin'in herkese açık genel kategorisidir; doluysa kullanıcının kendi özel kategorisidir
+        public int? KullaniciId { get; set; }
+        public Kullanici? Kullanici { get; set; }
+
         public ICollection<NotKaydi> Notlar { get; set; } = new List<NotKaydi>();
         public ICollection<Gorev> Gorevler { get; set; } = new List<Gorev>();
         public ICollection<Harcama> Harcamalar { get; set; } = new List<Harcama>();
