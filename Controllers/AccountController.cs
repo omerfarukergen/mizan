@@ -20,6 +20,8 @@ namespace Mizan.Controllers
         private readonly IEmailService _emailService;
         private readonly IWebHostEnvironment _env;
         private readonly IPasswordHasher<Kullanici> _passwordHasher;
+        private readonly GirisDenemeSinirlayici _denemeSinirlayici;
+        private readonly ILogger<AccountController> _logger;
 
         private const long MaxProfilResimBoyutu = 3 * 1024 * 1024; // 3 MB
 
@@ -27,12 +29,16 @@ namespace Mizan.Controllers
             MizanDbContext context,
             IEmailService emailService,
             IWebHostEnvironment env,
-            IPasswordHasher<Kullanici> passwordHasher)
+            IPasswordHasher<Kullanici> passwordHasher,
+            GirisDenemeSinirlayici denemeSinirlayici,
+            ILogger<AccountController> logger)
         {
             _context = context;
             _emailService = emailService;
             _env = env;
             _passwordHasher = passwordHasher;
+            _denemeSinirlayici = denemeSinirlayici;
+            _logger = logger;
         }
 
         [HttpGet]
@@ -58,6 +64,15 @@ namespace Mizan.Controllers
             }
 
             var kullaniciAdi = model.KullaniciAdi.Trim();
+            var adres = HttpContext.Connection.RemoteIpAddress?.ToString();
+            if (!_denemeSinirlayici.DenemeyeIzinVar(adres, kullaniciAdi))
+            {
+                _logger.LogWarning("Çok fazla giriş denemesi engellendi. Adres: {Adres}", adres);
+                ModelState.AddModelError(string.Empty,
+                    $"Çok fazla giriş denemesi yapıldı. Lütfen {GirisDenemeSinirlayici.Pencere.TotalMinutes:0} dakika sonra tekrar deneyin.");
+                return View(model);
+            }
+
             var kullanici = await _context.Kullanicilar
                 .FirstOrDefaultAsync(k => k.KullaniciAdi == kullaniciAdi);
 
@@ -74,7 +89,27 @@ namespace Mizan.Controllers
                 return View(model);
             }
 
-            await SignInKullaniciAsync(kullanici, model.BeniHatirla);
+            _denemeSinirlayici.HesabiSifirla(adres, kullaniciAdi);
+
+            var varsayilanParola = model.Parola == ParolaDegistirmeFiltresi.VarsayilanParola;
+            if (varsayilanParola && !_env.IsDevelopment())
+            {
+                // Herkesin bildiği parola yayındaki sitede geçerli olmamalı
+                _logger.LogWarning(
+                    "Varsayılan parolayla giriş engellendi (Kullanıcı #{KullaniciId}). Parolayı geliştirme ortamında değiştirin.",
+                    kullanici.Id);
+                ModelState.AddModelError(string.Empty,
+                    "Bu hesap hâlâ varsayılan parolayı kullanıyor ve yayındaki sitede kapalı. Parolayı önce geliştirme ortamında değiştirin.");
+                return View(model);
+            }
+
+            await SignInKullaniciAsync(kullanici, model.BeniHatirla, varsayilanParola);
+
+            if (varsayilanParola)
+            {
+                TempData["Hata"] = ParolaDegistirmeFiltresi.Mesaj;
+                return RedirectToAction(nameof(Profil));
+            }
 
             if (!string.IsNullOrWhiteSpace(model.ReturnUrl) && Url.IsLocalUrl(model.ReturnUrl))
             {
@@ -130,7 +165,7 @@ namespace Mizan.Controllers
             _context.Kullanicilar.Add(yeniKullanici);
             await _context.SaveChangesAsync();
 
-            await SignInKullaniciAsync(yeniKullanici, true);
+            await SignInKullaniciAsync(yeniKullanici, true, parolaDegistirmeli: false);
             return RedirectToAction("Index", "Ajanda");
         }
 
@@ -243,7 +278,7 @@ namespace Mizan.Controllers
         {
             if (!ModelState.IsValid)
             {
-                TempData["Hata"] = "Lütfen parola alanlarını eksiksiz ve uyumlu doldurun (en az 4 karakter).";
+                TempData["Hata"] = "Lütfen parola alanlarını eksiksiz ve uyumlu doldurun (en az 8 karakter).";
                 return RedirectToAction(nameof(Profil));
             }
 
@@ -260,6 +295,7 @@ namespace Mizan.Controllers
 
             kullanici.Parola = _passwordHasher.HashPassword(kullanici, model.YeniParola);
             await _context.SaveChangesAsync();
+            await SignInKullaniciAsync(kullanici, true, parolaDegistirmeli: false);
 
             TempData["Mesaj"] = "Parolanız başarıyla güncellendi.";
             return RedirectToAction(nameof(Profil));
@@ -479,6 +515,13 @@ namespace Mizan.Controllers
                 .Select(f => new { f.Id, f.Baslik, f.HedefTutar, f.BirikenTutar, f.HedefTarih, f.Durum })
                 .ToListAsync(cancellationToken);
 
+            var butceLimitleri = await _context.KullaniciButceLimitleri
+                .AsNoTracking()
+                .Where(b => b.KullaniciId == kullaniciId)
+                .OrderBy(b => b.KategoriId)
+                .Select(b => new { Kategori = b.Kategori != null ? b.Kategori.KategoriAdi : null, b.AylikLimit })
+                .ToListAsync(cancellationToken);
+
             var radarIlgiAlanlari = await _context.IlgiAlanlari
                 .AsNoTracking()
                 .Where(i => i.KullaniciId == kullaniciId)
@@ -548,6 +591,7 @@ namespace Mizan.Controllers
                 GunSonuOzetleri = gunSonuOzetleri,
                 OnemliGunler = onemliGunler,
                 FinansHedefleri = finansHedefleri,
+                ButceLimitleri = butceLimitleri,
                 RadarIlgiAlanlari = radarIlgiAlanlari,
                 KaydedilenRadarOgeleri = kaydedilenRadarOgeleri
             };
@@ -653,7 +697,9 @@ namespace Mizan.Controllers
             if (string.IsNullOrEmpty(kullanici.Parola) || string.IsNullOrEmpty(girilenParola))
                 return false;
 
-            try
+            // Kayıtlı değer zaten hash ise yalnızca hash doğrulaması geçerlidir;
+            // aksi halde veritabanındaki hash metni parola yerine kullanılabilirdi.
+            if (ParolaHashMi(kullanici.Parola))
             {
                 var sonuc = _passwordHasher.VerifyHashedPassword(kullanici, kullanici.Parola, girilenParola);
                 if (sonuc == PasswordVerificationResult.Success)
@@ -667,10 +713,8 @@ namespace Mizan.Controllers
                     await _context.SaveChangesAsync();
                     return true;
                 }
-            }
-            catch (FormatException)
-            {
-                // Eski düz metin seed/kayıt parolası; aşağıda geriye dönük kontrol ve otomatik yükseltme yapılır.
+
+                return false;
             }
 
             // Eski düz metin kayıtlar (ör. demo seed "1234") eşleşirse anında PBKDF2 hash'e yükselt
@@ -682,6 +726,17 @@ namespace Mizan.Controllers
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// ASP.NET Identity hash'i mi? (Base64; ilk bayt biçim işareti 0x00 = v2, 0x01 = v3; v2 tam 49 bayttır, v3 daha uzundur.)
+        /// </summary>
+        private static bool ParolaHashMi(string deger)
+        {
+            Span<byte> baytlar = stackalloc byte[256];
+            return Convert.TryFromBase64String(deger, baytlar, out var uzunluk)
+                && uzunluk >= 49
+                && baytlar[0] is 0x00 or 0x01;
         }
 
         private Task<(bool Basarili, string YolVeyaHata)> ProfilResmiKaydetAsync(IFormFile dosya)
@@ -696,17 +751,11 @@ namespace Mizan.Controllers
 
         private void FizikselDosyaSil(string? goreceliYol)
         {
-            if (string.IsNullOrWhiteSpace(goreceliYol)) return;
-            try
-            {
-                var temiz = goreceliYol.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
-                var tamYol = Path.Combine(_env.WebRootPath, temiz);
-                if (System.IO.File.Exists(tamYol)) System.IO.File.Delete(tamYol);
-            }
-            catch { }
+            DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, goreceliYol);
         }
 
-        private async Task SignInKullaniciAsync(Kullanici kullanici, bool isPersistent)
+        /// <param name="parolaDegistirmeli">null ise mevcut oturumdaki zorunluluk aynen korunur.</param>
+        private async Task SignInKullaniciAsync(Kullanici kullanici, bool isPersistent, bool? parolaDegistirmeli = null)
         {
             var claims = new List<Claim>
             {
@@ -718,6 +767,11 @@ namespace Mizan.Controllers
                 new("TarayiciBildirim", kullanici.TarayiciBildirimAktif ? "1" : "0"),
                 new(ClaimTypes.Role, kullanici.Rol)
             };
+
+            if (parolaDegistirmeli ?? User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1"))
+            {
+                claims.Add(new Claim(ParolaDegistirmeFiltresi.ClaimTuru, "1"));
+            }
 
             var identity = new ClaimsIdentity(claims, "CookieAuth");
             var principal = new ClaimsPrincipal(identity);

@@ -70,7 +70,7 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Olustur(Aliskanlik model)
+        public async Task<IActionResult> Olustur([Bind("Ad,Ikon,HedefGunSayisi")] Aliskanlik model)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kayitlar));
@@ -106,7 +106,7 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, Aliskanlik model)
+        public async Task<IActionResult> Duzenle(int id, [Bind("Id,Ad,Ikon,HedefGunSayisi")] Aliskanlik model)
         {
             if (id != model.Id)
                 return BadRequest();

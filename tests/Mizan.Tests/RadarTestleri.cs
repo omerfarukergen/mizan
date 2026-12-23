@@ -1,0 +1,138 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Mizan.Data;
+using Mizan.Models;
+using Mizan.Services;
+
+namespace Mizan.Tests;
+
+public sealed class RadarTestleri : IDisposable
+{
+    private readonly MizanUygulamasi _app = new();
+    private readonly SahteEposta _eposta = new();
+    public void Dispose() => _app.Dispose();
+
+    private async Task<int> KullaniciVeHaberAsync(int haberSayisi)
+    {
+        var (_, id) = await _app.KullaniciAcAsync("ali");
+        _app.Db(d =>
+        {
+            var k = d.Kullanicilar.Single(x => x.Id == id);
+            k.Email = "ali@ornek.test";
+            k.RadarKritikMailAktif = true;
+            return d.SaveChanges();
+        });
+        HaberEkle(id, haberSayisi, 10);
+        return id;
+    }
+
+    private void HaberEkle(int id, int adet, int puan) => _app.Db(d =>
+    {
+        for (var i = 0; i < adet; i++)
+            d.RadarOgeleri.Add(new RadarOgesi
+            {
+                Baslik = $"haber {puan}-{i}", Link = "https://ornek.test/" + Guid.NewGuid(), LinkHash = Guid.NewGuid().ToString("N"),
+                OnemPuani = puan, EklenmeTarihi = DateTime.Now, YayinTarihi = DateTime.Now, KullaniciId = id
+            });
+        return d.SaveChanges();
+    });
+
+    private async Task<T> CalistirAsync<T>(Func<RadarTaramaKoordinatorService, MizanDbContext, Task<T>> islem)
+    {
+        using var kapsam = _app.Services.CreateScope();
+        var db = kapsam.ServiceProvider.GetRequiredService<MizanDbContext>();
+        return await islem(new RadarTaramaKoordinatorService(db, null!, null!, _eposta,
+            Options.Create(new RadarSettings()), NullLogger<RadarTaramaKoordinatorService>.Instance), db);
+    }
+
+    private Task<int> KritikIsleAsync(int id) => CalistirAsync(async (s, db) =>
+        await s.KritikBildirimVeMailIsleAsync(await db.Kullanicilar.SingleAsync(k => k.Id == id), default));
+
+    private int GonderildiSayisi(int id) => _app.Db(d => d.RadarOgeleri.Count(r => r.KullaniciId == id && r.MailGonderildiMi));
+    private int BildirimSayisi(int id) => _app.Db(d => d.Bildirimler.Count(b => b.KullaniciId == id && b.Tur == "Radar"));
+
+    /// <summary>Kayıtlı zamanları geriye alarak zamanın geçmesini taklit eder.</summary>
+    private void ZamanGecir(int id, int dakika) => _app.Db(d =>
+    {
+        foreach (var r in d.RadarOgeleri.Where(r => r.KullaniciId == id)) r.EklenmeTarihi = r.EklenmeTarihi.AddMinutes(-dakika);
+        foreach (var b in d.Bildirimler.Where(b => b.KullaniciId == id)) b.OlusturmaTarihi = b.OlusturmaTarihi.AddMinutes(-dakika);
+        var k = d.Kullanicilar.Single(x => x.Id == id);
+        k.SonKritikMailTarihi = k.SonKritikMailTarihi?.AddMinutes(-dakika);
+        return d.SaveChanges();
+    });
+
+    [Fact]
+    public async Task Gitmeyen_kritik_eposta_gonderildi_sayilmaz_ve_sonra_yeniden_denenir()
+    {
+        var id = await KullaniciVeHaberAsync(3);
+
+        Assert.Equal(0, await KritikIsleAsync(id));
+        Assert.Equal(0, GonderildiSayisi(id));
+
+        // Bekleme süresi dolmadan servis yeniden zorlanmaz
+        await KritikIsleAsync(id);
+        Assert.Equal(1, _eposta.Deneme);
+
+        ZamanGecir(id, 61);
+        _eposta.Calisiyor = true;
+        Assert.Equal(3, await KritikIsleAsync(id));
+        Assert.Equal(3, GonderildiSayisi(id));
+
+        ZamanGecir(id, 61);
+        Assert.Equal(0, await KritikIsleAsync(id));
+        Assert.Equal(2, _eposta.Deneme);
+    }
+
+    [Fact]
+    public async Task Eposta_gitmese_de_ayni_haber_icin_tek_bildirim_olusur()
+    {
+        var id = await KullaniciVeHaberAsync(5);
+        await KritikIsleAsync(id);
+        ZamanGecir(id, 61);
+        await KritikIsleAsync(id);
+        Assert.Equal(1, BildirimSayisi(id));
+
+        // Eskiler listede beklese bile, sonradan gelen daha düşük puanlı kritik haber bildirilir
+        HaberEkle(id, 1, 9);
+        await KritikIsleAsync(id);
+        Assert.Equal(2, BildirimSayisi(id));
+        Assert.Contains("haber 9-0", _app.Db(d => d.Bildirimler.Where(b => b.Tur == "Radar").OrderBy(b => b.Id).Last().Mesaj));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Bulten_yalnizca_gonderilirse_gonderildi_sayilir(bool calisiyor)
+    {
+        var id = await KullaniciVeHaberAsync(3);
+        _eposta.Calisiyor = calisiyor;
+
+        var sonuc = await CalistirAsync((s, _) => s.GunlukBultenGonderAsync(id, testModu: false, slotAdi: "Sabah"));
+
+        Assert.Equal(calisiyor, sonuc.Basarili);
+        Assert.Equal(calisiyor ? 3 : 0, GonderildiSayisi(id));
+        var k = _app.Db(d => d.Kullanicilar.Single(x => x.Id == id));
+        Assert.Equal(calisiyor, k.SonRadarBultenTarihi.HasValue);
+        // Aynı bülten saati içinde her 15 dakikada bir yeniden denenmemeli
+        Assert.EndsWith("_Sabah", k.SonRadarSlotAnahtari);
+    }
+
+    [Fact]
+    public async Task Test_bulteni_gitmezse_basarisiz_doner()
+    {
+        var id = await KullaniciVeHaberAsync(3);
+        var sonuc = await CalistirAsync((s, _) => s.GunlukBultenGonderAsync(id, testModu: true));
+        Assert.False(sonuc.Basarili);
+        Assert.Contains("gönderilemedi", sonuc.Mesaj);
+    }
+
+    [Fact]
+    public async Task Gelir_kategorisinin_turu_dogru_yazilir()
+    {
+        var (t, _) = await _app.KullaniciAcAsync("yonetici", rol: "Admin");
+        var html = await t.MetinAsync("/Kategori");
+        Assert.Matches("(?s)Burs(?:(?!</tr>).)*mizan-badge\">Gelir<", html);
+    }
+}

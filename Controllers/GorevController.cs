@@ -141,7 +141,8 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Olustur(Gorev model)
+        public async Task<IActionResult> Olustur(
+            [Bind("Baslik,Aciklama,SonTarih,HatirlatmaZamani,Oncelik,KategoriId,NotKaydiId")] Gorev model)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kategori));
@@ -156,6 +157,8 @@ namespace Mizan.Controllers
             }
 
             model.Baslik = model.Baslik.Trim();
+            model.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
+            model.NotKaydiId = await _context.KullaniciNotIdAsync(AktifKullaniciId, model.NotKaydiId);
             model.KullaniciId = AktifKullaniciId;
             model.Durum = 1;
 
@@ -182,7 +185,9 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, Gorev model)
+        public async Task<IActionResult> Duzenle(
+            int id,
+            [Bind("Id,Baslik,Aciklama,SonTarih,HatirlatmaZamani,Oncelik,KategoriId,NotKaydiId,TamamlandiMi")] Gorev model)
         {
             if (id != model.Id) return BadRequest();
 
@@ -214,8 +219,8 @@ namespace Mizan.Controllers
                 mevcut.MailGonderildiMi = false;
             }
             mevcut.Oncelik = model.Oncelik;
-            mevcut.KategoriId = model.KategoriId;
-            mevcut.NotKaydiId = model.NotKaydiId;
+            mevcut.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
+            mevcut.NotKaydiId = await _context.KullaniciNotIdAsync(AktifKullaniciId, model.NotKaydiId);
             mevcut.TamamlandiMi = model.TamamlandiMi;
 
             await _context.SaveChangesAsync();

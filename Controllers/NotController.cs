@@ -69,7 +69,10 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Olustur(NotKaydi model, IFormFile? kapakResmi, List<IFormFile>? ekGorseller)
+        public async Task<IActionResult> Olustur(
+            [Bind("Baslik,Icerik,KategoriId,SabitlendiMi")] NotKaydi model,
+            IFormFile? kapakResmi,
+            List<IFormFile>? ekGorseller)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kategori));
@@ -106,6 +109,7 @@ namespace Mizan.Controllers
             }
 
             model.Baslik = model.Baslik.Trim();
+            model.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
             model.KullaniciId = AktifKullaniciId;
             model.OlusturmaTarihi = DateTime.Now;
             model.GuncellemeTarihi = DateTime.Now;
@@ -179,7 +183,11 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, NotKaydi model, IFormFile? kapakResmi, List<IFormFile>? ekGorseller)
+        public async Task<IActionResult> Duzenle(
+            int id,
+            [Bind("Id,Baslik,Icerik,KategoriId,SabitlendiMi")] NotKaydi model,
+            IFormFile? kapakResmi,
+            List<IFormFile>? ekGorseller)
         {
             if (id != model.Id)
             {
@@ -237,7 +245,7 @@ namespace Mizan.Controllers
 
             mevcut.Baslik = model.Baslik.Trim();
             mevcut.Icerik = model.Icerik;
-            mevcut.KategoriId = model.KategoriId;
+            mevcut.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
             mevcut.SabitlendiMi = model.SabitlendiMi;
             mevcut.GuncellemeTarihi = DateTime.Now;
 

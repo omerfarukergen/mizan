@@ -44,7 +44,9 @@ namespace Mizan.Controllers
             return View();
         }
 
-        [HttpGet("/Home/DurumKodu/{kod:int}")]
+        // POST isteklerinde de gerçek durum kodu dönsün diye fiil kısıtı yok (core.js 400/401'i ayrı ele alır)
+        [Route("/Home/DurumKodu/{kod:int}")]
+        [IgnoreAntiforgeryToken]
         public IActionResult DurumKodu(int kod)
         {
             Response.StatusCode = kod;

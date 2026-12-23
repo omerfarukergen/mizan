@@ -74,12 +74,12 @@ namespace Mizan.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Olustur(
-            Harcama model,
+            [Bind("Baslik,Tutar,Tarih,IslemTuru,Ikon,HesaplamaNotu,KategoriId")] Harcama model,
             IFormFile? fisResmi,
             bool tekrarEdenOlsun = false,
             string? periyot = "Aylik",
             int? islemGunu = null,
-            bool buDonemIsle = true)
+            bool buDonemIsle = false)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kategori));
@@ -116,7 +116,10 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, Harcama model, IFormFile? fisResmi)
+        public async Task<IActionResult> Duzenle(
+            int id,
+            [Bind("Id,Baslik,Tutar,Tarih,IslemTuru,Ikon,HesaplamaNotu,KategoriId")] Harcama model,
+            IFormFile? fisResmi)
         {
             if (id != model.Id) return BadRequest();
 
@@ -220,7 +223,8 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> TekrarEkle(TekrarEdenIslem model)
+        public async Task<IActionResult> TekrarEkle(
+            [Bind("Baslik,Tutar,IslemTuru,Periyot,IslemGunu,KategoriId")] TekrarEdenIslem model)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kategori));
@@ -266,7 +270,8 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> HedefEkle(FinansHedef model)
+        public async Task<IActionResult> HedefEkle(
+            [Bind("Baslik,HedefTutar,BirikenTutar,HedefTarih")] FinansHedef model)
         {
             ModelState.Remove(nameof(model.Kullanici));
 

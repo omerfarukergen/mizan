@@ -29,6 +29,7 @@ namespace Mizan.Data
         public DbSet<YerImi> YerImleri => Set<YerImi>();
         public DbSet<IlgiAlani> IlgiAlanlari => Set<IlgiAlani>();
         public DbSet<RadarOgesi> RadarOgeleri => Set<RadarOgesi>();
+        public DbSet<KullaniciButceLimiti> KullaniciButceLimitleri => Set<KullaniciButceLimiti>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -307,6 +308,23 @@ namespace Mizan.Data
 
             modelBuilder.Entity<RadarOgesi>()
                 .HasIndex(r => new { r.KullaniciId, r.LinkHash });
+
+            // V8: Kullanıcıya özel bütçe limitleri
+            modelBuilder.Entity<KullaniciButceLimiti>()
+                .HasOne(b => b.Kullanici)
+                .WithMany()
+                .HasForeignKey(b => b.KullaniciId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<KullaniciButceLimiti>()
+                .HasOne(b => b.Kategori)
+                .WithMany()
+                .HasForeignKey(b => b.KategoriId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<KullaniciButceLimiti>()
+                .HasIndex(b => new { b.KullaniciId, b.KategoriId })
+                .IsUnique();
 
             // Seed Data
             var baseDate = new DateTime(2026, 12, 19, 9, 0, 0);

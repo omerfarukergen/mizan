@@ -403,6 +403,8 @@
                     </div>
                     <form asp-action="TekrarEkle" method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end;">
                         @Html.AntiForgeryToken()
+                        @* type="number" ondalığı noktayla gönderir; tr-TR'de 149.99'un 14999 okunmaması için alan kültürden bağımsız çözülür *@
+                        <input type="hidden" name="__Invariant" value="Tutar" />
                         <div>
                             <label class="mizan-label">Başlık</label>
                             <input type="text" name="Baslik" class="mizan-input" placeholder="Kira, Burs..." required />
@@ -524,7 +526,8 @@
                                 <form asp-action="ButceLimitiGuncelle" method="post" style="display:flex;gap:8px;align-items:center;">
                                     @Html.AntiForgeryToken()
                                     <input type="hidden" name="kategoriId" value="@kat.KategoriId" />
-                                    <input type="number" name="aylikLimit" step="50" min="0" value="@kat.AylikLimit"
+                                    <input type="hidden" name="__Invariant" value="aylikLimit" />
+                                    <input type="number" name="aylikLimit" step="50" min="0" value="@(kat.AylikLimit?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
                                            class="mizan-input" style="padding:5px 9px;font-size:12.5px;max-width:140px;" placeholder="Limit (@pb)" />
                                     <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Güncelle</button>
                                 </form>
@@ -539,6 +542,8 @@
                             </div>
                             <form asp-action="HedefEkle" method="post" style="display:flex;flex-direction:column;gap:10px;">
                                 @Html.AntiForgeryToken()
+                                <input type="hidden" name="__Invariant" value="HedefTutar" />
+                                <input type="hidden" name="__Invariant" value="BirikenTutar" />
                                 <input type="text" name="Baslik" class="mizan-input" placeholder="Örn: Yeni Kulaklık, Tatil Fonu" required />
                                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
                                     <input type="number" name="HedefTutar" step="10" min="1" class="mizan-input" placeholder="Hedef (@pb)" required />

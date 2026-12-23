@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -17,10 +19,15 @@ builder.Services.AddAntiforgery(options =>
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add(new ParolaDegistirmeFiltresi());
 });
 
 // PBKDF2 parola hashleyici (yerleşik Identity PasswordHasher)
 builder.Services.AddScoped<IPasswordHasher<Kullanici>, PasswordHasher<Kullanici>>();
+
+// Giriş denemesi sınırı (kaba kuvvet koruması)
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<GirisDenemeSinirlayici>();
 
 // Entity Framework Core - MS SQL Server (Code First)
 builder.Services.AddDbContext<MizanDbContext>(options =>
@@ -36,6 +43,31 @@ builder.Services.AddAuthentication("CookieAuth")
         options.AccessDeniedPath = "/Account/AccessDenied";
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
+        // Her istekte hesabın hâlâ aktif ve rolünün aynı olduğunu doğrula (pasife alınan kullanıcı anında düşer)
+        options.Events.OnValidatePrincipal = async context =>
+        {
+            var iptal = context.HttpContext.RequestAborted;
+            try
+            {
+                var db = context.HttpContext.RequestServices.GetRequiredService<MizanDbContext>();
+                var rol = context.Principal?.FindFirstValue(ClaimTypes.Role);
+                var gecerli = int.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                    && await db.Kullanicilar.AnyAsync(k => k.Id == id && k.Durum == 1 && k.Rol == rol, iptal);
+
+                if (!gecerli)
+                {
+                    context.RejectPrincipal();
+                    await context.HttpContext.SignOutAsync("CookieAuth");
+                }
+            }
+            catch (Exception ex) when (!iptal.IsCancellationRequested)
+            {
+                // Veritabanına ulaşılamıyorsa bu istek için oturumu geçersiz say; çerez silinmez
+                context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>()
+                    .LogError(ex, "Oturum doğrulaması yapılamadı.");
+                context.RejectPrincipal();
+            }
+        };
         options.Events.OnRedirectToLogin = context =>
         {
             var accept = context.Request.Headers.Accept.ToString();

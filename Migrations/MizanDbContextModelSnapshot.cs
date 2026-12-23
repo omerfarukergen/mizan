@@ -1347,6 +1347,33 @@ namespace Mizan.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mizan.Models.KullaniciButceLimiti", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("AylikLimit")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("KategoriId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("KullaniciId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KategoriId");
+
+                    b.HasIndex("KullaniciId", "KategoriId")
+                        .IsUnique();
+
+                    b.ToTable("KullaniciButceLimitleri");
+                });
+
             modelBuilder.Entity("Mizan.Models.NotGorsel", b =>
                 {
                     b.Property<int>("Id")
@@ -2008,6 +2035,25 @@ namespace Mizan.Migrations
                         .WithMany("OzelKategoriler")
                         .HasForeignKey("KullaniciId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Kullanici");
+                });
+
+            modelBuilder.Entity("Mizan.Models.KullaniciButceLimiti", b =>
+                {
+                    b.HasOne("Mizan.Models.Kategori", "Kategori")
+                        .WithMany()
+                        .HasForeignKey("KategoriId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Mizan.Models.Kullanici", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Kategori");
 
                     b.Navigation("Kullanici");
                 });

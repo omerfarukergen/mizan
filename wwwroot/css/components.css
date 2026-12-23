@@ -136,7 +136,7 @@
 .mizan-select:focus,
 .mizan-textarea:focus {
     border-color: var(--border-strong);
-    background: #1a1a1f;
+    background: var(--bg-input-focus);
 }
 
 .mizan-select option {

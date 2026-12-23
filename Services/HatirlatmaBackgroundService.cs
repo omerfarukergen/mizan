@@ -12,6 +12,12 @@ namespace Mizan.Services
         private readonly ILogger<HatirlatmaBackgroundService> _logger;
         private DateTime? _sonSaatlikKontrol;
 
+        // E-postası gidemeyen hatırlatmalar: 30 dakikada bir yeniden denenir, hatırlatma zamanından 24 saat sonra bırakılır.
+        // Zaman anahtarın parçası olduğu için kullanıcı hatırlatmayı ertelerse yeni zaman hemen denenir.
+        private static readonly TimeSpan YenidenDenemeAraligi = TimeSpan.FromMinutes(30);
+        private static readonly TimeSpan DenemeSuresi = TimeSpan.FromHours(24);
+        private readonly Dictionary<(int GorevId, DateTime Zaman), DateTime> _basarisizDenemeler = new();
+
         public HatirlatmaBackgroundService(
             IServiceScopeFactory scopeFactory,
             ILogger<HatirlatmaBackgroundService> logger)
@@ -63,74 +69,90 @@ namespace Mizan.Services
                 }
 
                 // 60 saniyelik döngüde YALNIZCA zamanı gelen görev hatırlatmaları kontrol edilir
-                var bekleyenler = await db.Gorevler
-                    .Include(g => g.Kullanici)
-                    .Where(g => g.Durum == 1
-                        && !g.TamamlandiMi
-                        && !g.MailGonderildiMi
-                        && g.HatirlatmaZamani != null
-                        && g.HatirlatmaZamani <= simdi)
-                    .ToListAsync(cancellationToken);
+                await GorevHatirlatmalariniIsleAsync(db, emailService, simdi, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Hatırlatma kontrolü sırasında beklenmeyen bir hata oluştu.");
+            }
+        }
 
-                if (bekleyenler.Count == 0)
-                    return;
+        internal async Task GorevHatirlatmalariniIsleAsync(
+            MizanDbContext db,
+            IEmailService emailService,
+            DateTime simdi,
+            CancellationToken cancellationToken)
+        {
+            var bekleyenler = await db.Gorevler
+                .Include(g => g.Kullanici)
+                .Where(g => g.Durum == 1
+                    && !g.TamamlandiMi
+                    && !g.MailGonderildiMi
+                    && g.HatirlatmaZamani != null
+                    && g.HatirlatmaZamani <= simdi)
+                .ToListAsync(cancellationToken);
 
-                var tr = new CultureInfo("tr-TR");
-                int gonderilenMailSayisi = 0;
+            bekleyenler.RemoveAll(g => DenemeBeklemede(g, simdi));
 
-                foreach (var gorev in bekleyenler)
+            if (bekleyenler.Count == 0)
+                return;
+
+            var tr = new CultureInfo("tr-TR");
+            int gonderilenMailSayisi = 0;
+
+            foreach (var gorev in bekleyenler)
+            {
+                // Uygulama içi bildirim (SMTP/e-posta kapalı olsa bile her zaman oluşturulur)
+                var bildirimBaslik = $"Hatırlatma: {gorev.Baslik}";
+                bool bildirimVar = await db.Bildirimler.AnyAsync(b =>
+                    b.KullaniciId == gorev.KullaniciId &&
+                    b.Tur == "Hatirlatma" &&
+                    b.Baslik == bildirimBaslik &&
+                    b.OlusturmaTarihi >= gorev.HatirlatmaZamani,
+                    cancellationToken);
+
+                if (!bildirimVar)
                 {
-                    // Uygulama içi bildirim (SMTP/e-posta kapalı olsa bile her zaman oluşturulur)
-                    var bildirimBaslik = $"Hatırlatma: {gorev.Baslik}";
-                    bool bildirimVar = await db.Bildirimler.AnyAsync(b =>
-                        b.KullaniciId == gorev.KullaniciId &&
-                        b.Tur == "Hatirlatma" &&
-                        b.Baslik == bildirimBaslik &&
-                        b.OlusturmaTarihi >= DateTime.Today,
-                        cancellationToken);
-
-                    if (!bildirimVar)
+                    db.Bildirimler.Add(new Bildirim
                     {
-                        db.Bildirimler.Add(new Bildirim
-                        {
-                            Baslik = bildirimBaslik,
-                            Mesaj = string.IsNullOrWhiteSpace(gorev.Aciklama)
-                                ? "Planladığın görevin hatırlatma zamanı geldi."
-                                : gorev.Aciklama,
-                            Tur = "Hatirlatma",
-                            OkunduMu = false,
-                            OlusturmaTarihi = DateTime.Now,
-                            IlgiliUrl = $"/Gorev/Duzenle/{gorev.Id}",
-                            KullaniciId = gorev.KullaniciId
-                        });
-                    }
+                        Baslik = bildirimBaslik,
+                        Mesaj = string.IsNullOrWhiteSpace(gorev.Aciklama)
+                            ? "Planladığın görevin hatırlatma zamanı geldi."
+                            : gorev.Aciklama,
+                        Tur = "Hatirlatma",
+                        OkunduMu = false,
+                        OlusturmaTarihi = simdi,
+                        IlgiliUrl = $"/Gorev/Duzenle/{gorev.Id}",
+                        KullaniciId = gorev.KullaniciId
+                    });
+                }
 
-                    if (gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
-                    {
-                        gorev.MailGonderildiMi = true;
-                        continue;
-                    }
+                if (gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
+                {
+                    gorev.MailGonderildiMi = true;
+                    continue;
+                }
 
-                    var kullaniciEmail = gorev.Kullanici?.Email;
-                    if (string.IsNullOrWhiteSpace(kullaniciEmail))
-                    {
-                        _logger.LogInformation(
-                            "Görev #{GorevId} için hatırlatma zamanı geldi ancak kullanıcının e-posta adresi tanımlı değil.",
-                            gorev.Id);
-                        gorev.MailGonderildiMi = true;
-                        continue;
-                    }
+                var kullaniciEmail = gorev.Kullanici?.Email;
+                if (string.IsNullOrWhiteSpace(kullaniciEmail))
+                {
+                    _logger.LogInformation(
+                        "Görev #{GorevId} için hatırlatma zamanı geldi ancak kullanıcının e-posta adresi tanımlı değil.",
+                        gorev.Id);
+                    gorev.MailGonderildiMi = true;
+                    continue;
+                }
 
-                    var adSoyad = WebUtility.HtmlEncode(gorev.Kullanici?.AdSoyad ?? gorev.Kullanici?.KullaniciAdi ?? "Kullanıcı");
-                    var baslik = WebUtility.HtmlEncode(gorev.Baslik);
-                    var aciklama = string.IsNullOrWhiteSpace(gorev.Aciklama)
-                        ? "Açıklama eklenmemiş."
-                        : WebUtility.HtmlEncode(gorev.Aciklama);
-                    var sonTarihMetni = gorev.SonTarih.HasValue
-                        ? gorev.SonTarih.Value.ToString("dd MMMM yyyy", tr)
-                        : "Belirtilmedi";
+                var adSoyad = WebUtility.HtmlEncode(gorev.Kullanici?.AdSoyad ?? gorev.Kullanici?.KullaniciAdi ?? "Kullanıcı");
+                var baslik = WebUtility.HtmlEncode(gorev.Baslik);
+                var aciklama = string.IsNullOrWhiteSpace(gorev.Aciklama)
+                    ? "Açıklama eklenmemiş."
+                    : WebUtility.HtmlEncode(gorev.Aciklama);
+                var sonTarihMetni = gorev.SonTarih.HasValue
+                    ? gorev.SonTarih.Value.ToString("dd MMMM yyyy", tr)
+                    : "Belirtilmedi";
 
-                    var htmlBody = $@"
+                var htmlBody = $@"
 <div style=""background:#121214;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;border-radius:12px;max-width:520px;margin:0 auto;border:1px solid #27272a;"">
   <div style=""font-size:13px;color:#a1a1aa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;"">Mizan Hatırlatıcı</div>
   <h2 style=""margin:0 0 12px;font-size:20px;font-weight:600;color:#f4f4f5;"">{baslik}</h2>
@@ -142,31 +164,39 @@ namespace Mizan.Services
   <div style=""font-size:12px;color:#71717a;"">Sadece 15 dakikalık küçük bir adımla başlayabilirsin — Mizan.</div>
 </div>";
 
-                    var basarili = await emailService.SendEmailAsync(
-                        kullaniciEmail,
-                        $"Mizan Hatırlatma: {gorev.Baslik}",
-                        htmlBody,
-                        cancellationToken);
+                var basarili = await emailService.SendEmailAsync(
+                    kullaniciEmail,
+                    $"Mizan Hatırlatma: {gorev.Baslik}",
+                    htmlBody,
+                    cancellationToken);
 
-                    if (basarili)
-                    {
-                        gorev.MailGonderildiMi = true;
-                        gonderilenMailSayisi++;
-                    }
+                if (basarili)
+                {
+                    gorev.MailGonderildiMi = true;
+                    gonderilenMailSayisi++;
+                    _basarisizDenemeler.Remove((gorev.Id, gorev.HatirlatmaZamani!.Value));
                 }
+                else
+                {
+                    _basarisizDenemeler[(gorev.Id, gorev.HatirlatmaZamani!.Value)] = simdi;
+                    _logger.LogWarning("Görev #{GorevId} hatırlatma e-postası gönderilemedi.", gorev.Id);
+                }
+            }
 
-                await db.SaveChangesAsync(cancellationToken);
-                _logger.LogInformation(
-                    "Hatırlatma kontrolü tamamlandı: {KontrolSayisi} görev işlendi, {MailSayisi} e-posta gönderildi.",
-                    bekleyenler.Count, gonderilenMailSayisi);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Hatırlatma kontrolü sırasında beklenmeyen bir hata oluştu.");
-            }
+            await db.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation(
+                "Hatırlatma kontrolü tamamlandı: {KontrolSayisi} görev işlendi, {MailSayisi} e-posta gönderildi.",
+                bekleyenler.Count, gonderilenMailSayisi);
         }
 
-        private static async Task FinansBildirimleriniKontrolEtAsync(
+        private bool DenemeBeklemede(Gorev gorev, DateTime simdi)
+        {
+            var zaman = gorev.HatirlatmaZamani!.Value;
+            return _basarisizDenemeler.TryGetValue((gorev.Id, zaman), out var sonDeneme)
+                && (simdi - zaman > DenemeSuresi || simdi - sonDeneme < YenidenDenemeAraligi);
+        }
+
+        internal static async Task FinansBildirimleriniKontrolEtAsync(
             MizanDbContext db,
             ITekrarEdenIslemService tekrarService,
             CancellationToken cancellationToken)
@@ -215,12 +245,17 @@ namespace Mizan.Services
             }
 
             // 2. %80'i aşan aylık kategori bütçe limitleri
-            var limitliKategoriler = await db.Kategoriler
+            var katMap = await db.Kategoriler
                 .AsNoTracking()
-                .Where(k => k.Tur == "Harcama" && k.Durum == 1 && k.AylikButceLimiti != null && k.AylikButceLimiti > 0)
-                .ToListAsync(cancellationToken);
+                .Where(k => k.Tur == "Harcama" && k.Durum == 1)
+                .ToDictionaryAsync(k => k.Id, cancellationToken);
 
-            if (limitliKategoriler.Count > 0)
+            // Kişisel limit varsa kategorinin varsayılan limitinin yerine geçer
+            var kisiselLimitler = await db.KullaniciButceLimitleri
+                .AsNoTracking()
+                .ToDictionaryAsync(b => (b.KullaniciId, b.KategoriId), b => b.AylikLimit, cancellationToken);
+
+            if (kisiselLimitler.Values.Any(l => l > 0) || katMap.Values.Any(k => k.AylikButceLimiti > 0))
             {
                 var giderGruplari = await db.Harcamalar
                     .AsNoTracking()
@@ -229,11 +264,16 @@ namespace Mizan.Services
                     .Select(g => new { g.Key.KullaniciId, g.Key.KategoriId, Toplam = g.Sum(x => x.Tutar) })
                     .ToListAsync(cancellationToken);
 
-                var katMap = limitliKategoriler.ToDictionary(k => k.Id);
                 foreach (var g in giderGruplari)
                 {
-                    if (!katMap.TryGetValue(g.KategoriId, out var kat) || !kat.AylikButceLimiti.HasValue) continue;
-                    var oran = (int)Math.Round(g.Toplam * 100m / kat.AylikButceLimiti.Value);
+                    if (!katMap.TryGetValue(g.KategoriId, out var kat)) continue;
+
+                    var limit = kisiselLimitler.TryGetValue((g.KullaniciId, g.KategoriId), out var kisisel)
+                        ? kisisel
+                        : kat.AylikButceLimiti;
+                    if (!(limit > 0)) continue;
+
+                    var oran = (int)Math.Round(g.Toplam * 100m / limit.Value);
                     if (oran >= 80)
                     {
                         var baslik = $"Bütçe Uyarısı: {kat.KategoriAdi}";
@@ -249,7 +289,7 @@ namespace Mizan.Services
                             db.Bildirimler.Add(new Bildirim
                             {
                                 Baslik = baslik,
-                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {kat.AylikButceLimiti.Value:N0} ₺).",
+                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {limit.Value:N0} ₺).",
                                 Tur = "Butce",
                                 OkunduMu = false,
                                 OlusturmaTarihi = DateTime.Now,
