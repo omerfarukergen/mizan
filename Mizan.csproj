@@ -5,7 +5,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>edffb4e1-6e94-46af-95b4-e7622714b6df</UserSecretsId>
+    <!-- Test projesi bu klasörün altında; ana projeye derlenmesin -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests/**</DefaultItemExcludes>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mizan.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.1" />

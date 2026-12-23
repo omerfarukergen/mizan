@@ -27,10 +27,12 @@
 
 ### Finans Yönetimi
 - **Modern Fintech Paneli & Yapışkan Hesap Makinesi:** Net bakiye, tasarruf oranı, sabitler sonrası kalan bütçe, **Chart.js Halka Grafik** + geçen aya göre kıyaslamalı kategori dağılım tablosu, **Son 6 Ay Gelir vs Gider Çubuk Grafiği**, **En Büyük 3 Harcama**, **Sık Harcamalar**, **Sıfır Harcama Günü** ısı haritası ve sağda sabit (mobilde çekmece) **Hesap Makinesi** (klavye destekli, `÷2/÷3/÷4` bölme, geçmiş ve doğrudan Gelir/Gider aktarım).
-- **Otomatik Türkçe Emoji Eşleştirme & Kişisel Kategoriler:** Başlık yazılırken otomatik sembol önerisi, kullanıcıya özel gelir/gider kategorisi ekleme, tek tıkla tekrar eden işlem kuralı oluşturma, "Bugüne Kopyala", aylık bütçe limitleri, kumbara hedefleri, fiş görseli yükleme ve UTF-8 BOM destekli **CSV dışa aktarma**.
+- **Otomatik Türkçe Emoji Eşleştirme & Kişisel Kategoriler:** Başlık yazılırken otomatik sembol önerisi, kullanıcıya özel gelir/gider kategorisi ekleme, tek tıkla tekrar eden işlem kuralı oluşturma, "Bugüne Kopyala", kullanıcıya özel aylık bütçe limitleri, kumbara hedefleri, fiş görseli yükleme ve UTF-8 BOM destekli **CSV dışa aktarma**.
 
 ### Hesap, Güvenlik & Yedekleme
 - **PBKDF2 Parola Hashleme (`PasswordHasher<Kullanici>`):** Tüm yeni kayıtlar ve şifre değişiklikleri PBKDF2 ile hashlenir; eski düz metin seed hesapları ilk girişte otomatik olarak hash'e yükseltilir.
+- **Giriş Koruması:** Aynı adresten bir hesaba 5, toplamda 20 denemeden sonra giriş 5 dakikalık pencere dolana kadar kapanır. Pasife alınan veya rolü değişen kullanıcının oturumu bir sonraki istekte düşer.
+- **Form Alanı Kısıtlaması:** Formlardan yalnızca `[Bind]` ile izin verilen alanlar okunur; kategori ve not kimliklerinin kullanıcıya ait olduğu doğrulanır.
 - **Global CSRF Koruması:** `AutoValidateAntiforgeryTokenAttribute` + `<meta name="csrf-token">` + merkezi `mizanFetch()` yardımcısı ile hem formlar hem tüm AJAX POST istekleri korunur.
 - **Dosya Yükleme Magic Bytes Doğrulaması:** Profil fotoğrafı, not görseli ve fiş yüklemelerinde uzantı + boyut + gerçek dosya başlığı (`JPEG/PNG/WebP/GIF`) imzası kontrol edilir ve `Guid` dosya adı üretilir.
 - **Özel Hata Sayfaları & Tek Tıkla Tam JSON Yedek:** Stack trace ifşa etmeyen `400/403/404/500` ekranları ve Profil sayfasından tüm kişisel veriyi (parola/token hariç) `mizan-yedek-yyyy-MM-dd.json` olarak indirme.
@@ -48,7 +50,8 @@ Mizan/
 │                      # HatirlatmaBackgroundService, SmtpEmailService, TekrarEdenIslemService, DosyaDogrulamaHelper
 ├── Models/            # EF Core entity'leri, ayarlar (GeminiSettings, RadarSettings) ve ViewModels
 ├── Data/              # MizanDbContext + Seed Data
-├── Migrations/        # Code-First SQL Server migration'ları (InitialCreate -> MizanV7GuvenlikRadarZamanlama)
+├── Migrations/        # Code-First SQL Server migration'ları (InitialCreate -> MizanV8KullaniciButceLimiti)
+├── tests/             # Mizan.Tests: xUnit birim ve uçtan uca testleri (bellek içi veritabanı)
 ├── ViewComponents/    # GununOzetiViewComponent, InboxRozetViewComponent
 ├── Views/             # Razor görünümleri (_Layout, gruplu _Navbar, Panel, Radar, Finans, Notlar, Profil, Home/Error...)
 └── wwwroot/
@@ -93,11 +96,18 @@ dotnet ef database update
 ```powershell
 Update-Database
 ```
+> Projeyi güncellediğinizde yeni migration gelmiş olabilir; bu adımı her güncellemeden sonra tekrarlayın.
 
 ### 4. Uygulamayı Başlatın
 ```bash
 dotnet run
 ```
+
+### 5. Testleri Çalıştırın (Opsiyonel)
+```bash
+dotnet test tests/Mizan.Tests
+```
+Testler SQL Server, e-posta veya Gemini anahtarı gerektirmez.
 
 ---
 
@@ -134,4 +144,4 @@ Veya proje kökünde `appsettings.Development.json` oluşturun:
 | **Admin** | `admin` | `1234` |
 | **User** | `kullanici` | `1234` |
 
-*(Seed hesaplar ilk başarılı girişte otomatik olarak PBKDF2 hash formatına yükseltilir.)*
+*Varsayılan `1234` parolası yalnızca geliştirme ortamında (`dotnet run`) çalışır ve ilk girişte en az 8 karakterlik yeni bir parola belirlenmesi istenir. Yayındaki sitede (`Production`) bu parolayla giriş kapalıdır; parolayı yayına almadan önce geliştirme ortamında değiştirin.*

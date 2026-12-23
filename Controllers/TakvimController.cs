@@ -25,7 +25,7 @@ namespace Mizan.Controllers
             var hedefYil = yil ?? simdi.Year;
             var hedefAy = ay ?? simdi.Month;
 
-            if (hedefAy < 1 || hedefAy > 12)
+            if (hedefAy < 1 || hedefAy > 12 || hedefYil < 1900 || hedefYil > 2200)
             {
                 hedefYil = simdi.Year;
                 hedefAy = simdi.Month;
@@ -219,7 +219,7 @@ namespace Mizan.Controllers
                 Baslik = request.Baslik.Trim(),
                 SonTarih = request.Tarih.Date,
                 Oncelik = string.IsNullOrWhiteSpace(request.Oncelik) ? "Orta" : request.Oncelik,
-                KategoriId = request.KategoriId,
+                KategoriId = await _context.KullanilabilirKategoriIdAsync(kullaniciId, request.KategoriId),
                 TamamlandiMi = false,
                 Durum = 1,
                 KullaniciId = kullaniciId

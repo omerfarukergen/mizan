@@ -239,11 +239,16 @@ namespace Mizan.Services
                 .GroupBy(x => x.KategoriId!.Value)
                 .ToDictionary(g => g.Key, g => g.Sum(x => x.Tutar));
 
+            var kisiselLimitler = await _context.KullaniciButceLimitleri
+                .AsNoTracking()
+                .Where(b => b.KullaniciId == kullaniciId)
+                .ToDictionaryAsync(b => b.KategoriId, b => b.AylikLimit, cancellationToken);
+
             var kategoriButceleri = giderKategorileri.Select(k => new KategoriButceDurumDto
             {
                 KategoriId = k.Id,
                 KategoriAdi = $"{(string.IsNullOrWhiteSpace(k.Ikon) ? "🏷️" : k.Ikon)} {k.KategoriAdi}",
-                AylikLimit = k.AylikButceLimiti,
+                AylikLimit = kisiselLimitler.TryGetValue(k.Id, out var kisiselLimit) ? kisiselLimit : k.AylikButceLimiti,
                 BuAyHarcanan = giderMap.GetValueOrDefault(k.Id)
             }).ToList();
 
@@ -336,9 +341,8 @@ namespace Mizan.Services
             bool buDonemIsle,
             CancellationToken cancellationToken = default)
         {
-            var kategori = model.KategoriId.HasValue
-                ? await _context.Kategoriler.AsNoTracking().FirstOrDefaultAsync(k => k.Id == model.KategoriId.Value, cancellationToken)
-                : null;
+            var kategori = await _context.KullanilabilirKategoriAsync(kullaniciId, model.KategoriId, cancellationToken);
+            model.KategoriId = kategori?.Id;
 
             model.Baslik = model.Baslik.Trim();
             model.IslemTuru = model.IslemTuru == "Gelir" ? "Gelir" : "Gider";
@@ -350,14 +354,15 @@ namespace Mizan.Services
             if (tekrarEdenOlsun)
             {
                 var gun = Math.Clamp(islemGunu ?? model.Tarih.Day, 1, 31);
+                var kuralPeriyodu = periyot is "Haftalik" or "Yillik" ? periyot : "Aylik";
                 var kural = new TekrarEdenIslem
                 {
                     Baslik = model.Baslik,
                     Tutar = model.Tutar,
                     IslemTuru = model.IslemTuru,
-                    Periyot = periyot is "Haftalik" or "Yillik" ? periyot : "Aylik",
+                    Periyot = kuralPeriyodu,
                     IslemGunu = gun,
-                    SonIslenmeTarihi = buDonemIsle ? DateTime.Today : null,
+                    SonIslenmeTarihi = TekrarEdenIslemService.IlkIslenmeTarihi(kuralPeriyodu, gun, model.Tarih, buDonemIsle, DateTime.Today),
                     AktifMi = true,
                     Durum = 1,
                     KategoriId = model.KategoriId,
@@ -402,9 +407,8 @@ namespace Mizan.Services
 
             if (mevcut == null) return false;
 
-            var kategori = model.KategoriId.HasValue
-                ? await _context.Kategoriler.AsNoTracking().FirstOrDefaultAsync(k => k.Id == model.KategoriId.Value, cancellationToken)
-                : null;
+            var kategori = await _context.KullanilabilirKategoriAsync(kullaniciId, model.KategoriId, cancellationToken);
+            model.KategoriId = kategori?.Id;
 
             if (!string.IsNullOrWhiteSpace(yeniFisResmiYolu))
                 mevcut.FisResmiYolu = yeniFisResmiYolu;
@@ -443,26 +447,26 @@ namespace Mizan.Services
 
             var islemTuru = request.IslemTuru == "Gelir" ? "Gelir" : "Gider";
             var tarih = request.Tarih ?? DateTime.Today;
-            var kategori = request.KategoriId.HasValue
-                ? await _context.Kategoriler.AsNoTracking().FirstOrDefaultAsync(k => k.Id == request.KategoriId.Value, cancellationToken)
-                : null;
+            var kategori = await _context.KullanilabilirKategoriAsync(kullaniciId, request.KategoriId, cancellationToken);
 
             var ikon = IkonEslestirmeHelper.EslestirVeyaVarsayilan(request.Ikon, request.Baslik, kategori?.Ikon);
 
             int? tekrarId = null;
             if (request.TekrarEdenOlsun)
             {
+                var gun = Math.Clamp(request.IslemGunu ?? tarih.Day, 1, 31);
+                var periyot = request.Periyot is "Haftalik" or "Yillik" ? request.Periyot : "Aylik";
                 var kural = new TekrarEdenIslem
                 {
                     Baslik = request.Baslik.Trim(),
                     Tutar = request.Tutar,
                     IslemTuru = islemTuru,
-                    Periyot = request.Periyot is "Haftalik" or "Yillik" ? request.Periyot : "Aylik",
-                    IslemGunu = Math.Clamp(request.IslemGunu ?? tarih.Day, 1, 31),
-                    SonIslenmeTarihi = request.BuDonemIsle ? DateTime.Today : null,
+                    Periyot = periyot,
+                    IslemGunu = gun,
+                    SonIslenmeTarihi = TekrarEdenIslemService.IlkIslenmeTarihi(periyot, gun, tarih, request.BuDonemIsle, DateTime.Today),
                     AktifMi = true,
                     Durum = 1,
-                    KategoriId = request.KategoriId,
+                    KategoriId = kategori?.Id,
                     KullaniciId = kullaniciId
                 };
                 _context.TekrarEdenIslemler.Add(kural);
@@ -480,7 +484,7 @@ namespace Mizan.Services
                     Ikon = ikon,
                     HesaplamaNotu = string.IsNullOrWhiteSpace(request.HesaplamaNotu) ? null : request.HesaplamaNotu.Trim(),
                     Tarih = tarih,
-                    KategoriId = request.KategoriId,
+                    KategoriId = kategori?.Id,
                     TekrarEdenIslemId = tekrarId,
                     KullaniciId = kullaniciId,
                     Durum = 1
@@ -536,7 +540,7 @@ namespace Mizan.Services
                 IslemTuru = "Gider",
                 Ikon = IkonEslestirmeHelper.EslestirVeyaVarsayilan(request.Ikon, request.Baslik),
                 Tarih = DateTime.Today,
-                KategoriId = request.KategoriId,
+                KategoriId = await _context.KullanilabilirKategoriIdAsync(kullaniciId, request.KategoriId, cancellationToken),
                 KullaniciId = kullaniciId,
                 Durum = 1
             };
@@ -601,6 +605,7 @@ namespace Mizan.Services
             model.IslemTuru = model.IslemTuru == "Gelir" ? "Gelir" : "Gider";
             model.Periyot = model.Periyot is "Haftalik" or "Yillik" ? model.Periyot : "Aylik";
             model.IslemGunu = Math.Clamp(model.IslemGunu, 1, 31);
+            model.KategoriId = await _context.KullanilabilirKategoriIdAsync(kullaniciId, model.KategoriId, cancellationToken);
             model.AktifMi = true;
             model.Durum = 1;
             model.KullaniciId = kullaniciId;
@@ -648,7 +653,27 @@ namespace Mizan.Services
 
             if (kategori == null) return null;
 
-            kategori.AylikButceLimiti = aylikLimit.HasValue && aylikLimit.Value > 0 ? aylikLimit.Value : null;
+            decimal? yeniLimit = aylikLimit.HasValue && aylikLimit.Value > 0 ? aylikLimit.Value : null;
+
+            if (kategori.KullaniciId == kullaniciId)
+            {
+                kategori.AylikButceLimiti = yeniLimit;
+            }
+            else
+            {
+                // Ortak kategori: herkesin gördüğü varsayılanı değil, yalnızca bu kullanıcının limitini değiştir
+                var kisisel = await _context.KullaniciButceLimitleri
+                    .FirstOrDefaultAsync(b => b.KullaniciId == kullaniciId && b.KategoriId == kategoriId, cancellationToken);
+
+                if (kisisel == null)
+                {
+                    kisisel = new KullaniciButceLimiti { KullaniciId = kullaniciId, KategoriId = kategoriId };
+                    _context.KullaniciButceLimitleri.Add(kisisel);
+                }
+
+                kisisel.AylikLimit = yeniLimit;
+            }
+
             await _context.SaveChangesAsync(cancellationToken);
             return $"{kategori.KategoriAdi} aylık bütçe limiti güncellendi.";
         }

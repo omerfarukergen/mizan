@@ -31,14 +31,11 @@ namespace Mizan.Services
                 return 0;
 
             int islenenSayi = 0;
+            bool degisiklikVar = false;
 
             foreach (var item in aktifler)
             {
-                bool buDonemIslendi = BuDonemIslendiMi(item, bugun);
-                if (buDonemIslendi)
-                    continue;
-
-                DateTime? hedefTarih = IslenecekTarihiBul(item, bugun);
+                DateTime? hedefTarih = VadesiGelenTarih(item, bugun);
                 if (!hedefTarih.HasValue)
                     continue;
 
@@ -46,7 +43,7 @@ namespace Mizan.Services
                 var donemBasi = item.Periyot switch
                 {
                     "Haftalik" => bugun.AddDays(-6),
-                    "Yillik" => new DateTime(bugun.Year, 1, 1),
+                    "Yillik" => new DateTime(hedefTarih.Value.Year, 1, 1),
                     _ => new DateTime(bugun.Year, bugun.Month, 1)
                 };
 
@@ -56,11 +53,12 @@ namespace Mizan.Services
                     h.Tarih <= bugun,
                     cancellationToken);
 
+                // Yıllık kuralın ayı bu alandan okunur; geç işlense bile vade ayı kaymasın diye vade tarihi yazılır.
+                item.SonIslenmeTarihi = item.Periyot == "Yillik" ? hedefTarih.Value : bugun;
+                degisiklikVar = true;
+
                 if (zatenVar)
-                {
-                    item.SonIslenmeTarihi = bugun;
                     continue;
-                }
 
                 _context.Harcamalar.Add(new Harcama
                 {
@@ -74,13 +72,14 @@ namespace Mizan.Services
                     Durum = 1
                 });
 
-                item.SonIslenmeTarihi = bugun;
                 islenenSayi++;
             }
 
+            if (degisiklikVar)
+                await _context.SaveChangesAsync(cancellationToken);
+
             if (islenenSayi > 0)
             {
-                await _context.SaveChangesAsync(cancellationToken);
                 _logger.LogInformation("{Sayi} adet tekrar eden işlem otomatik olarak işlendi.", islenenSayi);
             }
 
@@ -103,15 +102,13 @@ namespace Mizan.Services
 
             if (islem.Periyot == "Yillik")
             {
-                var gunBuYil = Math.Min(Math.Clamp(islem.IslemGunu, 1, 31), DateTime.DaysInMonth(bugun.Year, bugun.Month));
-                var buYilTarih = new DateTime(bugun.Year, bugun.Month, gunBuYil);
-                if (islem.SonIslenmeTarihi.HasValue && islem.SonIslenmeTarihi.Value.Year == bugun.Year)
-                {
-                    var sonrakiYil = bugun.Year + 1;
-                    var gunSonraki = Math.Min(Math.Clamp(islem.IslemGunu, 1, 31), DateTime.DaysInMonth(sonrakiYil, bugun.Month));
-                    return new DateTime(sonrakiYil, bugun.Month, gunSonraki);
-                }
-                return buYilTarih < bugun ? buYilTarih.AddYears(1) : buYilTarih;
+                var sonIslenme = islem.SonIslenmeTarihi?.Date;
+                var ay = sonIslenme?.Month ?? bugun.Month;
+                var vade = AydakiGun(bugun.Year, ay, islem.IslemGunu);
+                if (vade >= bugun && (sonIslenme == null || vade.Year > sonIslenme.Value.Year))
+                    return vade;
+
+                return AydakiGun(Math.Max(bugun.Year, sonIslenme?.Year ?? bugun.Year) + 1, ay, islem.IslemGunu);
             }
 
             // Aylik
@@ -131,34 +128,59 @@ namespace Mizan.Services
             return buAyTarih;
         }
 
-        private static bool BuDonemIslendiMi(TekrarEdenIslem item, DateTime bugun)
+        /// <summary>
+        /// Kuralın bugün itibarıyla işlenmesi gereken vade tarihini döner; bu dönem zaten işlendiyse
+        /// veya günü henüz gelmediyse null döner.
+        /// </summary>
+        public static DateTime? VadesiGelenTarih(TekrarEdenIslem item, DateTime bugun)
         {
-            if (!item.SonIslenmeTarihi.HasValue)
-                return false;
+            bugun = bugun.Date;
+            var son = item.SonIslenmeTarihi?.Date;
 
-            var son = item.SonIslenmeTarihi.Value.Date;
-            return item.Periyot switch
-            {
-                "Haftalik" => (bugun - son).TotalDays < 7,
-                "Yillik" => son.Year == bugun.Year,
-                _ => son.Year == bugun.Year && son.Month == bugun.Month
-            };
-        }
-
-        private static DateTime? IslenecekTarihiBul(TekrarEdenIslem item, DateTime bugun)
-        {
             if (item.Periyot == "Haftalik")
+                return son.HasValue && (bugun - son.Value).TotalDays < 7 ? null : bugun;
+
+            if (item.Periyot == "Yillik" && son.HasValue)
             {
-                return bugun;
+                // Vade ayı son işlenme tarihinin ayıdır (ör. 20 Aralık'ta ödenen, 20 Ocak'ta değil ertesi 20 Aralık'ta işlenir).
+                var vade = SonYillikVade(son.Value.Month, item.IslemGunu, bugun);
+                return vade.Year > son.Value.Year ? vade : null;
             }
 
-            int gecerliGun = Math.Min(Math.Clamp(item.IslemGunu, 1, 31), DateTime.DaysInMonth(bugun.Year, bugun.Month));
-            if (bugun.Day >= gecerliGun)
-            {
-                return new DateTime(bugun.Year, bugun.Month, gecerliGun);
-            }
+            if (item.Periyot != "Yillik" && son.HasValue && son.Value.Year == bugun.Year && son.Value.Month == bugun.Month)
+                return null;
 
-            return null;
+            var buAy = AydakiGun(bugun.Year, bugun.Month, item.IslemGunu);
+            return bugun >= buAy ? buAy : null;
         }
+
+        /// <summary>
+        /// Yeni oluşturulan kural için SonIslenmeTarihi başlangıç değerini hesaplar.
+        /// "Bu dönemki kaydı da şimdi işle" kapalıysa: günü geçmiş dönem atlanır, günü gelmemiş dönem vadesinde işlenir.
+        /// </summary>
+        public static DateTime? IlkIslenmeTarihi(string periyot, int islemGunu, DateTime islemTarihi, bool buDonemIsle, DateTime bugun)
+        {
+            bugun = bugun.Date;
+
+            if (periyot == "Yillik")
+            {
+                var gecmisVade = SonYillikVade(islemTarihi.Month, islemGunu, bugun);
+                return buDonemIsle && islemTarihi.Date > gecmisVade ? islemTarihi.Date : gecmisVade;
+            }
+
+            if (!buDonemIsle && periyot == "Aylik" && AydakiGun(bugun.Year, bugun.Month, islemGunu) > bugun)
+                return null;
+
+            return bugun;
+        }
+
+        private static DateTime SonYillikVade(int ay, int islemGunu, DateTime bugun)
+        {
+            var vade = AydakiGun(bugun.Year, ay, islemGunu);
+            return vade > bugun ? AydakiGun(bugun.Year - 1, ay, islemGunu) : vade;
+        }
+
+        private static DateTime AydakiGun(int yil, int ay, int gun) =>
+            new(yil, ay, Math.Min(Math.Clamp(gun, 1, 31), DateTime.DaysInMonth(yil, ay)));
     }
 }

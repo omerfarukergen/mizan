@@ -131,7 +131,7 @@ namespace Mizan.Models.ViewModels
         public string MevcutParola { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Yeni parola zorunludur.")]
-        [StringLength(100, MinimumLength = 4, ErrorMessage = "Yeni parola en az 4 karakter olmalıdır.")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Yeni parola en az 8 karakter olmalıdır.")]
         [DataType(DataType.Password)]
         public string YeniParola { get; set; } = string.Empty;
 

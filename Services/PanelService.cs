@@ -339,7 +339,7 @@ namespace Mizan.Services
                                 IslemTuru = islemTuru,
                                 Periyot = periyot,
                                 IslemGunu = Math.Clamp(tarih.Day, 1, 31),
-                                SonIslenmeTarihi = DateTime.Today,
+                                SonIslenmeTarihi = TekrarEdenIslemService.IlkIslenmeTarihi(periyot, tarih.Day, tarih, buDonemIsle: true, DateTime.Today),
                                 AktifMi = true,
                                 Durum = 1,
                                 KategoriId = kategori?.Id,

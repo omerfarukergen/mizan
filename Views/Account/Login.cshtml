@@ -48,8 +48,10 @@
             <a asp-action="Register" style="color:var(--text-primary);font-weight:500;">Yeni hesap oluştur</a>
         </div>
 
-        <div style="margin-top:16px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-hairline);font-size:12px;color:var(--text-muted);">
-            Demo hesaplar: <strong style="color:var(--text-secondary);">admin / 1234</strong> veya <strong style="color:var(--text-secondary);">kullanici / 1234</strong>
-        </div>
+        <environment include="Development">
+            <div style="margin-top:16px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-hairline);font-size:12px;color:var(--text-muted);">
+                Demo hesaplar: <strong style="color:var(--text-secondary);">admin / 1234</strong> veya <strong style="color:var(--text-secondary);">kullanici / 1234</strong> (ilk girişte parola değiştirilir)
+            </div>
+        </environment>
     </div>
 </div>

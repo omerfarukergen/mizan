@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
 using Mizan.Models.ViewModels;
+using Mizan.Services;
 
 namespace Mizan.Controllers
 {
@@ -175,20 +176,7 @@ namespace Mizan.Controllers
 
         private void FizikselDosyaSil(string? goreceliYol)
         {
-            if (string.IsNullOrWhiteSpace(goreceliYol)) return;
-            try
-            {
-                var temizYol = goreceliYol.TrimStart('/', '\\').Replace('/', Path.DirectorySeparatorChar);
-                var tamYol = Path.Combine(_env.WebRootPath, temizYol);
-                if (System.IO.File.Exists(tamYol))
-                {
-                    System.IO.File.Delete(tamYol);
-                }
-            }
-            catch
-            {
-                // Dosya silinirken oluşabilecek I/O hataları işlemi kesmesin
-            }
+            DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, goreceliYol);
         }
     }
 }

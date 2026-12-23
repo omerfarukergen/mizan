@@ -1,11 +1,14 @@
 /* Mizan Base: Tema Değişkenleri (Koyu Titanyum & Sıcak Kağıt), Reset, Tipografi, Layout & Sidebar */
 
 :root {
+    /* Kaydırma çubuğu, tarih seçici gibi tarayıcı öğeleri de temaya uysun */
+    color-scheme: dark;
     --bg-main: #121214;
     --bg-sidebar: #18181b;
     --bg-surface: #1c1c20;
     --bg-surface-hover: #232328;
     --bg-input: #161619;
+    --bg-input-focus: #1a1a1f;
     --border-hairline: rgba(255, 255, 255, 0.08);
     --border-strong: rgba(255, 255, 255, 0.16);
     --text-primary: #f4f4f5;
@@ -405,11 +408,13 @@ a {
 
 /* ==================== V4: GÜNDÜZ (SICAK KAĞIT / PARCHMENT) TEMASI ==================== */
 [data-theme="light"] {
+    color-scheme: light;
     --bg-main: #f6f4ef;
     --bg-sidebar: #efece5;
     --bg-surface: #ffffff;
     --bg-surface-hover: #faf8f4;
     --bg-input: #f9f7f3;
+    --bg-input-focus: #ffffff;
     --border-hairline: rgba(31, 41, 55, 0.10);
     --border-strong: rgba(31, 41, 55, 0.20);
     --text-primary: #1f2937;

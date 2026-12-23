@@ -32,7 +32,7 @@ namespace Mizan.Models.ViewModels
         public string KullaniciAdi { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Parola zorunludur.")]
-        [StringLength(100, MinimumLength = 4, ErrorMessage = "Parola en az 4 karakter olmalıdır.")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Parola en az 8 karakter olmalıdır.")]
         [DataType(DataType.Password)]
         [Display(Name = "Parola")]
         public string Parola { get; set; } = string.Empty;

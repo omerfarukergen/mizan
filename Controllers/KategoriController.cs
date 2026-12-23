@@ -45,7 +45,8 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Olustur(Kategori model)
+        public async Task<IActionResult> Olustur(
+            [Bind("KategoriAdi,Tur,Ikon,Renk,AylikButceLimiti")] Kategori model)
         {
             if (!ModelState.IsValid)
             {
@@ -78,7 +79,9 @@ namespace Mizan.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, Kategori model)
+        public async Task<IActionResult> Duzenle(
+            int id,
+            [Bind("Id,KategoriAdi,Tur,Ikon,Renk,AylikButceLimiti,Durum")] Kategori model)
         {
             if (id != model.Id)
             {

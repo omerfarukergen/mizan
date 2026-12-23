@@ -9,6 +9,7 @@ namespace Mizan.Services
     public static class DosyaDogrulamaHelper
     {
         private static readonly string[] TemelUzantilar = { ".jpg", ".jpeg", ".png", ".webp" };
+        private static readonly string[] GorselKlasorleri = { "FisImages", "NotImages", "ProfileImages" };
         private static readonly string[] GifDahilUzantilar = { ".jpg", ".jpeg", ".png", ".webp", ".gif" };
 
         public static async Task<(bool Basarili, string YolVeyaHata)> GuvenliGorselKaydetAsync(
@@ -54,6 +55,31 @@ namespace Mizan.Services
             await dosya.CopyToAsync(stream, cancellationToken);
 
             return (true, $"/{temizAltKlasor}/{benzersizAd}");
+        }
+
+        /// <summary>
+        /// Yüklenmiş bir görseli siler. Yalnızca görsel klasörlerinin doğrudan içindeki dosyalara izin verilir;
+        /// "../" içeren veya mutlak yollar sessizce yok sayılır.
+        /// </summary>
+        public static void GuvenliGorselSil(string webRootPath, string? goreceliYol)
+        {
+            if (string.IsNullOrWhiteSpace(goreceliYol)) return;
+
+            try
+            {
+                var tamYol = Path.GetFullPath(Path.Combine(webRootPath, goreceliYol.TrimStart('/', '\\')));
+                var klasor = Path.GetDirectoryName(tamYol);
+                var izinli = GorselKlasorleri.Any(k => string.Equals(
+                    klasor,
+                    Path.GetFullPath(Path.Combine(webRootPath, k)),
+                    StringComparison.OrdinalIgnoreCase));
+
+                if (izinli && File.Exists(tamYol)) File.Delete(tamYol);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                // Dosya silinirken oluşabilecek I/O hataları işlemi kesmesin
+            }
         }
 
         private static async Task<bool> MagicBytesDogrulaAsync(

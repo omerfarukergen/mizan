@@ -194,37 +194,41 @@ namespace Mizan.Services
             }
         }
 
-        private async Task<int> KritikBildirimVeMailIsleAsync(Kullanici kullanici, CancellationToken cancellationToken)
+        /// <returns>E-postayla gerçekten gönderilen öğe sayısı.</returns>
+        internal async Task<int> KritikBildirimVeMailIsleAsync(Kullanici kullanici, CancellationToken cancellationToken)
         {
             var esik = Math.Clamp(kullanici.RadarKritikEsik, 1, 10);
             var sonYirmiDortSaat = DateTime.Now.AddHours(-24);
 
-            var kritikOgeler = await _context.RadarOgeleri
+            var adaylar = await _context.RadarOgeleri
                 .Where(r => r.KullaniciId == kullanici.Id
                             && !r.MailGonderildiMi
                             && r.OnemPuani >= esik
                             && r.EklenmeTarihi >= sonYirmiDortSaat)
                 .OrderByDescending(r => r.OnemPuani)
                 .ThenByDescending(r => r.YayinTarihi)
-                .Take(5)
                 .ToListAsync(cancellationToken);
 
-            if (kritikOgeler.Count == 0) return 0;
+            if (adaylar.Count == 0) return 0;
 
-            // Uygulama içi bildirim (mükerrer koruması: son 30 dakikada aynı Radar bildirimi yoksa ekle)
-            var sonYarimSaat = DateTime.Now.AddMinutes(-30);
-            var benzerVar = await _context.Bildirimler
+            // Uygulama içi bildirim: en fazla 30 dakikada bir ve yalnızca son bildirimden sonra eklenen öğeler için.
+            // (E-postası gidemeyen öğeler aday kalmaya devam eder; aynı haberler tekrar tekrar bildirilmemeli.)
+            var sonBildirim = await _context.Bildirimler
                 .AsNoTracking()
-                .AnyAsync(b => b.KullaniciId == kullanici.Id
-                               && b.Tur == "Radar"
-                               && b.OlusturmaTarihi >= sonYarimSaat, cancellationToken);
+                .Where(b => b.KullaniciId == kullanici.Id && b.Tur == "Radar")
+                .MaxAsync(b => (DateTime?)b.OlusturmaTarihi, cancellationToken);
 
-            if (!benzerVar)
+            var bildirilecekler = adaylar
+                .Where(o => sonBildirim == null || o.EklenmeTarihi > sonBildirim)
+                .Take(5)
+                .ToList();
+
+            if (bildirilecekler.Count > 0 && (sonBildirim == null || sonBildirim < DateTime.Now.AddMinutes(-30)))
             {
-                var ilkBaslik = kritikOgeler[0].Baslik;
-                var mesaj = kritikOgeler.Count == 1
-                    ? $"{ilkBaslik} (Önem: {kritikOgeler[0].OnemPuani}/10)"
-                    : $"{kritikOgeler.Count} kritik fırsat/haber yakalandı. Öne çıkan: {ilkBaslik}";
+                var ilkBaslik = bildirilecekler[0].Baslik;
+                var mesaj = bildirilecekler.Count == 1
+                    ? $"{ilkBaslik} (Önem: {bildirilecekler[0].OnemPuani}/10)"
+                    : $"{bildirilecekler.Count} kritik fırsat/haber yakalandı. Öne çıkan: {ilkBaslik}";
 
                 _context.Bildirimler.Add(new Bildirim
                 {
@@ -256,6 +260,7 @@ namespace Mizan.Services
                 }
             }
 
+            var kritikOgeler = adaylar.Take(5).ToList();
             var konu = kritikOgeler.Count == 1
                 ? $"Mizan Radar Kritik: {kritikOgeler[0].Baslik}"
                 : $"Mizan Radar: {kritikOgeler.Count} Kritik Fırsat & Haber";
@@ -263,23 +268,36 @@ namespace Mizan.Services
             var html = KritikMailHtmlOlustur(kullanici, kritikOgeler);
             var gonderildi = await _emailService.SendEmailAsync(kullanici.Email.Trim(), konu, html, cancellationToken);
 
-            foreach (var oge in kritikOgeler)
-            {
-                oge.MailGonderildiMi = true;
-            }
+            // Bekleme süresi başarısız denemede de işler; e-posta servisi her taramada yeniden zorlanmaz
             kullanici.SonKritikMailTarihi = DateTime.Now;
+            if (gonderildi)
+            {
+                foreach (var oge in kritikOgeler)
+                {
+                    oge.MailGonderildiMi = true;
+                }
+            }
             await _context.SaveChangesAsync(cancellationToken);
 
+            if (!gonderildi)
+            {
+                _logger.LogWarning(
+                    "Radar kritik fırsat maili gönderilemedi (Kullanıcı #{Id}, Öğe: {Adet}); bekleme süresinden sonra yeniden denenecek.",
+                    kullanici.Id, kritikOgeler.Count);
+                return 0;
+            }
+
             _logger.LogInformation(
-                "Radar kritik fırsat maili işlendi (Kullanıcı #{Id}, Öğe: {Adet}, Gönderim: {Durum}).",
-                kullanici.Id, kritikOgeler.Count, gonderildi);
+                "Radar kritik fırsat maili gönderildi (Kullanıcı #{Id}, Öğe: {Adet}).",
+                kullanici.Id, kritikOgeler.Count);
 
             return kritikOgeler.Count;
         }
 
         /// <summary>
         /// Sabah / Öğle / Akşam veya manuel test HTML Radar Bültenini oluşturur ve mevcut IEmailService ile gönderir.
-        /// Planlı gönderimde dahil edilen tüm öğelerin MailGonderildiMi değerini true yapar ve SonRadarSlotAnahtari kaydeder.
+        /// Planlı gönderim başarılıysa dahil edilen öğelerin MailGonderildiMi değerini true yapar.
+        /// SonRadarSlotAnahtari başarısız denemede de kaydedilir; öğeler bir sonraki bültene kalır.
         /// </summary>
         public async Task<(bool Basarili, string Mesaj, int OgeSayisi)> GunlukBultenGonderAsync(
             int kullaniciId,
@@ -349,11 +367,14 @@ namespace Mizan.Services
 
             if (!testModu)
             {
-                foreach (var oge in bultenOgeleri)
+                if (gonderildi)
                 {
-                    oge.MailGonderildiMi = true;
+                    foreach (var oge in bultenOgeleri)
+                    {
+                        oge.MailGonderildiMi = true;
+                    }
+                    kullanici.SonRadarBultenTarihi = simdi;
                 }
-                kullanici.SonRadarBultenTarihi = simdi;
                 if (!string.IsNullOrWhiteSpace(slotAdi))
                 {
                     kullanici.SonRadarSlotAnahtari = $"{simdi:yyyy-MM-dd}_{slotAdi}";
@@ -361,11 +382,10 @@ namespace Mizan.Services
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            var mesaj = gonderildi
-                ? $"Radar {slotBaslik.ToLower(TrCulture)} ({bultenOgeleri.Count} öğe) {kullanici.Email} adresine gönderildi."
-                : $"SMTP/Resend ayarı aktif olmadığı için bülten ({bultenOgeleri.Count} öğe) konsola simüle edildi.";
+            if (!gonderildi)
+                return (false, $"Bülten {kullanici.Email} adresine gönderilemedi. E-posta ayarlarını ve Profil'deki adresi kontrol edin.", 0);
 
-            return (true, mesaj, bultenOgeleri.Count);
+            return (true, $"Radar {slotBaslik.ToLower(TrCulture)} ({bultenOgeleri.Count} öğe) {kullanici.Email} adresine gönderildi.", bultenOgeleri.Count);
         }
 
         /// <summary>
