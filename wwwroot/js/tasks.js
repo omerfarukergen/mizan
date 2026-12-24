@@ -29,22 +29,6 @@
         }
     });
 
-    // Notun altındaki bağlı görevler
-    document.addEventListener('click', async (e) => {
-        const btn = e.target.closest('[data-toggle-gorev]');
-        if (!btn) return;
-        btn.disabled = true;
-        try {
-            const d = await window.Mizan.gonder(`/Gorev/TamamlandiGuncelle?id=${btn.dataset.toggleGorev}`);
-            if (!d.success) return;
-            btn.classList.toggle('checked', d.tamamlandiMi);
-            btn.closest('[data-gorev-row]')?.querySelector('.task-title')?.classList.toggle('completed', d.tamamlandiMi);
-            window.Mizan.menuSayilari();
-        } finally {
-            btn.disabled = false;
-        }
-    });
-
     // Bugünün Alışkanlık Hapları & 14 Günlük Matris
     document.addEventListener('click', async (e) => {
         const pill = e.target.closest('[data-toggle-habit-today]');

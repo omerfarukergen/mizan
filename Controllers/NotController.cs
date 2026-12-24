@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
 using Mizan.Models;
+using Mizan.Models.ViewModels;
+using Mizan.Services;
 
 namespace Mizan.Controllers
 {
@@ -23,47 +25,47 @@ namespace Mizan.Controllers
         public async Task<IActionResult> Index(string? arama, int? kategoriId, bool sadeceSabit = false)
         {
             var kullaniciId = AktifKullaniciId;
-            var sorgu = _context.Notlar
-                .AsNoTracking()
-                .Include(n => n.Kategori)
-                .Include(n => n.Gorseller)
-                .Where(n => n.KullaniciId == kullaniciId && n.Durum == 1);
+            arama = string.IsNullOrWhiteSpace(arama) ? null : arama.Trim();
+            var notlar = _context.Notlar.AsNoTracking().Where(n => n.KullaniciId == kullaniciId && n.Durum == 1);
 
-            if (!string.IsNullOrWhiteSpace(arama))
-            {
-                var q = arama.Trim();
-                sorgu = sorgu.Where(n => n.Baslik.Contains(q) || (n.Icerik != null && n.Icerik.Contains(q)));
-            }
-
-            if (kategoriId.HasValue)
-            {
-                sorgu = sorgu.Where(n => n.KategoriId == kategoriId.Value);
-            }
-
-            if (sadeceSabit)
-            {
-                sorgu = sorgu.Where(n => n.SabitlendiMi);
-            }
-
-            var notlar = await sorgu
-                .OrderByDescending(n => n.SabitlendiMi)
-                .ThenByDescending(n => n.GuncellemeTarihi)
+            var sayilar = await notlar
+                .GroupBy(n => n.KategoriId)
+                .Select(g => new { KategoriId = g.Key, Sayi = g.Count(), Sabit = g.Count(n => n.SabitlendiMi) })
                 .ToListAsync();
 
-            ViewBag.Arama = arama;
-            ViewBag.KategoriId = kategoriId;
-            ViewBag.SadeceSabit = sadeceSabit;
-            await KategorileriYukleAsync(kategoriId);
+            var secilenler = notlar;
+            if (arama != null) secilenler = secilenler.Where(n => n.Baslik.Contains(arama) || (n.Icerik != null && n.Icerik.Contains(arama)));
+            if (kategoriId != null) secilenler = secilenler.Where(n => n.KategoriId == kategoriId);
+            if (sadeceSabit) secilenler = secilenler.Where(n => n.SabitlendiMi);
 
-            return View(notlar);
+            return View(new NotlarViewModel
+            {
+                Notlar = await secilenler
+                    .OrderByDescending(n => n.SabitlendiMi)
+                    .ThenByDescending(n => n.GuncellemeTarihi)
+                    .Select(n => new NotSatiri(
+                        n.Id,
+                        n.Baslik,
+                        n.Icerik != null && n.Icerik.Length > 300 ? n.Icerik.Substring(0, 300) : n.Icerik,
+                        n.GuncellemeTarihi,
+                        n.SabitlendiMi,
+                        n.Kategori!.KategoriAdi,
+                        n.Kategori.Renk,
+                        n.KapakResmiYolu))
+                    .ToListAsync(),
+                Kategoriler = (await KategorilerAsync())
+                    .Select(k => (k, sayilar.FirstOrDefault(s => s.KategoriId == k.Id)?.Sayi ?? 0))
+                    .ToList(),
+                ToplamSayi = sayilar.Sum(s => s.Sayi),
+                SabitSayisi = sayilar.Sum(s => s.Sabit),
+                Arama = arama,
+                KategoriId = kategoriId,
+                SadeceSabit = sadeceSabit
+            });
         }
 
         [HttpGet]
-        public async Task<IActionResult> Olustur()
-        {
-            await KategorileriYukleAsync();
-            return View(new NotKaydi());
-        }
+        public Task<IActionResult> Olustur(int? kategoriId) => FormAsync(new NotKaydi { KategoriId = kategoriId });
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -72,86 +74,64 @@ namespace Mizan.Controllers
             IFormFile? kapakResmi,
             List<IFormFile>? ekGorseller)
         {
-            ModelState.Remove(nameof(model.Kullanici));
-            ModelState.Remove(nameof(model.Kategori));
-            ModelState.Remove(nameof(model.Gorseller));
-
-            if (kapakResmi != null && kapakResmi.Length > 0)
-            {
-                var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(kapakResmi);
-                if (!basarili)
-                    ModelState.AddModelError("kapakResmi", yolVeyaHata);
-                else
-                    model.KapakResmiYolu = yolVeyaHata;
-            }
-
-            var yuklenenEkler = new List<string>();
-            if (ekGorseller != null && ekGorseller.Count > 0)
-            {
-                foreach (var dosya in ekGorseller.Where(f => f.Length > 0))
-                {
-                    var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(dosya);
-                    if (!basarili)
-                    {
-                        ModelState.AddModelError("ekGorseller", yolVeyaHata);
-                        break;
-                    }
-                    yuklenenEkler.Add(yolVeyaHata);
-                }
-            }
-
+            var (kapak, ekler) = await GorselleriKaydetAsync(kapakResmi, ekGorseller);
             if (!ModelState.IsValid)
             {
-                GorselleriSil([model.KapakResmiYolu, .. yuklenenEkler]);
-                model.KapakResmiYolu = null;
-                await KategorileriYukleAsync(model.KategoriId);
-                return View(model);
+                GorselleriSil([kapak, .. ekler]);
+                return await FormAsync(model);
             }
 
-            model.Baslik = model.Baslik.Trim();
+            model.Baslik = TekSatir(model.Baslik);
             model.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
+            model.KapakResmiYolu = kapak;
             model.KullaniciId = AktifKullaniciId;
-            model.OlusturmaTarihi = DateTime.Now;
-            model.GuncellemeTarihi = DateTime.Now;
-            model.Durum = 1;
-
-            foreach (var yol in yuklenenEkler)
-            {
-                model.Gorseller.Add(new NotGorsel
-                {
-                    DosyaYolu = yol,
-                    YuklenmeTarihi = DateTime.Now
-                });
-            }
+            foreach (var yol in ekler) model.Gorseller.Add(new NotGorsel { DosyaYolu = yol });
 
             _context.Notlar.Add(model);
             await _context.SaveChangesAsync();
 
-            TempData["Mesaj"] = "Not oluşturuldu.";
+            TempData["Mesaj"] = "Not eklendi.";
             return RedirectToAction(nameof(Duzenle), new { id = model.Id });
         }
 
         [HttpGet]
         public async Task<IActionResult> Duzenle(int id)
         {
-            var notKaydi = await _context.Notlar
-                .Include(n => n.Gorseller)
-                .FirstOrDefaultAsync(n => n.Id == id && n.KullaniciId == AktifKullaniciId && n.Durum == 1);
+            var notKaydi = await NotumAsync(id);
+            return notKaydi == null ? NotFound() : await FormAsync(notKaydi);
+        }
 
-            if (notKaydi == null)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Duzenle(
+            int id,
+            [Bind("Id,Baslik,Icerik,KategoriId,SabitlendiMi")] NotKaydi model,
+            IFormFile? kapakResmi,
+            List<IFormFile>? ekGorseller)
+        {
+            if (id != model.Id) return BadRequest();
+
+            var mevcut = await NotumAsync(id);
+            if (mevcut == null) return NotFound();
+
+            var (kapak, ekler) = await GorselleriKaydetAsync(kapakResmi, ekGorseller);
+            if (!ModelState.IsValid)
             {
-                return NotFound();
+                GorselleriSil([kapak, .. ekler]);
+                model.KapakResmiYolu = mevcut.KapakResmiYolu;
+                model.Gorseller = mevcut.Gorseller;
+                return await FormAsync(model);
             }
 
-            ViewBag.BagliGorevler = await _context.Gorevler
-                .AsNoTracking()
-                .Where(g => g.KullaniciId == AktifKullaniciId && g.Durum == 1 && g.NotKaydiId == id)
-                .OrderBy(g => g.TamamlandiMi)
-                .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
-                .ToListAsync();
+            var eskiKapak = kapak == null ? null : mevcut.KapakResmiYolu;
+            mevcut.KapakResmiYolu = kapak ?? mevcut.KapakResmiYolu;
+            foreach (var yol in ekler) mevcut.Gorseller.Add(new NotGorsel { DosyaYolu = yol });
 
-            await KategorileriYukleAsync(notKaydi.KategoriId);
-            return View(notKaydi);
+            await YazAsync(mevcut, model.Baslik, model.Icerik, model.KategoriId, model.SabitlendiMi);
+            GorselleriSil(eskiKapak);
+
+            TempData["Mesaj"] = "Not kaydedildi.";
+            return RedirectToAction(nameof(Duzenle), new { id });
         }
 
         [HttpPost]
@@ -179,83 +159,6 @@ namespace Mizan.Controllers
             await _context.SaveChangesAsync();
 
             return Json(new { success = true, id = gorev.Id, baslik = gorev.Baslik });
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(
-            int id,
-            [Bind("Id,Baslik,Icerik,KategoriId,SabitlendiMi")] NotKaydi model,
-            IFormFile? kapakResmi,
-            List<IFormFile>? ekGorseller)
-        {
-            if (id != model.Id)
-            {
-                return BadRequest();
-            }
-
-            ModelState.Remove(nameof(model.Kullanici));
-            ModelState.Remove(nameof(model.Kategori));
-            ModelState.Remove(nameof(model.Gorseller));
-
-            var mevcut = await _context.Notlar
-                .Include(n => n.Gorseller)
-                .FirstOrDefaultAsync(n => n.Id == id && n.KullaniciId == AktifKullaniciId && n.Durum == 1);
-
-            if (mevcut == null)
-            {
-                return NotFound();
-            }
-
-            string? yeniKapak = null;
-            if (kapakResmi != null && kapakResmi.Length > 0)
-            {
-                var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(kapakResmi);
-                if (!basarili)
-                    ModelState.AddModelError("kapakResmi", yolVeyaHata);
-                else
-                    yeniKapak = yolVeyaHata;
-            }
-
-            var yeniEkler = new List<string>();
-            foreach (var dosya in (ekGorseller ?? []).Where(f => f.Length > 0))
-            {
-                var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(dosya);
-                if (!basarili)
-                {
-                    ModelState.AddModelError("ekGorseller", yolVeyaHata);
-                    break;
-                }
-                yeniEkler.Add(yolVeyaHata);
-            }
-
-            if (!ModelState.IsValid)
-            {
-                GorselleriSil([yeniKapak, .. yeniEkler]);
-                model.KapakResmiYolu = mevcut.KapakResmiYolu;
-                model.Gorseller = mevcut.Gorseller;
-                await KategorileriYukleAsync(model.KategoriId);
-                return View(model);
-            }
-
-            var eskiKapak = yeniKapak == null ? null : mevcut.KapakResmiYolu;
-            mevcut.KapakResmiYolu = yeniKapak ?? mevcut.KapakResmiYolu;
-            foreach (var yol in yeniEkler)
-            {
-                mevcut.Gorseller.Add(new NotGorsel { NotKaydiId = mevcut.Id, DosyaYolu = yol, YuklenmeTarihi = DateTime.Now });
-            }
-
-            mevcut.Baslik = model.Baslik.Trim();
-            mevcut.Icerik = model.Icerik;
-            mevcut.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, model.KategoriId);
-            mevcut.SabitlendiMi = model.SabitlendiMi;
-            mevcut.GuncellemeTarihi = DateTime.Now;
-
-            await _context.SaveChangesAsync();
-            GorselleriSil(eskiKapak);
-
-            TempData["Mesaj"] = "Not kaydedildi.";
-            return RedirectToAction(nameof(Duzenle), new { id = mevcut.Id });
         }
 
         [HttpPost]
@@ -304,8 +207,8 @@ namespace Mizan.Controllers
                 return Json(new { success = false, message = "Not bulunamadı." });
             }
 
+            // Sabitlemek notu değiştirmez; tarihi aynı kalır
             notKaydi.SabitlendiMi = !notKaydi.SabitlendiMi;
-            notKaydi.GuncellemeTarihi = DateTime.Now;
             await _context.SaveChangesAsync();
 
             return Json(new { success = true, sabitlendiMi = notKaydi.SabitlendiMi });
@@ -326,7 +229,7 @@ namespace Mizan.Controllers
             sb.AppendLine();
             if (notKaydi.Kategori != null)
             {
-                sb.AppendLine($"> Kategori: {notKaydi.Kategori.KategoriAdi} · Güncelleme: {notKaydi.GuncellemeTarihi:dd.MM.yyyy HH:mm}");
+                sb.AppendLine($"> Kategori: {notKaydi.Kategori.KategoriAdi}, güncelleme: {notKaydi.GuncellemeTarihi:dd.MM.yyyy HH:mm}");
                 sb.AppendLine();
             }
             sb.AppendLine(notKaydi.Icerik ?? string.Empty);
@@ -350,7 +253,7 @@ namespace Mizan.Controllers
             {
                 notKaydi.Durum = 0;
                 await _context.SaveChangesAsync();
-                TempData["Mesaj"] = "Not arşivlendi.";
+                TempData["Mesaj"] = "Not çöp kutusuna taşındı.";
             }
 
             return RedirectToAction(nameof(Index));
@@ -362,30 +265,11 @@ namespace Mizan.Controllers
             if (request == null || request.Id <= 0 || string.IsNullOrWhiteSpace(request.Baslik))
                 return AjaxHata("Başlık boş olamaz.");
 
-            var kullaniciId = AktifKullaniciId;
-            var mevcut = await _context.Notlar
-                .FirstOrDefaultAsync(n => n.Id == request.Id && n.KullaniciId == kullaniciId && n.Durum == 1);
-
+            var mevcut = await NotumAsync(request.Id);
             if (mevcut == null)
                 return AjaxHata("Not bulunamadı.");
 
-            int? gecerliKategoriId = null;
-            if (request.KategoriId.HasValue)
-            {
-                var katVar = await _context.Kategoriler.AsNoTracking().AnyAsync(k =>
-                    k.Id == request.KategoriId.Value && k.Tur == "Not" && k.Durum == 1 &&
-                    (k.KullaniciId == null || k.KullaniciId == kullaniciId));
-                if (katVar) gecerliKategoriId = request.KategoriId.Value;
-            }
-
-            mevcut.Baslik = request.Baslik.Trim();
-            if (mevcut.Baslik.Length > 200) mevcut.Baslik = mevcut.Baslik[..200];
-            mevcut.Icerik = request.Icerik;
-            mevcut.KategoriId = gecerliKategoriId;
-            mevcut.SabitlendiMi = request.SabitlendiMi;
-            mevcut.GuncellemeTarihi = DateTime.Now;
-
-            await _context.SaveChangesAsync();
+            await YazAsync(mevcut, request.Baslik, request.Icerik, request.KategoriId, request.SabitlendiMi);
 
             return Json(new
             {
@@ -394,31 +278,76 @@ namespace Mizan.Controllers
             });
         }
 
-        private void GorselleriSil(params IEnumerable<string?> yollar)
+        private Task<NotKaydi?> NotumAsync(int id) => _context.Notlar
+            .Include(n => n.Gorseller)
+            .FirstOrDefaultAsync(n => n.Id == id && n.KullaniciId == AktifKullaniciId && n.Durum == 1);
+
+        private async Task YazAsync(NotKaydi notKaydi, string baslik, string? icerik, int? kategoriId, bool sabit)
         {
-            foreach (var yol in yollar) Mizan.Services.DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, yol);
+            baslik = TekSatir(baslik);
+            notKaydi.Baslik = baslik.Length > 200 ? baslik[..200] : baslik;
+            notKaydi.Icerik = icerik;
+            notKaydi.KategoriId = await _context.KullanilabilirKategoriIdAsync(AktifKullaniciId, kategoriId);
+            notKaydi.SabitlendiMi = sabit;
+            notKaydi.GuncellemeTarihi = DateTime.Now;
+            await _context.SaveChangesAsync();
         }
 
-        private Task<(bool Basarili, string YolVeyaHata)> NotGorseliKaydetAsync(IFormFile dosya)
+        private static string TekSatir(string metin) =>
+            string.Join(' ', metin.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
+        private async Task<IActionResult> FormAsync(NotKaydi notKaydi)
         {
-            return Mizan.Services.DosyaDogrulamaHelper.GuvenliGorselKaydetAsync(
-                dosya,
-                _env.WebRootPath,
-                "NotImages",
-                MaxDosyaBoyutu,
-                gifIzinli: true);
+            ViewBag.Kategoriler = new SelectList(await KategorilerAsync(), "Id", "KategoriAdi", notKaydi.KategoriId);
+            if (notKaydi.Id != 0)
+            {
+                ViewBag.BagliGorevler = await _context.Gorevler
+                    .AsNoTracking()
+                    .Include(g => g.Kategori)
+                    .Include(g => g.AltGorevler)
+                    .Where(g => g.KullaniciId == AktifKullaniciId && g.Durum == 1 && g.NotKaydiId == notKaydi.Id)
+                    .OrderBy(g => g.TamamlandiMi)
+                    .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
+                    .ToListAsync();
+            }
+            return View(notKaydi);
         }
 
-        private async Task KategorileriYukleAsync(int? seciliId = null)
+        private Task<List<Kategori>> KategorilerAsync()
         {
             var kullaniciId = AktifKullaniciId;
-            var kategoriler = await _context.Kategoriler
+            return _context.Kategoriler
                 .AsNoTracking()
                 .Where(k => k.Tur == "Not" && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId))
                 .OrderBy(k => k.KategoriAdi)
                 .ToListAsync();
+        }
 
-            ViewBag.Kategoriler = new SelectList(kategoriler, "Id", "KategoriAdi", seciliId);
+        private void GorselleriSil(params IEnumerable<string?> yollar)
+        {
+            foreach (var yol in yollar) DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, yol);
+        }
+
+        /// <summary>Hatalı dosyayı ModelState'e yazar; kaydedilenlerin yollarını döner.</summary>
+        private async Task<(string? Kapak, List<string> Ekler)> GorselleriKaydetAsync(IFormFile? kapakResmi, List<IFormFile>? ekGorseller)
+        {
+            async Task<string?> KaydetAsync(IFormFile dosya, string alan)
+            {
+                var (basarili, yolVeyaHata) = await DosyaDogrulamaHelper.GuvenliGorselKaydetAsync(
+                    dosya, _env.WebRootPath, "NotImages", MaxDosyaBoyutu, gifIzinli: true);
+                if (basarili) return yolVeyaHata;
+                ModelState.AddModelError(alan, yolVeyaHata);
+                return null;
+            }
+
+            var kapak = kapakResmi is { Length: > 0 } ? await KaydetAsync(kapakResmi, nameof(kapakResmi)) : null;
+            var ekler = new List<string>();
+            foreach (var dosya in (ekGorseller ?? []).Where(f => f.Length > 0))
+            {
+                if (await KaydetAsync(dosya, nameof(ekGorseller)) is not { } yol) break;
+                ekler.Add(yol);
+            }
+            return (kapak, ekler);
         }
     }
 

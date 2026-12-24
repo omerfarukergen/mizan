@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 
 namespace Mizan.Services
 {
@@ -34,5 +35,33 @@ namespace Mizan.Services
 
         /// <summary>"Bugün", "Yarın", "13 gün sonra"</summary>
         public static string GunSonra(DateTime tarih) => (tarih.Date - DateTime.Today).Days switch { <= 0 => "bugün", 1 => "yarın", var n => $"{n} gün sonra" };
+
+        /// <summary>"14:32", "Dün", "Salı", "6 Aralık", "6 Aralık 2025"</summary>
+        public static string KisaTarih(DateTime tarih) => (DateTime.Today - tarih.Date).Days switch
+        {
+            <= 0 => tarih.ToString("HH:mm"),
+            1 => "Dün",
+            < 7 => tarih.ToString("dddd", Tr),
+            _ => tarih.ToString(tarih.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Tr)
+        };
+
+        /// <summary>Geçmişe doğru sıralı listelerin başlıkları: "Bugün", "Dün", "Önceki 7 gün", "Kasım", "2025"</summary>
+        public static string GecmisGrubu(DateTime tarih) => (DateTime.Today - tarih.Date).Days switch
+        {
+            <= 0 => "Bugün",
+            1 => "Dün",
+            <= 7 => "Önceki 7 gün",
+            <= 30 => "Önceki 30 gün",
+            _ => tarih.ToString(tarih.Year == DateTime.Today.Year ? "MMMM" : "yyyy", Tr)
+        };
+
+        /// <summary>Notun başını biçim işaretlerinden ayıklayıp tek satıra indirir.</summary>
+        public static string NotOzeti(string? icerik)
+        {
+            var metin = Regex.Replace(icerik ?? "", @"\[([^\]\n]+)\]\([^)\n]*\)", "$1");
+            metin = Regex.Replace(metin, @"^[ \t]*(```.*|[-*_]{3,}[ \t]*|[|:\- \t]*\|[|:\- \t]*)\r?$|^[ \t]*(#{1,6}|>|[-*+]|\d+\.)[ \t]+(\[[ xX]\])?|\*\*|__|~~|`", "", RegexOptions.Multiline);
+            metin = Regex.Replace(metin.Trim(), @"(?<=[\w)])\s*\n\s*", ", ");
+            return Regex.Replace(metin, @"\s+", " ");
+        }
     }
 }

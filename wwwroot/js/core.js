@@ -195,7 +195,7 @@
         }
 
         if ((form.method || 'get').toLowerCase() === 'post' && !form.dataset.noLock) {
-            const submitBtn = form.querySelector('button[type="submit"]:not(:disabled)');
+            const submitBtn = [...form.elements].find(el => el.type === 'submit' && !el.disabled);
             if (submitBtn) {
                 submitBtn.disabled = true;
                 submitBtn.dataset.origHtml = submitBtn.innerHTML;
@@ -412,29 +412,12 @@
         pick.classList.add('selected');
     });
 
-    // Fiş / Görsel Önizleme Lightbox Modalı
-    const receiptModal = document.getElementById('receiptModal');
-    const receiptModalImg = document.getElementById('receiptModalImg');
-    const receiptModalTitle = document.getElementById('receiptModalTitle');
-
+    // Pencereler
     document.addEventListener('click', (e) => {
-        const trigger = e.target.closest('[data-preview-receipt]');
-        if (trigger && receiptModal && receiptModalImg) {
-            receiptModalImg.src = trigger.getAttribute('data-preview-receipt');
-            if (receiptModalTitle) {
-                receiptModalTitle.textContent = trigger.getAttribute('data-preview-title') || 'Görsel Önizleme';
-            }
-            receiptModal.classList.add('open');
-        }
+        const ac = e.target.closest('[data-pencere]');
+        if (ac) return document.getElementById(ac.dataset.pencere).showModal();
+        if (e.target.closest('[data-pencere-kapat]') || e.target.matches('dialog.pencere')) e.target.closest('dialog').close();
     });
-
-    if (receiptModal) {
-        receiptModal.addEventListener('click', (e) => {
-            if (e.target === receiptModal || e.target.closest('[data-close-modal]')) {
-                receiptModal.classList.remove('open');
-            }
-        });
-    }
 
     // Admin AJAX: Kategori & Kullanıcı Aktif/Pasif
     document.addEventListener('click', async (e) => {

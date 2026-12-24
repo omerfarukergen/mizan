@@ -1,75 +1,71 @@
-@model List<Mizan.Models.NotKaydi>
-@using System.Globalization
+@model NotlarViewModel
 @{
-    ViewData["Title"] = "Notlarım";
-    var tr = new CultureInfo("tr-TR");
-    bool sadeceSabit = ViewBag.SadeceSabit == true;
+    ViewData["Title"] = "Notlar";
+    var hepsi = Model is { Arama: null, KategoriId: null, SadeceSabit: false };
+    string Liste(int? kategoriId = null, bool? sadeceSabit = null) => Url.Action("Index", new { kategoriId, sadeceSabit })!;
 }
-
-<div class="mizan-container">
-    <div class="page-header">
+@section Styles {
+    <link rel="stylesheet" href="~/css/not.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
         <div>
-            <div class="page-eyebrow">Çalışma Alanı</div>
-            <h1 class="page-title">@(sadeceSabit ? "Sabitlenen Notlar" : "Notlarım")</h1>
-            <p class="page-subtitle">Düşüncelerini, ders notlarını ve fikirlerini sade bir alanda topla.</p>
+            <p class="soluk">@(Model.ToplamSayi == 0 ? "Henüz not yok" : $"{Model.ToplamSayi} not")</p>
+            <h1>Notlar</h1>
         </div>
-        <a asp-action="Olustur" class="btn-mizan btn-mizan-primary">+ Yeni Not</a>
-    </div>
+        <a class="dugme dolu" asp-action="Olustur" asp-route-kategoriId="@Model.KategoriId">Yeni not</a>
+    </header>
 
-    <form method="get" asp-action="Index" class="mizan-filter-bar">
-        <input type="text" name="arama" value="@ViewBag.Arama" class="mizan-input filter-search" placeholder="Başlık veya içerikte ara..." />
-        <select name="kategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select">
-            <option value="">Tüm Kategoriler</option>
-        </select>
-        @if (sadeceSabit)
-        {
-            <input type="hidden" name="sadeceSabit" value="true" />
-        }
-        <button type="submit" class="btn-mizan btn-mizan-secondary">Filtrele</button>
-        @if (!string.IsNullOrWhiteSpace(ViewBag.Arama as string) || ViewBag.KategoriId != null || sadeceSabit)
-        {
-            <a asp-action="Index" class="btn-mizan btn-mizan-ghost">Temizle</a>
-        }
-    </form>
-
-    @if (Model.Any())
-    {
-        <div class="notes-grid">
-            @foreach (var notKaydi in Model)
+    <div class="iki">
+        <div id="notListesi">
+            @foreach (var grup in Model.Gruplar)
             {
-                <div class="note-card">
-                    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
-                        <a asp-action="Duzenle" asp-route-id="@notKaydi.Id" class="note-card-title" style="flex:1;">
-                            @notKaydi.Baslik
-                        </a>
-                        <button type="button"
-                                data-toggle-pin="@notKaydi.Id"
-                                class="mizan-badge @(notKaydi.SabitlendiMi ? "badge-amber" : "badge-muted")"
-                                style="cursor:pointer;">
-                            @(notKaydi.SabitlendiMi ? "Sabitlendi" : "Sabitle")
-                        </button>
-                    </div>
-
-                    <a asp-action="Duzenle" asp-route-id="@notKaydi.Id" class="note-card-excerpt">
-                        @(string.IsNullOrWhiteSpace(notKaydi.Icerik) ? "İçerik eklemek için tıklayın..." : notKaydi.Icerik)
-                    </a>
-
-                    <div class="note-card-footer">
-                        <span>@(notKaydi.Kategori?.KategoriAdi ?? "Genel")</span>
-                        <span>@notKaydi.GuncellemeTarihi.ToString("dd MMM yyyy", tr)</span>
-                    </div>
-                </div>
+                <section class="grup">
+                    <header><h2>@grup.Key</h2></header>
+                    <ul class="kutu">
+                        @foreach (var n in grup)
+                        {
+                            var ozet = BicimHelper.NotOzeti(n.IcerikBasi);
+                            <li class="sat not">
+                                <a class="m" asp-action="Duzenle" asp-route-id="@n.Id">
+                                    <b>@n.Baslik</b>
+                                    <small><span>@BicimHelper.KisaTarih(n.Tarih)</span> @(ozet == "" ? "Yazı yok" : ozet)</small>
+                                    @if (n.Kategori != null && Model.KategoriId == null)
+                                    {
+                                        <small class="klasor" style="--r:@n.KategoriRengi">@n.Kategori</small>
+                                    }
+                                </a>
+                                @if (n.Kapak != null)
+                                {
+                                    <img src="@n.Kapak" alt="" loading="lazy" />
+                                }
+                                <button type="button" class="yuvarlak" data-sabitle="@n.Id" aria-pressed="@(n.Sabit ? "true" : "false")" aria-label="@n.Baslik, sabitle" title="@(n.Sabit ? "Sabitlemeyi kaldır" : "Sabitle")"><svg class="simge"><use href="#s-igne" /></svg></button>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (Model.Notlar.Count == 0)
+            {
+                <p class="kutu bos">@(Model.Arama != null ? $"“{Model.Arama}” geçen not yok." : Model.SadeceSabit ? "Sabitlenen not yok. Sık açtığın notu raptiyesine basarak üste alabilirsin." : hepsi ? "Henüz not yok. Sağ üstten ilk notunu yaz." : "Bu kategoride not yok.")</p>
             }
         </div>
-    }
-    else
-    {
-        <div class="mizan-card empty-state-rich">
-            <div class="empty-state-icon">📝</div>
-            <div>Henüz eşleşen bir not bulunamadı. Düşüncelerini sade bir sayfada topla.</div>
-            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Notu Oluştur</a>
-        </div>
-    }
+
+        <aside class="suz" data-parca="listeler">
+            <form class="ara-kutu" method="get" asp-action="Index" role="search">
+                <svg class="simge"><use href="#s-ara" /></svg>
+                <input type="search" name="arama" value="@Model.Arama" aria-label="Notlarda ara" placeholder="Notlarda ara" />
+            </form>
+            <nav class="kutu listeler" aria-label="Listeler">
+                <a class="sat" href="@Liste()" aria-current="@(hepsi ? "page" : null)"><span class="sim" style="--r:var(--mor)"><svg class="simge"><use href="#s-not" /></svg></span><span class="m">Bütün notlar</span><span class="son sayi">@Model.ToplamSayi</span></a>
+                <a class="sat" href="@Liste(sadeceSabit: true)" aria-current="@(Model.SadeceSabit ? "page" : null)"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-igne" /></svg></span><span class="m">Sabitlenenler</span><span class="son sayi">@Model.SabitSayisi</span></a>
+                @foreach (var (kategori, sayi) in Model.Kategoriler)
+                {
+                    <a class="sat" href="@Liste(kategori.Id)" aria-current="@(Model.KategoriId == kategori.Id ? "page" : null)"><span class="sim nokta" style="--r:@kategori.Renk"></span><span class="m">@kategori.KategoriAdi</span><span class="son sayi">@sayi</span></a>
+                }
+            </nav>
+        </aside>
+    </div>
 </div>
 
 @section Scripts {

@@ -19,13 +19,6 @@
         window.mizanToast(haber, 'success');
     }
 
-    // Pencereler
-    document.addEventListener('click', (e) => {
-        const ac = e.target.closest('[data-pencere]');
-        if (ac) return document.getElementById(ac.dataset.pencere).showModal();
-        if (e.target.closest('[data-pencere-kapat]') || e.target.matches('dialog.pencere')) e.target.closest('dialog').close();
-    });
-
     // Kategori listesi yalnız seçilen türünkileri gösterir, sonunda "Yeni kategori" vardır
     document.querySelectorAll('[data-para-form]').forEach(form => {
         const sec = form.querySelector('[data-kategori-sec]');

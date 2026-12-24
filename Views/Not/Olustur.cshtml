@@ -1,67 +1,11 @@
-@model Mizan.Models.NotKaydi
+@model NotKaydi
 @{
-    ViewData["Title"] = "Yeni Not";
+    ViewData["Title"] = "Yeni not";
 }
-
-<div class="notion-editor-wrap">
-    <form asp-action="Olustur" method="post" enctype="multipart/form-data">
-        @Html.AntiForgeryToken()
-
-        <div class="notion-toolbar">
-            <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Notlarım</a>
-
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <select asp-for="KategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select" style="width:auto;padding:6px 10px;font-size:13px;">
-                    <option value="">Kategori Seç</option>
-                </select>
-
-                <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
-                    <input asp-for="SabitlendiMi" type="checkbox" />
-                    <span>Sabitle</span>
-                </label>
-
-                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kaydet</button>
-            </div>
-        </div>
-
-        <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-        <!-- Tek Tıkla Not Şablonları -->
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
-            <span style="font-size:12px;color:var(--text-muted);">Şablon:</span>
-            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="ders">📚 Ders Notu</button>
-            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="proje">💻 Proje / Toplantı Planı</button>
-            <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-note-template="haftalik">🌿 Haftalık Değerlendirme</button>
-        </div>
-
-        <input asp-for="Baslik" id="notBaslikInput" class="notion-title-input" placeholder="Başlıksız Not..." autofocus />
-        <span asp-validation-for="Baslik" class="field-validation-error" style="display:block;margin-bottom:14px;"></span>
-
-        <textarea asp-for="Icerik" id="notIcerikInput" class="notion-body-textarea" placeholder="Yazmaya başla... (Markdown veya düz metin)"></textarea>
-
-        <div class="note-media-box">
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;">
-                <div class="mizan-form-group" style="margin-bottom:0;">
-                    <label class="mizan-label" for="kapakResmi">Kapak Görseli (Notion Şerit)</label>
-                    <input type="file" id="kapakResmi" name="kapakResmi" accept=".jpg,.jpeg,.png,.webp,.gif" class="mizan-input" />
-                    @if (ViewData.ModelState["kapakResmi"]?.Errors.Count > 0)
-                    {
-                        <div class="field-validation-error">@ViewData.ModelState["kapakResmi"]!.Errors[0].ErrorMessage</div>
-                    }
-                </div>
-
-                <div class="mizan-form-group" style="margin-bottom:0;">
-                    <label class="mizan-label" for="ekGorseller">Ek Görseller (Çoklu Seçim)</label>
-                    <input type="file" id="ekGorseller" name="ekGorseller" accept=".jpg,.jpeg,.png,.webp,.gif" multiple class="mizan-input" />
-                    @if (ViewData.ModelState["ekGorseller"]?.Errors.Count > 0)
-                    {
-                        <div class="field-validation-error">@ViewData.ModelState["ekGorseller"]!.Errors[0].ErrorMessage</div>
-                    }
-                </div>
-            </div>
-        </div>
-    </form>
-</div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/not.css" asp-append-version="true" />
+}
+<partial name="_Form" />
 
 @section Scripts {
     <script src="~/js/notes.js" asp-append-version="true"></script>

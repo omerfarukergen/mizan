@@ -1,4 +1,4 @@
-/* Bugün, Görevler ve Para'nın ortak parçaları: satırlı kutular, işler, formlar, pencereler */
+/* Sayfaların ortak parçaları: satırlı kutular, işler, formlar, pencereler */
 
 .sayfa { max-width: 1024px; margin: 0 auto; }
 .sayfa.dar > * { max-width: 640px; }
@@ -210,7 +210,8 @@ a.m:hover b { color: var(--bag); }
 .bay { width: 20px; color: var(--turuncu); fill: currentColor; }
 .is.bitti .bay { opacity: .35; }
 
-.is-odak {
+.is-odak,
+.yuvarlak {
     flex: none;
     display: grid;
     place-items: center;
@@ -224,7 +225,8 @@ a.m:hover b { color: var(--bag); }
     cursor: pointer;
 }
 
-.is-odak:hover { background: var(--dolgu); color: var(--bag); }
+.is-odak:hover,
+.yuvarlak:hover { background: var(--dolgu); color: var(--bag); }
 .is-odak .simge { width: 21px; }
 
 /* ---------- Liste seçme ve arama ---------- */

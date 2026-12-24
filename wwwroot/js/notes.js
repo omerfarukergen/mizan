@@ -1,127 +1,106 @@
-// Mizan Notes: Not Sabitleme, Kapak/Görsel Silme, Şablonlar, Nota Görev Ekleme, XSS-Güvenli Markdown Önizleme & Ctrl+S Otomatik Kayıt
+// Notlar: sabitleme, resimler, bağlı işler, biçimli okuma ve kendiliğinden kayıt
 (function () {
     'use strict';
 
-    const esc = (s) => window.Mizan ? window.Mizan.escapeHtml(s) : String(s ?? '');
+    const esc = window.Mizan.escapeHtml;
+    const { gonder, tazele } = window.Mizan;
 
-    // 1. Not Sabitleme AJAX
     document.addEventListener('click', async (e) => {
-        const btn = e.target.closest('[data-toggle-pin]');
-        if (!btn) return;
-
-        const id = btn.getAttribute('data-toggle-pin');
-        btn.disabled = true;
-
-        try {
-            const res = await window.mizanFetch(`/Not/SabitleDegistir?id=${encodeURIComponent(id)}`, {
-                method: 'POST'
-            });
-            const data = await res.json();
-
-            if (data.success) {
-                btn.textContent = data.sabitlendiMi ? 'Sabitlendi' : 'Sabitle';
-                btn.classList.toggle('badge-amber', data.sabitlendiMi);
-            }
-        } catch (err) {
-            console.error('Sabitleme güncellenemedi:', err);
-        } finally {
-            btn.disabled = false;
-        }
+        const dugme = e.target.closest('[data-sabitle]');
+        if (!dugme) return;
+        const d = await gonder(`/Not/SabitleDegistir?id=${dugme.dataset.sabitle}`);
+        if (d.success) await tazele('#notListesi', '[data-parca="listeler"]');
     });
 
-    // 2. Kapak Kaldırma & Ek Görsel Silme
-    document.addEventListener('click', async (e) => {
-        const removeCover = e.target.closest('[data-remove-note-cover]');
-        if (removeCover) {
-            const id = removeCover.getAttribute('data-remove-note-cover');
-            if (!(await window.mizanConfirm('Kapağı Kaldır', 'Notun kapak görselini kaldırmak istiyor musunuz?', 'Kaldır'))) return;
-            const res = await window.mizanFetch(`/Not/KapakKaldir?id=${encodeURIComponent(id)}`, { method: 'POST' });
-            const data = await res.json();
-            if (data.success) {
-                removeCover.closest('.note-cover-wrap')?.remove();
-            }
-            return;
-        }
+    const form = document.getElementById('notForm');
+    if (!form) return;
 
-        const delImg = e.target.closest('[data-delete-note-img]');
-        if (delImg) {
-            const id = delImg.getAttribute('data-delete-note-img');
-            if (!(await window.mizanConfirm('Görseli Sil', 'Bu ek görseli silmek istiyor musunuz?', 'Sil'))) return;
-            const res = await window.mizanFetch(`/Not/GorselSil?id=${encodeURIComponent(id)}`, { method: 'POST' });
-            const data = await res.json();
-            if (data.success) {
-                delImg.closest('.note-gallery-item')?.remove();
-            }
-        }
+    const notId = Number(form.dataset.notId);
+    const { Baslik: baslik, Icerik: icerik, KategoriId: kategori } = form.elements;
+    const sabit = document.querySelector('.anahtar[name="SabitlendiMi"]');
+
+    // Başlık uzayınca alt satıra iner ama tek satır kalır; Enter yazıya geçirir
+    baslik.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        icerik.focus();
     });
 
-    // 3. Not Şablonları
-    const templates = {
-        ders: {
-            baslik: 'Ders Notu — [Konu Adı]',
-            icerik: '## Temel Kavramlar\n- \n\n## Önemli Noktalar & Örnekler\n- \n\n## Tekrar Edilecek Sorular\n- [ ] '
-        },
-        proje: {
-            baslik: 'Proje / Toplantı Planı — [Başlık]',
-            icerik: '## Amaç ve Kapsam\n\n## Alınan Kararlar\n- \n\n## Aksiyon Adımları\n- [ ] \n- [ ] '
-        },
-        haftalik: {
-            baslik: 'Haftalık Değerlendirme',
-            icerik: '## Bu Hafta Neler İyi Gitti?\n- \n\n## Zorlandığım Noktalar\n- \n\n## Gelecek Haftanın 3 Ana Odağı\n1. \n2. \n3. '
-        }
+    // Yazıya ekleme; tarayıcının geri alma düğmesi çalışmaya devam eder
+    const yaz = (metin) => {
+        if (document.execCommand('insertText', false, metin)) return;
+        icerik.setRangeText(metin, icerik.selectionStart, icerik.selectionEnd, 'end');
+        icerik.dispatchEvent(new Event('input', { bubbles: true }));
     };
 
-    document.addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-note-template]');
-        if (!btn) return;
-        const key = btn.getAttribute('data-note-template');
-        const tpl = templates[key];
-        if (!tpl) return;
-        const bInput = document.getElementById('notBaslikInput');
-        const iInput = document.getElementById('notIcerikInput');
-        if (bInput && !bInput.value.trim()) bInput.value = tpl.baslik;
-        if (iInput) iInput.value = tpl.icerik;
+    document.querySelectorAll('[data-bicim]').forEach(b => b.addEventListener('click', () => {
+        const isaret = b.dataset.bicim;
+        icerik.focus();
+        const { value: v, selectionStart: bas, selectionEnd: son } = icerik;
+        if (isaret === '**') {
+            yaz(`**${v.slice(bas, son)}**`);
+            if (bas === son) icerik.setSelectionRange(bas + 2, bas + 2);
+            return;
+        }
+        const satirBasi = v.lastIndexOf('\n', bas - 1) + 1;
+        icerik.setSelectionRange(satirBasi, son);
+        yaz(v.slice(satirBasi, son).split('\n').map(s => isaret + s).join('\n'));
+    }));
+
+    const sablonlar = {
+        ders: ['Ders notu', '## Kavramlar\n- \n\n## Örnekler\n- \n\n## Tekrar soruları\n- [ ] '],
+        proje: ['Proje planı', '## Amaç\n\n\n## Kararlar\n- \n\n## Yapılacaklar\n- [ ] '],
+        haftalik: ['Haftaya bakış', '## İyi gidenler\n- \n\n## Zorlandıklarım\n- \n\n## Gelecek hafta\n1. ']
+    };
+
+    // Yazılmış metin silinmez, şablon onun altına eklenir
+    document.querySelectorAll('[data-sablon]').forEach(b => b.addEventListener('click', () => {
+        const [ad, metin] = sablonlar[b.dataset.sablon];
+        if (!baslik.value.trim()) baslik.value = ad;
+        icerik.value = icerik.value.trim() ? `${icerik.value.trimEnd()}\n\n${metin}` : metin;
+        icerik.focus();
+    }));
+
+    // Seçilen resim, kayıtlı notta hemen yüklenir; yeni notta kaydedilince gider
+    form.elements.ekGorseller.closest('aside').addEventListener('change', (e) => {
+        if (e.target.type !== 'file' || !e.target.files.length) return;
+        const yazi = e.target.closest('.dosya').querySelector('small');
+        yazi.textContent = notId ? 'Yükleniyor' : e.target.files.length === 1 ? e.target.files[0].name : `${e.target.files.length} resim seçildi`;
+        if (notId) form.requestSubmit();
     });
 
-    // 4. Nota Görev Ekleme
-    const noteLinkTaskForm = document.getElementById('noteLinkTaskForm');
-    const noteLinkTaskInput = document.getElementById('noteLinkTaskInput');
-    const noteLinkedTasksList = document.getElementById('noteLinkedTasksList');
+    const resimPenceresi = document.getElementById('resimPenceresi');
+    document.addEventListener('click', (e) => {
+        const resim = e.target.closest('[data-resim]');
+        if (!resim) return;
+        resimPenceresi.querySelector('img').src = resim.dataset.resim;
+        resimPenceresi.dataset.sil = resim.dataset.resimSil;
+        resimPenceresi.showModal();
+    });
 
-    if (noteLinkTaskForm && noteLinkTaskInput && noteLinkedTasksList) {
-        noteLinkTaskForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const baslik = noteLinkTaskInput.value.trim();
-            const notKaydiId = Number(noteLinkTaskForm.getAttribute('data-not-id'));
-            if (!baslik) return;
+    resimPenceresi.querySelector('[data-resmi-sil]').addEventListener('click', async () => {
+        resimPenceresi.close();
+        if (!(await window.mizanConfirm('Resmi sil', 'Bu resim nottan ve diskten silinecek. Geri alınamaz.', 'Sil'))) return;
+        const yol = resimPenceresi.dataset.sil;
+        const d = await gonder(yol);
+        if (d.success) document.querySelector(`[data-resim-sil="${yol}"]`).remove();
+        else window.mizanToast(d.message, 'error');
+    });
 
-            const res = await window.mizanFetch('/Not/NotaGorevEkle', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ notKaydiId, baslik })
-            });
-            const data = await res.json();
-            if (data.success) {
-                const empty = noteLinkedTasksList.querySelector('.empty-state');
-                if (empty) empty.remove();
+    if (!notId) return;
 
-                const row = document.createElement('div');
-                row.className = 'mizan-list-item';
-                row.setAttribute('data-gorev-row', data.id);
-                row.style.padding = '10px 14px';
-                row.innerHTML = `
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <button type="button" class="task-check-btn" data-toggle-gorev="${data.id}">✓</button>
-                        <a href="/Gorev/Duzenle/${data.id}" class="task-title" style="font-size:13.5px;">${esc(data.baslik)}</a>
-                    </div>
-                    <span class="mizan-badge badge-muted">Orta</span>`;
-                noteLinkedTasksList.prepend(row);
-                noteLinkTaskInput.value = '';
-            }
-        });
-    }
+    const isForm = document.getElementById('notIsForm');
+    isForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const ad = isForm.elements.baslik;
+        const d = await gonder('/Not/NotaGorevEkle', { notKaydiId: notId, baslik: ad.value.trim() });
+        if (!d.success) return window.mizanToast(d.message, 'error');
+        ad.value = '';
+        window.Mizan.menuSayilari();
+        await tazele('#notIsleri');
+    });
 
-    // ==================== 5. XSS-GÜVENLİ MARKDOWN ÖNİZLEME ====================
+    // ---------- Biçimli okuma: metin önce kaçırılır, yalnız bilinen etiketler üretilir ----------
     function sanitizeUrl(rawUrl) {
         const trimmed = String(rawUrl || '').trim();
         if (!trimmed) return null;
@@ -154,7 +133,7 @@
             const decodedHref = rawHref.replace(/&amp;/g, '&');
             const cleanHref = sanitizeUrl(decodedHref);
             if (!cleanHref) {
-                return `<span class="md-blocked-link">${label}</span>`;
+                return label;
             }
             const external = /^https?:\/\//i.test(cleanHref);
             const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -176,7 +155,7 @@
 
     function renderSafeMarkdown(markdown) {
         if (!markdown || !markdown.trim()) {
-            return '<div class="md-empty-hint">Önizleme burada canlı olarak görünecek. Başlık, liste, görev kutusu (`- [ ]`), tablo veya kod bloğu ekleyebilirsin.</div>';
+            return '<p class="soluk">Bu notta yazı yok.</p>';
         }
 
         const lines = String(markdown).replace(/\r\n?/g, '\n').split('\n');
@@ -197,7 +176,7 @@
                     i++;
                 }
                 i++; // kapanış ```
-                out.push(`<pre class="md-code-block"${lang}><code>${codeLines.join('\n')}</code></pre>`);
+                out.push(`<pre${lang}><code>${codeLines.join('\n')}</code></pre>`);
                 continue;
             }
 
@@ -252,27 +231,25 @@
                 const tbody = bodyRows.length
                     ? `<tbody>${bodyRows.map(r => `<tr>${headers.map((_, ci) => `<td>${renderInlineMarkdown(r[ci] || '')}</td>`).join('')}</tr>`).join('')}</tbody>`
                     : '';
-                out.push(`<div class="md-table-wrap"><table>${thead}${tbody}</table></div>`);
+                out.push(`<div class="tablo"><table>${thead}${tbody}</table></div>`);
                 continue;
             }
 
             // 7. Yapılacak listesi & Madde işaretli liste
             if (/^\s*[-*+]\s+/.test(line)) {
                 const items = [];
-                let hasTask = false;
                 while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
                     const body = lines[i].replace(/^\s*[-*+]\s+/, '');
                     const taskMatch = body.match(/^\[( |x|X)\]\s*(.*)$/);
                     if (taskMatch) {
-                        hasTask = true;
                         const checked = taskMatch[1].toLowerCase() === 'x';
-                        items.push(`<li class="md-task-item ${checked ? 'done' : ''}"><span class="md-task-box">${checked ? '✓' : ''}</span><span>${renderInlineMarkdown(taskMatch[2])}</span></li>`);
+                        items.push(`<li class="yapilacak"><label><input type="checkbox" data-satir="${i}"${checked ? ' checked' : ''} /><span>${renderInlineMarkdown(taskMatch[2])}</span></label></li>`);
                     } else {
                         items.push(`<li>${renderInlineMarkdown(body)}</li>`);
                     }
                     i++;
                 }
-                out.push(`<ul class="${hasTask ? 'md-task-list' : ''}">${items.join('')}</ul>`);
+                out.push(`<ul>${items.join('')}</ul>`);
                 continue;
             }
 
@@ -304,152 +281,101 @@
         return out.join('\n');
     }
 
-    // ==================== 6. GÖRÜNÜM MODU + OTOMATİK KAYIT + CTRL+S ====================
-    const editorSurface = document.getElementById('notEditorSurface');
-    const editorWrap = document.getElementById('notEditorWrap');
-    const baslikInput = document.getElementById('notBaslikInput');
-    const icerikInput = document.getElementById('notIcerikInput');
-    const katSelect = document.getElementById('notKategoriSelect');
-    const sabitCheck = document.getElementById('notSabitCheck');
-    const previewEl = document.getElementById('notMarkdownPreview');
-    const statusEl = document.getElementById('notAutosaveStatus');
-    const duzenleForm = document.getElementById('notDuzenleForm');
+    // ---------- Yaz / Oku ----------
+    const oku = document.getElementById('notOku');
+    const ANAHTAR = 'mizan_note_md_mode';
 
-    if (editorSurface && icerikInput && previewEl) {
-        const MODE_KEY = 'mizan_note_md_mode';
-        const notId = Number(editorSurface.getAttribute('data-not-id'));
-        let autosaveTimer = null;
-        let isDirty = false;
-        let isSaving = false;
-        let queuedSave = false;
+    const gorunum = (okunuyor) => {
+        if (okunuyor) oku.innerHTML = renderSafeMarkdown(icerik.value);
+        oku.hidden = !okunuyor;
+        icerik.hidden = okunuyor;
+        form.classList.toggle('okunuyor', okunuyor);
+        document.querySelector(`[name="gorunum"][value="${okunuyor ? 'oku' : 'yaz'}"]`).checked = true;
+        localStorage.setItem(ANAHTAR, okunuyor ? 'oku' : 'yaz');
+    };
 
-        function updatePreview() {
-            previewEl.innerHTML = renderSafeMarkdown(icerikInput.value);
+    document.querySelectorAll('[name="gorunum"]').forEach(r => r.addEventListener('change', () => gorunum(r.value === 'oku')));
+    if (localStorage.getItem(ANAHTAR) === 'oku' && icerik.value.trim()) gorunum(true);
+
+    // Okurken yapılacak satırına basınca işaretlenir
+    oku.addEventListener('change', (e) => {
+        const satirlar = icerik.value.split('\n');
+        const n = Number(e.target.dataset.satir);
+        satirlar[n] = satirlar[n].replace(/\[[ xX]\]/, e.target.checked ? '[x]' : '[ ]');
+        icerik.value = satirlar.join('\n');
+        degisti();
+    });
+
+    // ---------- Kendiliğinden kayıt ----------
+    const durum = document.getElementById('notDurum');
+    let sayac = null;
+    let surum = 0;
+    let kayitli = 0;
+    let suruyor = false;
+
+    const govde = () => ({
+        id: notId,
+        baslik: baslik.value.trim(),
+        icerik: icerik.value,
+        kategoriId: Number(kategori.value) || null,
+        sabitlendiMi: sabit.checked
+    });
+
+    async function kaydet() {
+        clearTimeout(sayac);
+        if (suruyor || surum === kayitli) return;
+        if (!baslik.value.trim()) {
+            durum.textContent = 'Kaydetmek için başlık yaz';
+            return;
         }
-
-        function setMode(mode) {
-            const isNarrow = window.innerWidth < 860;
-            const effective = (mode === 'split' && isNarrow) ? 'edit' : mode;
-            editorSurface.classList.remove('mode-edit', 'mode-split', 'mode-preview');
-            editorSurface.classList.add(`mode-${effective}`);
-            if (editorWrap) editorWrap.classList.toggle('md-split-active', effective === 'split');
-
-            document.querySelectorAll('[data-md-mode]').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-md-mode') === effective);
-            });
-
-            if (effective !== 'edit') updatePreview();
-            try { localStorage.setItem(MODE_KEY, mode); } catch { /* ignore */ }
+        const giden = surum;
+        suruyor = true;
+        durum.textContent = 'Kaydediliyor';
+        try {
+            const d = await gonder('/Not/OtomatikKaydet', govde());
+            if (!d.success) throw new Error(d.message);
+            kayitli = giden;
+            durum.textContent = `${d.saat}, kaydedildi`;
+        } catch {
+            durum.textContent = 'Kaydedilemedi';
+        } finally {
+            suruyor = false;
         }
-
-        document.querySelectorAll('[data-md-mode]').forEach(btn => {
-            btn.addEventListener('click', () => setMode(btn.getAttribute('data-md-mode') || 'edit'));
-        });
-
-        window.addEventListener('resize', () => {
-            if (window.innerWidth < 860 && editorSurface.classList.contains('mode-split')) {
-                setMode('edit');
-            }
-        });
-
-        // Kayıtlı görünüm modunu yükle
-        const savedMode = localStorage.getItem(MODE_KEY) || 'edit';
-        setMode(savedMode);
-        updatePreview();
-
-        function setSaveStatus(text, stateClass) {
-            if (!statusEl) return;
-            statusEl.textContent = text;
-            statusEl.className = `not-save-status ${stateClass || ''}`;
-        }
-
-        async function saveNoteAjax(manualTrigger) {
-            if (!notId || !baslikInput) return;
-            const baslik = baslikInput.value.trim();
-            if (!baslik) {
-                if (manualTrigger && window.mizanToast) {
-                    window.mizanToast('Otomatik kayıt için not başlığı boş olamaz.', 'warning');
-                }
-                return;
-            }
-
-            if (isSaving) {
-                queuedSave = true;
-                return;
-            }
-
-            isSaving = true;
-            queuedSave = false;
-            clearTimeout(autosaveTimer);
-            setSaveStatus('Kaydediliyor...', 'saving');
-
-            try {
-                const payload = {
-                    id: notId,
-                    baslik,
-                    icerik: icerikInput.value,
-                    kategoriId: katSelect && katSelect.value ? Number(katSelect.value) : null,
-                    sabitlendiMi: !!(sabitCheck && sabitCheck.checked)
-                };
-
-                const res = await window.mizanFetch('/Not/OtomatikKaydet', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json();
-
-                if (data.success) {
-                    isDirty = false;
-                    setSaveStatus(`Kaydedildi · ${data.saat}`, 'saved');
-                    if (manualTrigger && window.mizanToast) {
-                        window.mizanToast(`Not kaydedildi (${data.saat}).`, 'success');
-                    }
-                } else {
-                    setSaveStatus('Kaydedilemedi', 'unsaved');
-                    if (manualTrigger && window.mizanToast) {
-                        window.mizanToast(data.message || 'Not kaydedilemedi.', 'error');
-                    }
-                }
-            } catch (err) {
-                console.error('Otomatik kayıt hatası:', err);
-                setSaveStatus('Kaydedilmemiş değişiklik', 'unsaved');
-            } finally {
-                isSaving = false;
-                if (queuedSave) {
-                    saveNoteAjax(false);
-                }
-            }
-        }
-
-        function scheduleAutosave() {
-            isDirty = true;
-            setSaveStatus('Kaydedilmemiş değişiklik', 'unsaved');
-            if (!editorSurface.classList.contains('mode-edit')) {
-                updatePreview();
-            }
-            clearTimeout(autosaveTimer);
-            autosaveTimer = setTimeout(() => {
-                if (isDirty) saveNoteAjax(false);
-            }, 2500);
-        }
-
-        baslikInput?.addEventListener('input', scheduleAutosave);
-        icerikInput.addEventListener('input', scheduleAutosave);
-        katSelect?.addEventListener('change', scheduleAutosave);
-        sabitCheck?.addEventListener('change', scheduleAutosave);
-
-        // Ctrl+S / Cmd+S yakala ve anında kaydet
-        document.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                e.preventDefault();
-                saveNoteAjax(true);
-            }
-        });
-
-        // Manuel form gönderiminde (görsel yükleme vb.) bekleyen zamanlayıcıyı iptal et
-        duzenleForm?.addEventListener('submit', () => {
-            clearTimeout(autosaveTimer);
-        });
+        // Kaydederken yazılanlar bir sonraki kayda kalır
+        if (kayitli === giden && surum !== giden) kaydet();
     }
+
+    function degisti() {
+        surum++;
+        durum.textContent = 'Kaydedilmedi';
+        clearTimeout(sayac);
+        sayac = setTimeout(kaydet, 1500);
+    }
+
+    [baslik, icerik].forEach(a => a.addEventListener('input', degisti));
+    [kategori, sabit].forEach(a => a.addEventListener('change', degisti));
+
+    document.addEventListener('keydown', (e) => {
+        if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+        e.preventDefault();
+        surum++;
+        kaydet();
+    });
+
+    let gonderildi = false;
+    form.addEventListener('submit', () => {
+        gonderildi = true;
+        clearTimeout(sayac);
+    });
+
+    // Sayfadan çıkarken son yazılanlar kaybolmasın
+    window.addEventListener('pagehide', () => {
+        if (gonderildi || surum === kayitli || !baslik.value.trim()) return;
+        window.mizanFetch('/Not/OtomatikKaydet', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(govde()),
+            keepalive: true
+        }).catch(() => { });
+    });
 })();

@@ -3,7 +3,6 @@
     var denetleyici = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var aksiyon = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
     var matris = Context.Request.Query["gorunum"] == "matris";
-    var sabitler = Context.Request.Query["sadeceSabit"] == "true";
     var paraSekmesi = ViewData["ParaSekmesi"] as string;
     (string Ad, string Yol, bool Secili)[] baglar = denetleyici switch
     {
@@ -21,10 +20,6 @@
             ("Hareketler", "/Harcama/Index?tab=hareketler", aksiyon != "Index" || paraSekmesi == "hareketler"),
             ("Sabit ödemeler", "/Harcama/Index?tab=tekrar", paraSekmesi == "tekrar"),
             ("Bütçe", "/Harcama/Index?tab=butce", paraSekmesi == "butce")],
-        "Not" => [
-            ("Bütün notlar", "/Not/Index", aksiyon == "Index" && !sabitler),
-            ("Sabitlenenler", "/Not/Index?sadeceSabit=true", aksiyon == "Index" && sabitler),
-            ("Yeni not", "/Not/Olustur", aksiyon == "Olustur")],
         _ => []
     };
 }

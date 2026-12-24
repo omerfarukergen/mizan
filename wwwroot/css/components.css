@@ -134,11 +134,6 @@
     font-size: 13px;
 }
 
-.mizan-filter-bar .filter-search {
-    flex: 1;
-    min-width: 200px;
-}
-
 .field-validation-error,
 .validation-summary-errors {
     color: var(--accent-danger);
@@ -180,32 +175,6 @@
 .badge-muted {
     background: var(--tint);
     color: var(--text-muted);
-}
-
-.task-check-btn {
-    width: 19px;
-    height: 19px;
-    border: 1.5px solid var(--line);
-    background: transparent;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-    padding: 0;
-    color: transparent;
-    transition: all 0.15s ease;
-    border-radius: 5px;
-}
-
-.task-check-btn:hover {
-    border-color: var(--text-primary);
-}
-
-.task-check-btn.checked {
-    background: var(--accent-emerald);
-    border-color: var(--accent-emerald);
-    color: var(--bg);
 }
 
 .task-title.completed {
