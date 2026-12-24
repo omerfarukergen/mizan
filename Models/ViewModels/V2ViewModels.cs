@@ -2,44 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Mizan.Models.ViewModels
 {
-    public class AliskanlikKartViewModel
-    {
-        public Aliskanlik Aliskanlik { get; set; } = null!;
-        public int GuncelSeri { get; set; }
-        public bool BugunTamamlandi { get; set; }
-        public List<AliskanlikGunDurum> Son14Gun { get; set; } = new();
-    }
-
-    public class AliskanlikGunDurum
-    {
-        public DateTime Tarih { get; set; }
-        public bool TamamlandiMi { get; set; }
-    }
-
-    public class TakvimAyViewModel
-    {
-        public int Yil { get; set; }
-        public int Ay { get; set; }
-        public DateTime AyBasi { get; set; }
-        public DateTime OncekiAy { get; set; }
-        public DateTime SonrakiAy { get; set; }
-        public List<TakvimGunHucre> Gunler { get; set; } = new();
-        public List<Kategori> GorevKategorileri { get; set; } = new();
-    }
-
-    public class TakvimGunHucre
-    {
-        public DateTime Tarih { get; set; }
-        public bool BuAydaMi { get; set; }
-        public bool BugunMu { get; set; }
-        public int GorevSayisi { get; set; }
-        public int HarcamaSayisi { get; set; }
-        public int NotSayisi { get; set; }
-        public int OdakDakika { get; set; }
-        public int TekrarEdenSayisi { get; set; }
-        public List<string> OnemliGunBasliklari { get; set; } = new();
-    }
-
     public class HaftalikOzetViewModel
     {
         public DateTime BaslangicTarihi { get; set; }

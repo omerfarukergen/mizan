@@ -1,4 +1,4 @@
-// Takvim: gün seçme ve seçilen güne ekleme
+// Takvim: gün seçme ve seçilen güne ekleme. Alışkanlıklar: günleri işaretleme
 (function () {
     'use strict';
 
@@ -15,6 +15,14 @@
             window.history.replaceState(null, '', gun.href);
             await yenile();
             return document.getElementById(gun.id)?.focus({ preventScroll: true });
+        }
+
+        const al = e.target.closest('[data-aliskanlik]');
+        if (al) {
+            const d = await gonder(`/Aliskanlik/GunToggle?id=${al.dataset.aliskanlik}&tarih=${al.dataset.gun}`);
+            if (!d.success) return window.mizanToast(d.message, 'error');
+            await tazele('#aliskanliklar');
+            return document.getElementById(al.id)?.focus({ preventScroll: true });
         }
 
         const sil = e.target.closest('[data-onemli-sil]');

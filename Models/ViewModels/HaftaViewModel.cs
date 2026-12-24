@@ -75,7 +75,20 @@ namespace Mizan.Models.ViewModels
         public bool BugunTamamlandi { get; set; }
         /// <summary>Bugün dahil son yedi günde kaç gün yapıldı.</summary>
         public int SonYediGun { get; set; }
+
+        /// <summary>Bir alışkanlık Bugün'de, listesinde ve haftalık özette aynı renkte durur.</summary>
+        public static string Renk(int sira) => $"var(--{Renkler[sira % Renkler.Length]})";
+        private static readonly string[] Renkler = ["mavi", "turuncu", "yesil", "mor", "turkuaz", "kirmizi"];
     }
+
+    public class AliskanliklarViewModel
+    {
+        public DateTime Bugun { get; set; }
+        public List<AliskanlikKarti> Kartlar { get; set; } = new();
+        public int SonYediYuzde => (int)Math.Round(100.0 * Kartlar.Sum(k => k.Gunler.Count(g => g > Bugun.AddDays(-7) && g <= Bugun)) / (Kartlar.Count * 7));
+    }
+
+    public record AliskanlikKarti(int Id, string Ad, int Hedef, int Seri, int EnUzunSeri, HashSet<DateTime> Gunler);
 
     /// <summary>Eldeki paradan bir sonraki düzenli gelire kadar düşen günlük tutar.</summary>
     public class GunlukPay

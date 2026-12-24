@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Mizan.Controllers;
 using Mizan.Data;
 using Mizan.Models;
 using Mizan.Models.ViewModels;
@@ -326,7 +325,7 @@ namespace Mizan.Services
                 {
                     a.Ad,
                     BugunTamam = gunler.Contains(bugun),
-                    Seri = AliskanlikController.SeriHesapla(gunler, bugun)
+                    Seri = SeriHelper.Guncel(gunler, bugun)
                 };
             }).ToList();
 

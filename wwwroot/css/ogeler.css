@@ -380,6 +380,52 @@ a.m:hover b { color: var(--bag); }
 .uc dt { font-size: 14px; color: var(--soluk); }
 .uc dd { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+.ince { font-size: 16px; font-weight: 400; letter-spacing: -.011em; }
+.duz { --g: 16px; }
+.tut { min-width: 96px; text-align: right; }
+.tut b { font-weight: 500; color: var(--yazi); }
+
+/* ---------- Çubuklar ---------- */
+.cubuklar {
+    --c: var(--mavi);
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 10px;
+    height: 190px;
+    margin-top: 6px;
+}
+
+.cubuklar.gelir { --c: var(--yesil); }
+
+.cubuklar > * {
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    gap: 6px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--soluk);
+}
+
+.cubuklar i { width: min(100%, 54px); border-radius: 7px 7px 3px 3px; background: light-dark(#cfd6e4, #3f4552); }
+.cubuklar a:hover i { background: light-dark(#b9c3d6, #525a6a); }
+.cubuklar [aria-current] { color: var(--yazi); font-weight: 600; }
+.cubuklar > [aria-current] i { background: var(--c); }
+
+.yol {
+    display: block;
+    height: 5px;
+    margin-top: 7px;
+    border-radius: 3px;
+    background: var(--dolgu);
+    overflow: hidden;
+}
+
+.yol i { display: block; height: 100%; border-radius: 3px; background: var(--r); }
+.yol.kalin { height: 10px; margin: 12px 0 10px; border-radius: 5px; }
+.yol.kalin i { border-radius: 5px; }
+
 /* ---------- Form alanları ---------- */
 :where(.oneri, .onemli-ekle, .form) label {
     display: grid;
@@ -555,6 +601,7 @@ a.m:hover b { color: var(--bag); }
 }
 
 @media (max-width: 620px) {
+    .cubuklar { gap: 6px; }
     .dortlu { grid-template-columns: minmax(0, 1fr); }
     .kayit { flex-wrap: wrap; }
     .kayit .m { flex-basis: 100%; }

@@ -654,18 +654,10 @@ namespace Mizan.Controllers
 
             var gunler = await _context.AliskanlikKayitlari
                 .Where(k => k.TamamlandiMi && k.Aliskanlik!.KullaniciId == kullanici.Id && k.Aliskanlik.Durum == 1)
-                .OrderBy(k => k.AliskanlikId).ThenBy(k => k.Tarih)
                 .Select(k => new { k.AliskanlikId, k.Tarih })
                 .ToListAsync();
 
-            var enUzunSeri = 0;
-            var seri = 0;
-            for (var i = 0; i < gunler.Count; i++)
-            {
-                var ardisik = i > 0 && gunler[i].AliskanlikId == gunler[i - 1].AliskanlikId && (gunler[i].Tarih.Date - gunler[i - 1].Tarih.Date).Days == 1;
-                seri = ardisik ? seri + 1 : 1;
-                enUzunSeri = Math.Max(enUzunSeri, seri);
-            }
+            var enUzunSeri = gunler.GroupBy(k => k.AliskanlikId, k => k.Tarih.Date).Select(SeriHelper.EnUzun).DefaultIfEmpty().Max();
 
             return new ProfilViewModel
             {

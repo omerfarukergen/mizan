@@ -1,4 +1,4 @@
-// Görevler, adımlar, gelen kutusu ve alışkanlıklar
+// Görevler, adımlar ve gelen kutusu
 (function () {
     'use strict';
 
@@ -25,32 +25,6 @@
             }
         } catch {
             kutu.checked = !kutu.checked;
-        }
-    });
-
-    // Alışkanlıkların son 14 günü
-    document.addEventListener('click', async (e) => {
-        const dot = e.target.closest('[data-toggle-habit-day]');
-        if (dot) {
-            const id = dot.getAttribute('data-habit-id');
-            const tarih = dot.getAttribute('data-toggle-habit-day');
-            dot.disabled = true;
-            try {
-                const res = await window.mizanFetch(`/Aliskanlik/GunToggle?id=${encodeURIComponent(id)}&tarih=${encodeURIComponent(tarih)}`, { method: 'POST' });
-                const data = await res.json();
-                if (data.success) {
-                    dot.classList.toggle('filled', data.tamamlandiMi);
-                    const card = dot.closest('[data-habit-card]');
-                    if (card) {
-                        const streakBadge = card.querySelector('[data-habit-streak-text]');
-                        if (streakBadge) streakBadge.textContent = `${data.guncelSeri} gün seri`;
-                    }
-                }
-            } catch (err) {
-                console.error('Günlük alışkanlık güncellenemedi:', err);
-            } finally {
-                dot.disabled = false;
-            }
         }
     });
 

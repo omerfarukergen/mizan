@@ -76,7 +76,7 @@
 
         const al = e.target.closest('[data-aliskanlik]');
         if (al) {
-            const d = await gonder(`/Aliskanlik/BugunToggle?id=${al.dataset.aliskanlik}`);
+            const d = await gonder(`/Aliskanlik/GunToggle?id=${al.dataset.aliskanlik}`);
             if (d.success) await yenile();
             return;
         }

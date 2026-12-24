@@ -28,3 +28,56 @@
     .ay { padding-inline: 4px; }
     .ay .gunler a { min-height: 58px; padding-top: 4px; }
 }
+
+/* ---------- Alışkanlıklar ---------- */
+.al-kart { padding: 16px; }
+.al-bas { display: flex; align-items: center; gap: 12px; }
+.al-bas h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.al-kart .tik input:checked { background: var(--r); border-color: var(--r); }
+.al-kart > p { display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; }
+.al-kart > p span + span { flex: none; }
+
+.al-gunler { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 14px; text-align: center; }
+.al-gunler span { padding-bottom: 4px; font-size: 13px; color: var(--soluk); }
+
+.al-gunler button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 42px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    cursor: pointer;
+}
+
+.al-gunler b {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--dolgu);
+    font-size: 15px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--soluk);
+}
+
+.al-gunler button:hover:enabled b { box-shadow: inset 0 0 0 2px var(--r); }
+.al-gunler [aria-pressed="true"] b { background: var(--r); color: #fff; font-weight: 600; }
+.al-gunler .bu b { box-shadow: 0 0 0 2px var(--kutu), 0 0 0 4px var(--r); }
+.al-gunler :disabled { cursor: default; }
+.al-gunler :disabled b { background: none; opacity: .5; }
+
+/* Arka arkaya yapılan günler zincir gibi bağlanır; hafta başında zincir alt satırdan sürer */
+.al-gunler [aria-pressed="true"] + [aria-pressed="true"]:not(:nth-child(7n + 1))::before {
+    content: "";
+    position: absolute;
+    top: calc(50% - 4px);
+    right: calc(50% + 15px);
+    width: calc(100% - 30px);
+    height: 8px;
+    background: var(--r);
+}

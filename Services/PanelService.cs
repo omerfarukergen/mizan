@@ -306,9 +306,6 @@ namespace Mizan.Services
                         var aliskanlik = new Aliskanlik
                         {
                             Ad = baslik,
-                            Ikon = string.IsNullOrWhiteSpace(request.Ikon) ? "✦" : request.Ikon.Trim(),
-                            HedefGunSayisi = 21,
-                            Durum = 1,
                             KullaniciId = kullaniciId
                         };
                         _context.Aliskanliklar.Add(aliskanlik);

@@ -103,7 +103,7 @@
                                     @for (var i = 0; i < Model.Aliskanliklar.Count; i++)
                                     {
                                         var a = Model.Aliskanliklar[i];
-                                        <button type="button" id="al-@a.Id" data-aliskanlik="@a.Id" aria-pressed="@(a.BugunTamamlandi ? "true" : "false")" style="--r:var(--@(new[] { "mavi", "turuncu", "yesil", "mor", "turkuaz", "kirmizi" }[i % 6]));--n:@a.SonYediGun">
+                                        <button type="button" id="al-@a.Id" data-aliskanlik="@a.Id" aria-pressed="@(a.BugunTamamlandi ? "true" : "false")" style="--r:@AliskanlikBugunDto.Renk(i);--n:@a.SonYediGun">
                                             <span class="halka"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" pathLength="7" /><circle cx="37" cy="37" r="32" pathLength="7" /></svg><span title="Son 7 günde">@a.SonYediGun/7</span></span>
                                             <b>@a.Ad</b>
                                             <small>@(a.BugunTamamlandi ? "Bugün tamam" : "Bugün bekliyor")</small>
