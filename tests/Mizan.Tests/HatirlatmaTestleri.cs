@@ -81,6 +81,18 @@ public sealed class HatirlatmaTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Eposta_ayari_yoksa_yalniz_bildirim_olusur()
+    {
+        var id = await GorevAcAsync();
+        var ayarsiz = new SahteEposta { AyarliMi = false };
+        using var kapsam = _app.Services.CreateScope();
+        await _servis.GorevHatirlatmalariniIsleAsync(kapsam.ServiceProvider.GetRequiredService<MizanDbContext>(), ayarsiz, Zaman, default);
+
+        Assert.Equal((0, 1), (ayarsiz.Deneme, BildirimSayisi()));
+        Assert.True(Gonderildi(id));
+    }
+
+    [Fact]
     public async Task Uygulama_kapaliyken_gecen_hatirlatma_acilinca_yine_gider()
     {
         var id = await GorevAcAsync();

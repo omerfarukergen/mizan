@@ -127,7 +127,8 @@ namespace Mizan.Services
                     });
                 }
 
-                if (gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
+                // E-posta kapalı ya da ayarsızsa uygulama içi bildirim yeterlidir; görev sürekli yeniden denenmesin
+                if (!emailService.AyarliMi || gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
                 {
                     gorev.MailGonderildiMi = true;
                     continue;

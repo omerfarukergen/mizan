@@ -43,7 +43,8 @@ builder.Services.AddAuthentication("CookieAuth")
         options.AccessDeniedPath = "/Account/AccessDenied";
         options.ExpireTimeSpan = TimeSpan.FromDays(7);
         options.SlidingExpiration = true;
-        // Her istekte hesabın hâlâ aktif ve rolünün aynı olduğunu doğrula (pasife alınan kullanıcı anında düşer)
+        // Her istekte hesabın hâlâ aktif, rolünün ve parolasının aynı olduğunu doğrula
+        // (pasife alınan ya da parolası değişen hesabın öteki oturumları anında düşer)
         options.Events.OnValidatePrincipal = async context =>
         {
             var iptal = context.HttpContext.RequestAborted;
@@ -51,8 +52,10 @@ builder.Services.AddAuthentication("CookieAuth")
             {
                 var db = context.HttpContext.RequestServices.GetRequiredService<MizanDbContext>();
                 var rol = context.Principal?.FindFirstValue(ClaimTypes.Role);
-                var gecerli = int.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
-                    && await db.Kullanicilar.AnyAsync(k => k.Id == id && k.Durum == 1 && k.Rol == rol, iptal);
+                var parola = int.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                    ? await db.Kullanicilar.Where(k => k.Id == id && k.Durum == 1 && k.Rol == rol).Select(k => k.Parola).FirstOrDefaultAsync(iptal)
+                    : null;
+                var gecerli = parola != null && context.Principal!.HasClaim(OturumDamgasi.ClaimTuru, OturumDamgasi.Hesapla(parola));
 
                 if (!gecerli)
                 {
@@ -119,7 +122,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions { FileProvider = new StatikDosyaSaglayici(app.Environment.WebRootPath) });
 app.UseStatusCodePagesWithReExecute("/Home/DurumKodu/{0}");
 app.UseRouting();
 

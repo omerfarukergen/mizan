@@ -206,22 +206,17 @@ namespace Mizan.Controllers
             var kullanici = await _context.Kullanicilar.FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null) return NotFound();
 
+            string? yeniResim = null;
             if (profilResmi != null && profilResmi.Length > 0)
             {
                 var (basarili, yolVeyaHata) = await ProfilResmiKaydetAsync(profilResmi);
-                if (!basarili)
-                {
-                    ModelState.AddModelError("profilResmi", yolVeyaHata);
-                }
-                else
-                {
-                    FizikselDosyaSil(kullanici.ProfilResmiYolu);
-                    kullanici.ProfilResmiYolu = yolVeyaHata;
-                }
+                if (!basarili) ModelState.AddModelError("profilResmi", yolVeyaHata);
+                else yeniResim = yolVeyaHata;
             }
 
             if (!ModelState.IsValid)
             {
+                FizikselDosyaSil(yeniResim);
                 var doluModel = await ProfilViewModelOlusturAsync(kullanici);
                 doluModel.AdSoyad = model.AdSoyad;
                 doluModel.Email = model.Email;
@@ -245,7 +240,12 @@ namespace Mizan.Controllers
             kullanici.EmailHatirlatmaAktif = model.EmailHatirlatmaAktif;
             kullanici.TarayiciBildirimAktif = model.TarayiciBildirimAktif;
 
+            // Eski fotoğraf ancak yenisi kaydedildikten sonra silinir
+            var eskiResim = yeniResim == null ? null : kullanici.ProfilResmiYolu;
+            kullanici.ProfilResmiYolu = yeniResim ?? kullanici.ProfilResmiYolu;
+
             await _context.SaveChangesAsync();
+            FizikselDosyaSil(eskiResim);
             await SignInKullaniciAsync(kullanici, true);
 
             TempData["Mesaj"] = "Profil ve tercihleriniz kaydedildi.";
@@ -297,7 +297,7 @@ namespace Mizan.Controllers
             await _context.SaveChangesAsync();
             await SignInKullaniciAsync(kullanici, true, parolaDegistirmeli: false);
 
-            TempData["Mesaj"] = "Parolanız başarıyla güncellendi.";
+            TempData["Mesaj"] = "Parolan güncellendi. Diğer cihazlardaki oturumların kapatıldı.";
             return RedirectToAction(nameof(Profil));
         }
 
@@ -314,17 +314,30 @@ namespace Mizan.Controllers
                 return RedirectToAction(nameof(Profil));
             }
 
+            if (!_emailService.AyarliMi)
+            {
+                TempData["Hata"] = "E-posta gönderilmedi: uygulamada e-posta ayarı yapılmamış.";
+                return RedirectToAction(nameof(Profil));
+            }
+
+            if (!_denemeSinirlayici.TestEpostasinaIzinVar(kullaniciId))
+            {
+                TempData["Hata"] = $"Çok fazla test e-postası istedin. {GirisDenemeSinirlayici.Pencere.TotalMinutes:0} dakika sonra yeniden dene.";
+                return RedirectToAction(nameof(Profil));
+            }
+
+            var ad = HtmlEncoder.Default.Encode(kullanici.AdSoyad ?? kullanici.KullaniciAdi);
             var html = $@"
 <div style=""background:#121214;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:28px;border-radius:12px;max-width:480px;margin:0 auto;border:1px solid #27272a;"">
   <div style=""font-size:12px;color:#a1a1aa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;"">Mizan</div>
   <h2 style=""margin:0 0 10px;font-size:19px;color:#f4f4f5;"">Hatırlatma E-Postası Hazır ✓</h2>
-  <p style=""margin:0;font-size:14px;color:#a1a1aa;line-height:1.6;"">Merhaba {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, Mizan e-posta bildirimlerin başarıyla bağlandı. Görevlerine hatırlatma zamanı eklediğinde buraya otomatik bildirim gelecek.</p>
+  <p style=""margin:0;font-size:14px;color:#a1a1aa;line-height:1.6;"">Merhaba {ad}, Mizan e-posta bildirimlerin başarıyla bağlandı. Görevlerine hatırlatma zamanı eklediğinde buraya otomatik bildirim gelecek.</p>
 </div>";
 
             var basarili = await _emailService.SendEmailAsync(kullanici.Email, "Mizan — Test Hatırlatma E-Postası", html);
-            TempData["Mesaj"] = basarili
+            TempData[basarili ? "Mesaj" : "Hata"] = basarili
                 ? $"Test e-postası {kullanici.Email} adresine gönderildi."
-                : "E-posta gönderilemedi. Konsol loglarını kontrol edin.";
+                : "E-posta gönderilemedi. E-posta ayarlarını kontrol et.";
 
             return RedirectToAction(nameof(Profil));
         }
@@ -765,7 +778,8 @@ namespace Mizan.Controllers
                 new("ProfilResmi", kullanici.ProfilResmiYolu ?? string.Empty),
                 new("ParaBirimi", string.IsNullOrWhiteSpace(kullanici.ParaBirimi) ? "₺" : kullanici.ParaBirimi),
                 new("TarayiciBildirim", kullanici.TarayiciBildirimAktif ? "1" : "0"),
-                new(ClaimTypes.Role, kullanici.Rol)
+                new(ClaimTypes.Role, kullanici.Rol),
+                new(OturumDamgasi.ClaimTuru, OturumDamgasi.Hesapla(kullanici.Parola))
             };
 
             if (parolaDegistirmeli ?? User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1"))

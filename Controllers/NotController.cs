@@ -104,6 +104,8 @@ namespace Mizan.Controllers
 
             if (!ModelState.IsValid)
             {
+                GorselleriSil([model.KapakResmiYolu, .. yuklenenEkler]);
+                model.KapakResmiYolu = null;
                 await KategorileriYukleAsync(model.KategoriId);
                 return View(model);
             }
@@ -207,40 +209,42 @@ namespace Mizan.Controllers
                 return NotFound();
             }
 
+            string? yeniKapak = null;
             if (kapakResmi != null && kapakResmi.Length > 0)
             {
                 var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(kapakResmi);
                 if (!basarili)
                     ModelState.AddModelError("kapakResmi", yolVeyaHata);
                 else
-                    mevcut.KapakResmiYolu = yolVeyaHata;
+                    yeniKapak = yolVeyaHata;
             }
 
-            if (ekGorseller != null && ekGorseller.Count > 0)
+            var yeniEkler = new List<string>();
+            foreach (var dosya in (ekGorseller ?? []).Where(f => f.Length > 0))
             {
-                foreach (var dosya in ekGorseller.Where(f => f.Length > 0))
+                var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(dosya);
+                if (!basarili)
                 {
-                    var (basarili, yolVeyaHata) = await NotGorseliKaydetAsync(dosya);
-                    if (!basarili)
-                    {
-                        ModelState.AddModelError("ekGorseller", yolVeyaHata);
-                        break;
-                    }
-                    mevcut.Gorseller.Add(new NotGorsel
-                    {
-                        NotKaydiId = mevcut.Id,
-                        DosyaYolu = yolVeyaHata,
-                        YuklenmeTarihi = DateTime.Now
-                    });
+                    ModelState.AddModelError("ekGorseller", yolVeyaHata);
+                    break;
                 }
+                yeniEkler.Add(yolVeyaHata);
             }
 
             if (!ModelState.IsValid)
             {
+                GorselleriSil([yeniKapak, .. yeniEkler]);
                 model.KapakResmiYolu = mevcut.KapakResmiYolu;
                 model.Gorseller = mevcut.Gorseller;
                 await KategorileriYukleAsync(model.KategoriId);
                 return View(model);
+            }
+
+            var eskiKapak = yeniKapak == null ? null : mevcut.KapakResmiYolu;
+            mevcut.KapakResmiYolu = yeniKapak ?? mevcut.KapakResmiYolu;
+            foreach (var yol in yeniEkler)
+            {
+                mevcut.Gorseller.Add(new NotGorsel { NotKaydiId = mevcut.Id, DosyaYolu = yol, YuklenmeTarihi = DateTime.Now });
             }
 
             mevcut.Baslik = model.Baslik.Trim();
@@ -250,6 +254,7 @@ namespace Mizan.Controllers
             mevcut.GuncellemeTarihi = DateTime.Now;
 
             await _context.SaveChangesAsync();
+            GorselleriSil(eskiKapak);
 
             TempData["Mesaj"] = "Not kaydedildi.";
             return RedirectToAction(nameof(Duzenle), new { id = mevcut.Id });
@@ -264,9 +269,11 @@ namespace Mizan.Controllers
             if (notKaydi == null)
                 return Json(new { success = false, message = "Not bulunamadı." });
 
+            var eskiKapak = notKaydi.KapakResmiYolu;
             notKaydi.KapakResmiYolu = null;
             notKaydi.GuncellemeTarihi = DateTime.Now;
             await _context.SaveChangesAsync();
+            GorselleriSil(eskiKapak);
 
             return Json(new { success = true });
         }
@@ -283,6 +290,7 @@ namespace Mizan.Controllers
 
             _context.NotGorselleri.Remove(gorsel);
             await _context.SaveChangesAsync();
+            GorselleriSil(gorsel.DosyaYolu);
 
             return Json(new { success = true });
         }
@@ -386,6 +394,11 @@ namespace Mizan.Controllers
                 success = true,
                 saat = mevcut.GuncellemeTarihi.ToString("HH:mm")
             });
+        }
+
+        private void GorselleriSil(params IEnumerable<string?> yollar)
+        {
+            foreach (var yol in yollar) Mizan.Services.DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, yol);
         }
 
         private Task<(bool Basarili, string YolVeyaHata)> NotGorseliKaydetAsync(IFormFile dosya)

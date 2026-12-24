@@ -23,6 +23,11 @@ namespace Mizan.Services
             _logger = logger;
         }
 
+        public bool AyarliMi =>
+            !string.IsNullOrWhiteSpace(_configuration["EmailSettings:ResendApiKey"]) ||
+            !string.IsNullOrWhiteSpace(_configuration["EmailSettings:SenderEmail"]) &&
+            !string.IsNullOrWhiteSpace(_configuration["EmailSettings:AppPassword"]);
+
         public async Task<bool> SendEmailAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(toEmail))
@@ -48,9 +53,8 @@ namespace Mizan.Services
             if (string.IsNullOrWhiteSpace(senderEmail) || string.IsNullOrWhiteSpace(appPassword))
             {
                 _logger.LogInformation(
-                    "SMTP ayarları boş, hatırlatma e-postası simüle edildi. Alıcı: {ToEmail}, Konu: {Subject}",
-                    toEmail, subject);
-                return true;
+                    "E-posta ayarları boş olduğu için gönderilmedi. Konu: {Subject}", subject);
+                return false;
             }
 
             try

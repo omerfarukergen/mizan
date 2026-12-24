@@ -32,6 +32,21 @@ public sealed class GirisTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Parola_degisince_oteki_oturumlar_duser_degistiren_kalir()
+    {
+        var (telefon, _) = await _app.KullaniciAcAsync("ali");
+        var bilgisayar = _app.YeniTarayici();
+        await bilgisayar.GirisAsync("ali", Parola);
+        Assert.Equal(HttpStatusCode.OK, (await bilgisayar.GetAsync("/Harcama")).StatusCode);
+
+        await telefon.FormGonderAsync("/Account/Profil", "/Account/SifreDegistir",
+            ("MevcutParola", Parola), ("YeniParola", "yeni-parola-2"), ("YeniParolaTekrar", "yeni-parola-2"));
+
+        Assert.Equal(HttpStatusCode.OK, (await telefon.GetAsync("/Harcama")).StatusCode);
+        Assert.Contains("/Account/Login", (await bilgisayar.GetAsync("/Harcama")).Headers.Location!.OriginalString);
+    }
+
+    [Fact]
     public async Task Yetkisi_alinan_admin_yonetim_sayfasini_acamaz()
     {
         var (admin, id) = await _app.KullaniciAcAsync("yonetici", rol: "Admin");

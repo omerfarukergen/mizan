@@ -377,7 +377,7 @@ namespace Mizan.Services
                 }
                 if (!string.IsNullOrWhiteSpace(slotAdi))
                 {
-                    kullanici.SonRadarSlotAnahtari = $"{simdi:yyyy-MM-dd}_{slotAdi}";
+                    kullanici.SonRadarSlotAnahtari = SlotIsaretle(kullanici.SonRadarSlotAnahtari, simdi, slotAdi);
                 }
                 await _context.SaveChangesAsync(cancellationToken);
             }
@@ -389,13 +389,48 @@ namespace Mizan.Services
         }
 
         /// <summary>
+        /// Bugün denenmiş bülten saatlerini tek alanda biriktirir: "2026-12-24_Sabah_Ogle". Gün değişince baştan başlar.
+        /// </summary>
+        internal static string SlotIsaretle(string? kayit, DateTime simdi, string slotAdi)
+        {
+            var gun = simdi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            if (kayit?.StartsWith(gun, StringComparison.Ordinal) != true) return $"{gun}_{slotAdi}";
+            return SlotDenendi(kayit, simdi, slotAdi) ? kayit : $"{kayit}_{slotAdi}";
+        }
+
+        private static bool SlotDenendi(string? kayit, DateTime simdi, string slotAdi)
+        {
+            var parcalar = (kayit ?? "").Split('_');
+            return parcalar[0] == simdi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) && parcalar.Contains(slotAdi);
+        }
+
+        /// <summary>Şu an [saat, saat + 90 dk) penceresinde olan ve bugün henüz denenmemiş ilk bülten.</summary>
+        internal static string? SiradakiSlot(Kullanici k, DateTime simdi)
+        {
+            var slotlar = new (string Ad, bool Aktif, string Saat)[]
+            {
+                ("Sabah", k.RadarSabahAktif, string.IsNullOrWhiteSpace(k.RadarSabahSaat) ? k.RadarBultenSaati : k.RadarSabahSaat),
+                ("Ogle", k.RadarOgleAktif, k.RadarOgleSaat),
+                ("Aksam", k.RadarAksamAktif, k.RadarAksamSaat)
+            };
+
+            foreach (var slot in slotlar)
+            {
+                var zaman = simdi.Date.Add(SaatCozumle(slot.Saat));
+                if (slot.Aktif && simdi >= zaman && simdi < zaman.AddMinutes(90) && !SlotDenendi(k.SonRadarSlotAnahtari, simdi, slot.Ad))
+                    return slot.Ad;
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// RadarBackgroundService tarafından her 15 dakikada bir çağrılır.
         /// Sabah / Öğle / Akşam slotlarını 90 dakikalık pencere içinde kontrol eder; geç açılışta eski slotları peş peşe göndermez.
         /// </summary>
         public async Task ArkaPlanKontroluYapAsync(CancellationToken cancellationToken = default)
         {
             var simdi = DateTime.Now;
-            var bugun = simdi.Date;
             var taramaAraligiDk = Math.Clamp(_settings.TaramaAraligiDakika, 15, 720);
 
             var kullanicilar = await _context.Kullanicilar
@@ -410,33 +445,7 @@ namespace Mizan.Services
                 try
                 {
                     var emailVar = !string.IsNullOrWhiteSpace(k.Email);
-                    string? tetiklenecekSlot = null;
-
-                    if (k.RadarMailAktif && emailVar)
-                    {
-                        var slotlar = new (string Ad, bool Aktif, string Saat)[]
-                        {
-                            ("Sabah", k.RadarSabahAktif, string.IsNullOrWhiteSpace(k.RadarSabahSaat) ? k.RadarBultenSaati : k.RadarSabahSaat),
-                            ("Ogle", k.RadarOgleAktif, k.RadarOgleSaat),
-                            ("Aksam", k.RadarAksamAktif, k.RadarAksamSaat)
-                        };
-
-                        foreach (var slot in slotlar)
-                        {
-                            if (!slot.Aktif) continue;
-                            var slotZamani = bugun.Add(SaatCozumle(slot.Saat));
-                            var anahtar = $"{bugun:yyyy-MM-dd}_{slot.Ad}";
-
-                            // Yalnızca [slotZamani, slotZamani + 90 dk) penceresinde ve henüz gönderilmediyse tetikle
-                            if (simdi >= slotZamani &&
-                                simdi < slotZamani.AddMinutes(90) &&
-                                !string.Equals(k.SonRadarSlotAnahtari, anahtar, StringComparison.Ordinal))
-                            {
-                                tetiklenecekSlot = slot.Ad;
-                                break;
-                            }
-                        }
-                    }
+                    var tetiklenecekSlot = k.RadarMailAktif && emailVar ? SiradakiSlot(k, simdi) : null;
 
                     if (tetiklenecekSlot != null)
                     {

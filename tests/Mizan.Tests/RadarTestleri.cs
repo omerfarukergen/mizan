@@ -120,6 +120,24 @@ public sealed class RadarTestleri : IDisposable
     }
 
     [Fact]
+    public void Yakin_bulten_saatleri_birbirini_yeniden_tetiklemez()
+    {
+        var k = new Kullanici { RadarSabahSaat = "12:00", RadarOgleSaat = "13:00", RadarAksamSaat = "13:15" };
+        var gonderilen = new List<string>();
+
+        // Servis gibi 15 dakikada bir, iki gün boyunca
+        for (var simdi = new DateTime(2026, 12, 24); simdi < new DateTime(2026, 12, 26); simdi = simdi.AddMinutes(15))
+        {
+            if (RadarTaramaKoordinatorService.SiradakiSlot(k, simdi) is not { } slot) continue;
+            gonderilen.Add($"{simdi.Day}{slot}");
+            k.SonRadarSlotAnahtari = RadarTaramaKoordinatorService.SlotIsaretle(k.SonRadarSlotAnahtari, simdi, slot);
+            Assert.True(k.SonRadarSlotAnahtari.Length <= 40);
+        }
+
+        Assert.Equal(["24Sabah", "24Ogle", "24Aksam", "25Sabah", "25Ogle", "25Aksam"], gonderilen);
+    }
+
+    [Fact]
     public async Task Test_bulteni_gitmezse_basarisiz_doner()
     {
         var id = await KullaniciVeHaberAsync(3);

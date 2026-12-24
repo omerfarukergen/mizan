@@ -94,6 +94,8 @@ namespace Mizan.Controllers
 
             if (!ModelState.IsValid)
             {
+                FisSil(model.FisResmiYolu);
+                model.FisResmiYolu = null;
                 ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
                 return View(model);
             }
@@ -138,14 +140,17 @@ namespace Mizan.Controllers
                 else yeniFisYolu = yolVeyaHata;
             }
 
+            var eskiFisYolu = mevcut.FisResmiYolu;
             if (!ModelState.IsValid)
             {
-                model.FisResmiYolu = mevcut.FisResmiYolu;
+                FisSil(yeniFisYolu);
+                model.FisResmiYolu = eskiFisYolu;
                 ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
                 return View(model);
             }
 
             await _finansService.IslemGuncelleAsync(AktifKullaniciId, id, model, yeniFisYolu);
+            if (yeniFisYolu != null) FisSil(eskiFisYolu);
             TempData["Mesaj"] = "Finans kaydı güncellendi.";
             return RedirectToAction(nameof(Index));
         }
@@ -304,6 +309,8 @@ namespace Mizan.Controllers
 
             return RedirectToAction(nameof(Index), new { tab = "butce" });
         }
+
+        private void FisSil(string? yol) => DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, yol);
 
         private Task<(bool Basarili, string YolVeyaHata)> FisGorseliKaydetAsync(IFormFile dosya)
         {
