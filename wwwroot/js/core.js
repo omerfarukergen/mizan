@@ -13,6 +13,16 @@
             .replace(/'/g, '&#39;');
     };
 
+    Mizan.paraBirimi = () => document.body.getAttribute('data-currency') || '₺';
+
+    // Tutarı kullanıcının para birimiyle yazar; bakiyeler gizliyse maskeler
+    Mizan.paraHtml = function (tutar, isaret) {
+        const sayi = Number(tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const metin = `${isaret || ''}${sayi} ${Mizan.paraBirimi()}`;
+        const gizli = localStorage.getItem('mizan_hide_money') === '1';
+        return `<span class="mizan-money" data-real="${Mizan.escapeHtml(metin)}">${Mizan.escapeHtml(gizli ? `•••• ${Mizan.paraBirimi()}` : metin)}</span>`;
+    };
+
     // Geriye dönük uyumluluk alias'ı
     window.escapeHtml = Mizan.escapeHtml;
 
@@ -77,10 +87,9 @@
         if (typeof aylikHarcama === 'number') {
             const el = document.getElementById('summaryMonthlyExpense');
             if (el) {
-                el.textContent = aylikHarcama.toLocaleString('tr-TR', {
-                    minimumFractionDigits: 0,
-                    maximumFractionDigits: 2
-                }) + ' ₺';
+                const metin = `${aylikHarcama.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${Mizan.paraBirimi()}`;
+                el.setAttribute('data-real', metin);
+                el.textContent = localStorage.getItem('mizan_hide_money') === '1' ? `•••• ${Mizan.paraBirimi()}` : metin;
             }
         }
     };
@@ -249,7 +258,7 @@
     function applyMoneyPrivacy() {
         const hidden = localStorage.getItem(PRIVACY_KEY) === '1';
         if (privacyToggleIcon) privacyToggleIcon.textContent = hidden ? '🙈' : '👁️';
-        const defaultCur = document.body.getAttribute('data-currency') || '₺';
+        const defaultCur = Mizan.paraBirimi();
 
         document.querySelectorAll('.mizan-money').forEach(el => {
             if (!el.hasAttribute('data-real')) {

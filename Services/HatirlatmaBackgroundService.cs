@@ -207,6 +207,12 @@ namespace Mizan.Services
             var sonrakiAyBasi = ayBasi.AddMonths(1);
             bool degisiklikVar = false;
 
+            var paraBirimleri = await db.Kullanicilar
+                .AsNoTracking()
+                .ToDictionaryAsync(k => k.Id, k => k.ParaBirimi, cancellationToken);
+            string Birim(int kullaniciId) =>
+                paraBirimleri.TryGetValue(kullaniciId, out var pb) && !string.IsNullOrWhiteSpace(pb) ? pb : "₺";
+
             // 1. 3 gün içinde günü gelecek tekrar eden ödemeler
             var tekrarEdenler = await db.TekrarEdenIslemler
                 .AsNoTracking()
@@ -233,7 +239,7 @@ namespace Mizan.Services
                         db.Bildirimler.Add(new Bildirim
                         {
                             Baslik = baslik,
-                            Mesaj = $"{t.Tutar:N0} ₺ tutarındaki sabit ödemen {gunMetin} gerçekleşecek.",
+                            Mesaj = $"{t.Tutar:N0} {Birim(t.KullaniciId)} tutarındaki sabit ödemen {gunMetin} gerçekleşecek.",
                             Tur = "TekrarEden",
                             OkunduMu = false,
                             OlusturmaTarihi = DateTime.Now,
@@ -290,7 +296,7 @@ namespace Mizan.Services
                             db.Bildirimler.Add(new Bildirim
                             {
                                 Baslik = baslik,
-                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {limit.Value:N0} ₺).",
+                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {limit.Value:N0} {Birim(g.KullaniciId)}).",
                                 Tur = "Butce",
                                 OkunduMu = false,
                                 OlusturmaTarihi = DateTime.Now,

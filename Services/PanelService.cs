@@ -113,7 +113,7 @@ namespace Mizan.Services
 
             var bugunTumGorevler = await _context.Gorevler
                 .AsNoTracking()
-                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && (g.SonTarih == null || g.SonTarih <= yarin))
+                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && (g.SonTarih == null || g.SonTarih < yarin))
                 .Select(g => g.TamamlandiMi)
                 .ToListAsync(cancellationToken);
 

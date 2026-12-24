@@ -385,7 +385,7 @@
 
 <!-- Günü Kapat Modalı -->
 @{
-    var bugunTamamlanmayanlar = Model.BugunkuGorevler.Where(g => !g.TamamlandiMi).ToList();
+    var bugunTamamlanmayanlar = Model.BugunkuGorevler.Where(g => !g.TamamlandiMi && g.SonTarih?.Date <= Model.Bugun).ToList();
 }
 <div id="gunuKapatModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
     <div class="mizan-modal-content" style="text-align:left;padding:24px;">

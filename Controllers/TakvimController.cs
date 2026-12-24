@@ -156,6 +156,7 @@ namespace Mizan.Controllers
                     id = h.Id,
                     baslik = h.Baslik,
                     tutar = h.Tutar,
+                    islemTuru = h.IslemTuru,
                     ikon = !string.IsNullOrWhiteSpace(h.Ikon) ? h.Ikon : (h.Kategori != null && !string.IsNullOrWhiteSpace(h.Kategori.Ikon) ? h.Kategori.Ikon : "🏷️"),
                     kategori = h.Kategori != null ? h.Kategori.KategoriAdi : "Genel"
                 })

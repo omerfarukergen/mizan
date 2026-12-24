@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Haftalık Özet";
     var tr = new CultureInfo("tr-TR");
+    var paraBirimi = User.FindFirst("ParaBirimi")?.Value ?? "₺";
 }
 
 <div class="mizan-container-wide">
@@ -51,7 +52,7 @@
 
         <div class="stat-card">
             <div class="stat-label">Haftalık Harcama</div>
-            <div class="stat-value">@Model.HaftalikToplamHarcama.ToString("N0", tr) ₺</div>
+            <div class="stat-value"><span class="mizan-money">@Model.HaftalikToplamHarcama.ToString("N0", tr) @paraBirimi</span></div>
             <div class="stat-sub">Son 7 gün toplamı</div>
         </div>
     </div>
@@ -102,7 +103,7 @@
                         <div class="bar-row">
                             <div class="bar-meta">
                                 <span>@kat.KategoriAdi</span>
-                                <span style="color:var(--text-secondary);">@kat.Tutar.ToString("N2", tr) ₺ (%@kat.Yuzde)</span>
+                                <span style="color:var(--text-secondary);"><span class="mizan-money">@kat.Tutar.ToString("N2", tr) @paraBirimi</span> (%@kat.Yuzde)</span>
                             </div>
                             <div class="bar-track">
                                 <div class="bar-fill" style="width:@(kat.Yuzde)%;"></div>

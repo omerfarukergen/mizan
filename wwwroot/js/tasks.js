@@ -267,11 +267,9 @@
             if (data.tekrarEdenler && data.tekrarEdenler.length > 0) {
                 html += `<div class="section-heading" style="margin:14px 0 8px;"><h2>Planlı Sabit İşlemler</h2></div><div class="mizan-list">`;
                 data.tekrarEdenler.forEach(t => {
-                    const tt = Number(t.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                    const isaret = t.islemTuru === 'Gelir' ? '+' : '-';
                     html += `<div class="mizan-list-item" style="padding:10px 14px;">
                         <span style="font-size:13.5px;">↻ ${esc(t.baslik)}</span>
-                        <strong style="font-size:13px;">${isaret}${tt} ₺</strong>
+                        <strong style="font-size:13px;">${window.Mizan.paraHtml(t.tutar, t.islemTuru === 'Gelir' ? '+' : '-')}</strong>
                     </div>`;
                 });
                 html += '</div>';
@@ -295,10 +293,9 @@
             if (data.harcamalar.length > 0) {
                 html += '<div class="mizan-list">';
                 data.harcamalar.forEach(h => {
-                    const t = Number(h.tutar).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                     html += `<div class="mizan-list-item" style="padding:10px 14px;">
                         <a href="/Harcama/Duzenle/${h.id}" style="font-size:13.5px;">${esc(h.ikon || '🏷️')} ${esc(h.baslik)}</a>
-                        <strong style="font-size:13px;">${t} ₺</strong>
+                        <strong style="font-size:13px;">${window.Mizan.paraHtml(h.tutar, h.islemTuru === 'Gelir' ? '+' : '-')}</strong>
                     </div>`;
                 });
                 html += '</div>';

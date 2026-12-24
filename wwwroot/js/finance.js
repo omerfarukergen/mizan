@@ -78,7 +78,7 @@
                     const tEl = card.querySelector('[data-hedef-tutar-text]');
                     const yEl = card.querySelector('[data-hedef-yuzde-text]');
                     const bar = card.querySelector('[data-hedef-bar]');
-                    if (tEl) tEl.textContent = `${bText} / ${hText} ₺`;
+                    if (tEl) tEl.textContent = `${bText} / ${hText} ${window.Mizan.paraBirimi()}`;
                     if (yEl) yEl.textContent = `%${data.yuzde}`;
                     if (bar) bar.style.width = `${data.yuzde}%`;
                 }
@@ -464,7 +464,7 @@
                             label: (ctx) => {
                                 const item = items[ctx.dataIndex];
                                 const t = Number(item.value).toLocaleString('tr-TR', { minimumFractionDigits: 2 });
-                                return ` ${t} ₺ (%${item.pay})`;
+                                return ` ${t} ${window.Mizan.paraBirimi()} (%${item.pay})`;
                             }
                         }
                     }

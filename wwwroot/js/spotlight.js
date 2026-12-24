@@ -145,7 +145,7 @@
                     spotlightPills.innerHTML = '';
                     pendingCardSavers = [];
 
-                    const cur = document.body.getAttribute('data-currency') || '₺';
+                    const cur = window.Mizan.paraBirimi();
 
                     // OKUMA / SORGULAMA (READ INTENT) YANIT KARTI
                     if (data.niyetTipi === 'Sorgu' && data.sorguYanit) {
@@ -383,11 +383,6 @@
         const empty = list.querySelector('.empty-state, .empty-state-rich');
         if (empty) empty.remove();
 
-        const tutarText = Number(item.tutar).toLocaleString('tr-TR', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-
         const row = document.createElement('div');
         row.className = 'mizan-list-item';
         row.innerHTML = `
@@ -397,7 +392,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
                 <span style="color:var(--text-muted);font-size:12.5px;">${esc(item.tarih)}</span>
-                <strong style="font-weight:500;">${tutarText} ₺</strong>
+                <strong style="font-weight:500;">${window.Mizan.paraHtml(item.tutar, item.tur === 'Gelir' ? '+' : '-')}</strong>
             </div>`;
         list.prepend(row);
     }
