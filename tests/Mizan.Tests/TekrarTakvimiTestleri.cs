@@ -55,6 +55,24 @@ public class TekrarTakvimiTestleri
     public void Kacan_donemler_sonradan_islenir(string periyot, int gun, string son, string acilis, string beklenen) =>
         Assert.Equal(beklenen.Split(' '), Isle(periyot, gun, G(son), acilis, acilis));
 
+    [Theory]
+    [InlineData("Aylik", 25, "2026-11-25", "2026-12-25 2027-01-25")]
+    [InlineData("Aylik", 23, "2026-12-23", "2027-01-23")]
+    [InlineData("Aylik", 31, "2026-11-30", "2026-12-31 2027-01-31")]
+    [InlineData("Haftalik", 1, "2027-01-10", "2027-01-17 2027-01-24 2027-01-31")]
+    [InlineData("Yillik", 10, "2026-01-10", "2027-01-10")]
+    [InlineData("Yillik", 10, "2026-03-10", "")]
+    public void Gelecek_vadeler_yalniz_istenen_araligi_verir(string periyot, int gun, string son, string beklenen) =>
+        Assert.Equal(beklenen, string.Join(' ', TekrarEdenIslemService.GelecekVadeler(
+            new TekrarEdenIslem { Periyot = periyot, IslemGunu = gun, SonIslenmeTarihi = G(son) }, G("2026-12-24"), G("2027-01-31")).Select(v => v.ToString("yyyy-MM-dd"))));
+
+    [Theory]
+    [InlineData("Aylik", 31, "2027-03-31", "2027-02-28")]
+    [InlineData("Haftalik", 1, "2027-01-06", "2026-12-30")]
+    [InlineData("Yillik", 6, "2027-01-06", "2026-01-06")]
+    public void Onceki_vade_bir_donem_geriye_gider(string periyot, int gun, string vade, string beklenen) =>
+        Assert.Equal(G(beklenen), TekrarEdenIslemService.OncekiVade(new TekrarEdenIslem { Periyot = periyot, IslemGunu = gun }, G(vade)));
+
     [Fact]
     public void Gec_acilista_icinde_bulunulan_ay_atlanmaz() =>
         Assert.Equal(["2026-12-25", "2027-01-25"], Isle("Aylik", 25, G("2026-11-25"), "2027-01-02", "2027-01-31"));

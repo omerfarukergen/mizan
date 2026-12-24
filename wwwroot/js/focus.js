@@ -4,13 +4,11 @@
 
     // ==================== 1. KALICI ODAK ZAMANLAYICI ====================
     const STORAGE_KEY = 'mizan_focus_timer_v2';
-    const focusToggleBtn = document.getElementById('focusToggleBtn');
     const focusPanel = document.getElementById('focusPanel');
-    const focusPanelClose = document.getElementById('focusPanelClose');
     const focusClockText = document.getElementById('focusClockText');
     const focusBigDisplay = document.getElementById('focusBigDisplay');
-    const focusStatusDot = document.getElementById('focusStatusDot');
     const focusStartPauseBtn = document.getElementById('focusStartPauseBtn');
+    const focusHizliBtn = document.getElementById('focusHizliBtn');
     const focusResetBtn = document.getElementById('focusResetBtn');
     const focusFinishSaveBtn = document.getElementById('focusFinishSaveBtn');
     const focusFeedback = document.getElementById('focusFeedback');
@@ -22,7 +20,7 @@
     const focusCustomMinutes = document.getElementById('focusCustomMinutes');
     const focusApplyCustom = document.getElementById('focusApplyCustom');
 
-    if (focusToggleBtn && focusPanel) {
+    if (focusPanel) {
         let state = loadTimerState();
 
         function defaultTimerState() {
@@ -82,8 +80,8 @@
             const formatted = formatMMSS(displaySec);
             if (focusClockText) focusClockText.textContent = formatted;
             if (focusBigDisplay) focusBigDisplay.textContent = formatted;
-            if (focusStatusDot) focusStatusDot.classList.toggle('running', state.running);
-            if (focusStartPauseBtn) focusStartPauseBtn.textContent = state.running ? 'Duraklat' : 'Başlat';
+            focusClockText?.classList.toggle('calisiyor', state.running);
+            [focusStartPauseBtn, focusHizliBtn].forEach(b => { if (b) b.textContent = state.running ? 'Duraklat' : 'Başlat'; });
 
             document.querySelectorAll('[data-focus-mode]').forEach(tab => {
                 tab.classList.toggle('active', tab.getAttribute('data-focus-mode') === state.mode);
@@ -94,7 +92,7 @@
 
             if (focusLinkedTask && focusLinkedTaskTitle) {
                 if (state.gorevBaslik) {
-                    focusLinkedTaskTitle.textContent = `🎯 ${state.gorevBaslik}`;
+                    focusLinkedTaskTitle.textContent = state.gorevBaslik;
                     focusLinkedTask.style.display = 'flex';
                 } else {
                     focusLinkedTask.style.display = 'none';
@@ -121,10 +119,8 @@
                 });
                 const data = await res.json();
                 if (data.success) {
-                    if (focusFeedback) focusFeedback.textContent = `✓ ${data.sureDakika} dk odak oturumu kaydedildi.`;
-                    if (typeof data.bugunkuOdakDakika === 'number' && window.mizanUpdateFocusSummary) {
-                        window.mizanUpdateFocusSummary(data.bugunkuOdakDakika);
-                    }
+                    if (focusFeedback) focusFeedback.textContent = `${data.sureDakika} dk odak kaydedildi. Bugün toplam ${data.bugunkuOdakDakika} dk.`;
+                    window.Mizan.degisti();
                 }
             } catch (err) {
                 console.error('Odak oturumu kaydedilemedi:', err);
@@ -183,23 +179,13 @@
             state.sessionStartIso = new Date().toISOString();
             saveTimerState();
             renderTimer();
-            focusPanel.classList.add('open');
+            window.Mizan.panelAc('focusPanel');
         };
 
-        focusToggleBtn.addEventListener('click', () => {
-            focusPanel.classList.toggle('open');
-        });
-
-        if (focusPanelClose) {
-            focusPanelClose.addEventListener('click', () => focusPanel.classList.remove('open'));
-        }
-
-        if (focusStartPauseBtn) {
-            focusStartPauseBtn.addEventListener('click', () => {
-                if (state.running) pauseTimer();
-                else startTimer();
-            });
-        }
+        [focusStartPauseBtn, focusHizliBtn].forEach(b => b?.addEventListener('click', () => {
+            if (state.running) pauseTimer();
+            else startTimer();
+        }));
 
         if (focusResetBtn) {
             focusResetBtn.addEventListener('click', resetTimer);
@@ -287,7 +273,7 @@
             try { ambientNode?.stop(); } catch { /* ignore */ }
             ambientNode = null;
             ambientPlaying = false;
-            if (zenAmbientBtn) zenAmbientBtn.textContent = '🌧️ Ortam Sesi: Kapalı';
+            if (zenAmbientBtn) zenAmbientBtn.textContent = 'Yağmur sesi: kapalı';
             return;
         }
 
@@ -325,7 +311,7 @@
 
             ambientNode = src;
             ambientPlaying = true;
-            if (zenAmbientBtn) zenAmbientBtn.textContent = '🌧️ Ortam Sesi: Açık';
+            if (zenAmbientBtn) zenAmbientBtn.textContent = 'Yağmur sesi: açık';
         } catch (err) {
             console.error('Ortam sesi başlatılamadı:', err);
         }
@@ -363,7 +349,7 @@
 
             if (zenBigClock && clockSrc) zenBigClock.textContent = clockSrc.textContent;
             if (zenTaskTitle) {
-                const txt = taskSrc && taskSrc.textContent.trim() ? taskSrc.textContent.trim() : 'Derin Çalışma Oturumu';
+                const txt = taskSrc && taskSrc.textContent.trim() ? taskSrc.textContent.trim() : 'Odak';
                 zenTaskTitle.textContent = txt;
             }
             if (zenStartPauseBtn && startSrc) zenStartPauseBtn.textContent = startSrc.textContent;
@@ -385,7 +371,7 @@
             openZenModeBtn.addEventListener('click', () => {
                 syncZenDisplay();
                 zenOverlay.classList.add('open');
-                focusPanel?.classList.remove('open');
+                window.Mizan.panelAc(null);
             });
         }
 

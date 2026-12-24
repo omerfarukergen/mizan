@@ -62,9 +62,10 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 
 ## Özellikler
 
-### Panel ve asistan
+### Bugün ve asistan
 
-- **Genel panel:** Görevler, ayın net bakiyesi, günlük odak süresi, alışkanlık serisi, yaklaşan ödemeler, geri sayımlar ve Radar'dan öne çıkanlar.
+- **Bugün:** Üstte iki haftalık gün şeridi, altında seçtiğin günün işleri ve kayıtları. Gecikenler, alışkanlıkların son yedi günü, gelecek gelire kadar günlük pay ve yaklaşan ödemelerle önemli günler aynı ekranda durur.
+- **Günlük pay:** Eldeki paradan, bir sonraki düzenli gelirine kadarki sabit ödemeler düşülür ve kalan günlere bölünür.
 - **Doğal dille kayıt:** Tek cümleden birden fazla kayıt çıkarır, kaydetmeden önce düzenlemene izin verir.
   - *"dün kahve 165 TL, cuma sabahı sunum provası ekle"*
   - *"her ayın 5'i 12000 kira"*
@@ -103,7 +104,7 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 
 | Kısayol | Ne yapar |
 | :--- | :--- |
-| `Ctrl` + `K` | Hızlı komut ve arama penceresi |
+| `Ctrl` + `K` | Arama, kayıtlı linkler ve hızlı ekleme |
 | `Ctrl` + `S` | Açık notu hemen kaydet |
 | `B` | Bakiyeleri gizle / göster |
 | `Z` | Zen modu |

@@ -1,0 +1,31 @@
+@{
+    // Menüde ayrı yeri olmayan sayfalar, ait oldukları bölümün üstünde durur
+    var denetleyici = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var aksiyon = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var sabitler = Context.Request.Query["sadeceSabit"] == "true";
+    (string Ad, string Yol, bool Secili)[] baglar = denetleyici switch
+    {
+        "Takvim" or "Aliskanlik" or "Rapor" => [
+            ("Bugün", "/", false),
+            ("Ay", "/Takvim/Index", denetleyici == "Takvim"),
+            ("Alışkanlıklar", "/Aliskanlik/Index", denetleyici == "Aliskanlik"),
+            ("Haftalık özet", "/Rapor/Index", denetleyici == "Rapor")],
+        "Gorev" or "Inbox" => [
+            ("Görevler", "/Gorev/Index", denetleyici == "Gorev"),
+            ("Gelen kutusu", "/Inbox/Index", denetleyici == "Inbox")],
+        "Not" => [
+            ("Bütün notlar", "/Not/Index", aksiyon == "Index" && !sabitler),
+            ("Sabitlenenler", "/Not/Index?sadeceSabit=true", aksiyon == "Index" && sabitler),
+            ("Yeni not", "/Not/Olustur", aksiyon == "Olustur")],
+        _ => []
+    };
+}
+@if (baglar.Length > 0)
+{
+    <nav class="alt-sayfalar" aria-label="Bölüm sayfaları">
+        @foreach (var (ad, yol, secili) in baglar)
+        {
+            <a href="@yol" aria-current="@(secili ? "page" : null)">@ad@if (ad == "Gelen kutusu") {<text> </text>@await Component.InvokeAsync("InboxRozet")}</a>
+        }
+    </nav>
+}

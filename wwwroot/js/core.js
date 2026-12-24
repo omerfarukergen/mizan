@@ -78,34 +78,27 @@
         return response;
     };
 
-    // Sol menü özet yardımcıları
-    window.mizanUpdateSummary = function (bekleyenGorev, aylikHarcama) {
-        if (typeof bekleyenGorev === 'number') {
-            const el = document.getElementById('summaryTaskCount');
-            if (el) el.textContent = `${bekleyenGorev} Görev`;
-        }
-        if (typeof aylikHarcama === 'number') {
-            const el = document.getElementById('summaryMonthlyExpense');
-            if (el) {
-                const metin = `${aylikHarcama.toLocaleString('tr-TR', { maximumFractionDigits: 2 })} ${Mizan.paraBirimi()}`;
-                el.setAttribute('data-real', metin);
-                el.textContent = localStorage.getItem('mizan_hide_money') === '1' ? `•••• ${Mizan.paraBirimi()}` : metin;
-            }
-        }
-    };
+    // Görev, para, odak ya da gelen kutusu değişti; Bugün ekranı açıksa kendini yeniler
+    Mizan.degisti = () => document.dispatchEvent(new CustomEvent('mizan:degisti'));
 
-    window.mizanUpdateFocusSummary = function (dakika) {
-        if (typeof dakika === 'number') {
-            const el = document.getElementById('summaryFocusMinutes');
-            if (el) el.textContent = `${dakika} dk`;
-        }
+    // Menüdeki sayılar: bugün kalan ve toplam açık işler
+    Mizan.menuSayilari = async function () {
+        const res = await window.mizanFetch('/Ajanda/MenuSayilari').catch(() => null);
+        if (!res || !res.ok) return;
+        const d = await res.json();
+        document.querySelectorAll('[data-menu-sayisi]').forEach(el => {
+            const sayi = d[el.dataset.menuSayisi] || 0;
+            el.textContent = String(sayi);
+            el.hidden = sayi === 0;
+        });
     };
+    document.addEventListener('mizan:degisti', () => Mizan.menuSayilari());
 
     window.mizanUpdateInboxBadge = function (count) {
-        const badge = document.getElementById('sidebarInboxBadge');
+        const badge = document.getElementById('gelenKutusuSayisi');
         if (!badge) return;
         badge.textContent = String(count);
-        badge.style.display = count > 0 ? 'inline-flex' : 'none';
+        badge.hidden = !(count > 0);
     };
 
     // Özel Mizan Toast Bildirimleri
@@ -115,7 +108,7 @@
         if (!toastStack || !mesaj) return;
         const item = document.createElement('div');
         item.className = `mizan-toast-item ${tur || 'success'}`;
-        item.innerHTML = `<span>${Mizan.escapeHtml(mesaj)}</span><button type="button" style="background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:12px;">✕</button>`;
+        item.innerHTML = `<span>${Mizan.escapeHtml(mesaj)}</span><button type="button">Kapat</button>`;
         item.querySelector('button')?.addEventListener('click', () => item.remove());
         toastStack.appendChild(item);
         setTimeout(() => {
@@ -197,67 +190,52 @@
         }
     });
 
-    // Mobil menü çekmecesi (< 992px) ve sidebar alt menüler
-    const mobileToggle = document.getElementById('mizanMobileToggle');
-    const sidebar = document.getElementById('mizanSidebar');
-    const sidebarBackdrop = document.getElementById('mizanSidebarBackdrop');
-    const sidebarClose = document.getElementById('mizanSidebarClose');
+    // Menüdeki açılır paneller: aynı anda tek panel açık kalır
+    const panelDugmeleri = [...document.querySelectorAll('[data-panel-ac]')];
 
-    function closeMobileSidebar() {
-        sidebar?.classList.remove('open');
-        sidebarBackdrop?.classList.remove('open');
-    }
-
-    if (mobileToggle && sidebar) {
-        mobileToggle.addEventListener('click', () => {
-            const isOpen = sidebar.classList.toggle('open');
-            sidebarBackdrop?.classList.toggle('open', isOpen);
+    Mizan.panelAc = function (id) {
+        panelDugmeleri.forEach(b => {
+            const acik = b.getAttribute('data-panel-ac') === id;
+            b.setAttribute('aria-expanded', String(acik));
+            document.getElementById(b.getAttribute('data-panel-ac'))?.classList.toggle('open', acik);
         });
-        sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
-        sidebarClose?.addEventListener('click', closeMobileSidebar);
-    }
+        if (id === 'notifPanel') fetchNotifications();
+    };
 
-    document.querySelectorAll('[data-nav-toggle]').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const group = btn.closest('.mizan-nav-group');
-            if (group) group.classList.toggle('open');
-        });
+    document.addEventListener('click', (e) => {
+        const dugme = e.target.closest('[data-panel-ac]');
+        if (dugme) {
+            const id = dugme.getAttribute('data-panel-ac');
+            Mizan.panelAc(dugme.getAttribute('aria-expanded') === 'true' ? null : id);
+        } else if (!e.target.closest('.panel, [data-start-focus-task]')) {
+            Mizan.panelAc(null);
+        }
     });
 
-    // Gündüz / Gece Tema Geçişi (Koyu Titanyum <-> Sıcak Kağıt)
+    // Gündüz / gece
     const themeToggleBtn = document.getElementById('themeToggleBtn');
-    const themeToggleIcon = document.getElementById('themeToggleIcon');
-
-    function syncThemeIcon() {
-        const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-        if (themeToggleIcon) themeToggleIcon.textContent = isLight ? '🌙' : '☀️';
-    }
+    const koyuMu = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
     if (themeToggleBtn) {
-        syncThemeIcon();
-        themeToggleBtn.addEventListener('click', () => {
-            const isLight = document.documentElement.getAttribute('data-theme') === 'light';
-            if (isLight) {
-                document.documentElement.removeAttribute('data-theme');
-                localStorage.setItem('mizan_theme', 'dark');
-            } else {
-                document.documentElement.setAttribute('data-theme', 'light');
-                localStorage.setItem('mizan_theme', 'light');
-            }
-            syncThemeIcon();
+        const yaz = () => { themeToggleBtn.textContent = koyuMu() ? 'Gündüz görünümü' : 'Gece görünümü'; };
+        yaz();
+        Mizan.gorunumSec = function (koyu) {
+            document.documentElement.setAttribute('data-theme', koyu ? 'dark' : 'light');
+            localStorage.setItem('mizan_gorunum', koyu ? 'dark' : 'light');
+            yaz();
             if (window.mizanRenderDonutChart) window.mizanRenderDonutChart();
             if (window.mizanRender6MonthChart) window.mizanRender6MonthChart();
-        });
+        };
+        themeToggleBtn.addEventListener('click', () => Mizan.gorunumSec(!koyuMu()));
     }
 
     // Bakiye Gizle / Göster (Göz İkonu)
     const PRIVACY_KEY = 'mizan_hide_money';
     const privacyToggleBtn = document.getElementById('privacyToggleBtn');
-    const privacyToggleIcon = document.getElementById('privacyToggleIcon');
 
     function applyMoneyPrivacy() {
         const hidden = localStorage.getItem(PRIVACY_KEY) === '1';
-        if (privacyToggleIcon) privacyToggleIcon.textContent = hidden ? '🙈' : '👁️';
+        if (privacyToggleBtn) privacyToggleBtn.textContent = hidden ? 'Tutarları göster' : 'Tutarları gizle';
         const defaultCur = Mizan.paraBirimi();
 
         document.querySelectorAll('.mizan-money').forEach(el => {
@@ -276,6 +254,8 @@
         applyMoneyPrivacy();
     };
 
+    Mizan.tutarlariYaz = applyMoneyPrivacy;
+
     if (privacyToggleBtn) {
         privacyToggleBtn.addEventListener('click', window.mizanTogglePrivacy);
     }
@@ -288,8 +268,6 @@
         }
     };
 
-    const notifToggleBtn = document.getElementById('notifToggleBtn');
-    const notifPanel = document.getElementById('notifPanel');
     const notifBadge = document.getElementById('notifBadge');
     const notifList = document.getElementById('notifList');
     const notifMarkAllBtn = document.getElementById('notifMarkAllBtn');
@@ -306,7 +284,7 @@
 
             const count = data.okunmamisSayisi || 0;
             notifBadge.textContent = String(count);
-            notifBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+            notifBadge.hidden = count === 0;
 
             if (lastUnreadCount !== null && count > lastUnreadCount && data.bildirimler && data.bildirimler.length > 0) {
                 const newest = data.bildirimler[0];
@@ -315,7 +293,7 @@
             lastUnreadCount = count;
 
             if (!data.bildirimler || data.bildirimler.length === 0) {
-                notifList.innerHTML = '<div class="empty-state" style="padding:18px;">Henüz bildirim yok.</div>';
+                notifList.innerHTML = '<p>Bildirim yok.</p>';
                 return;
             }
 
@@ -325,11 +303,9 @@
                 item.href = b.ilgiliUrl || '/Ajanda/Index';
                 item.className = `notif-item ${b.okunduMu ? '' : 'unread'}`;
                 item.innerHTML = `
-                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:500;color:var(--text-primary);">
-                        <span>${Mizan.escapeHtml(b.baslik)}</span>
-                        <span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">${Mizan.escapeHtml(b.tarih)}</span>
-                    </div>
-                    <div style="font-size:12px;color:var(--text-secondary);margin-top:3px;">${Mizan.escapeHtml(b.mesaj)}</div>`;
+                    <b>${Mizan.escapeHtml(b.baslik)}</b>
+                    <span>${Mizan.escapeHtml(b.mesaj)}</span>
+                    <small>${Mizan.escapeHtml(b.tarih)}</small>`;
                 item.addEventListener('click', () => {
                     if (!b.okunduMu) {
                         window.mizanFetch(`/Bildirim/OkunduYap?id=${b.id}`, { method: 'POST' });
@@ -340,12 +316,7 @@
         } catch { /* ignore */ }
     }
 
-    if (notifToggleBtn && notifPanel) {
-        notifToggleBtn.addEventListener('click', () => {
-            notifPanel.classList.toggle('open');
-            if (notifPanel.classList.contains('open')) fetchNotifications();
-        });
-
+    if (notifList) {
         if (notifMarkAllBtn) {
             notifMarkAllBtn.addEventListener('click', async () => {
                 await window.mizanFetch('/Bildirim/TumunuOkunduYap', { method: 'POST' });
@@ -361,7 +332,7 @@
                 }
                 const perm = await Notification.requestPermission();
                 if (perm === 'granted') {
-                    notifEnableBrowserBtn.textContent = '✓ İzin Açık';
+                    notifEnableBrowserBtn.textContent = 'Masaüstü açık';
                     window.mizanShowDesktopNotif('Mizan Bildirimleri Aktif', 'Hatırlatma ve odak uyarıları masaüstüne düşecek.');
                 }
             });
@@ -393,7 +364,7 @@
             document.getElementById('quickFinanceModal')?.classList.remove('open');
             document.getElementById('customCatModal')?.classList.remove('open');
             document.getElementById('calcStickyCol')?.classList.remove('drawer-open');
-            closeMobileSidebar();
+            Mizan.panelAc(null);
             return;
         }
 

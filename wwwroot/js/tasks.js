@@ -25,9 +25,7 @@
                     const titleEl = row.querySelector('.task-title');
                     if (titleEl) titleEl.classList.toggle('completed', data.tamamlandiMi);
                 }
-                if (typeof data.bekleyenSayisi === 'number' && window.mizanUpdateSummary) {
-                    window.mizanUpdateSummary(data.bekleyenSayisi, undefined);
-                }
+                window.Mizan.menuSayilari();
             }
         } catch (err) {
             console.error('Görev güncellenemedi:', err);
@@ -217,9 +215,6 @@
                 const row = trigger.closest('[data-inbox-row]');
                 if (row) row.remove();
                 if (window.mizanUpdateInboxBadge) window.mizanUpdateInboxBadge(data.bekleyenSayisi);
-                if (typeof data.bekleyenGorev === 'number' && window.mizanUpdateSummary) {
-                    window.mizanUpdateSummary(data.bekleyenGorev, undefined);
-                }
                 if (inboxList.children.length === 0) {
                     inboxList.innerHTML = '<div class="empty-state">Gelen kutun tertemiz. Zihnindeki her şeyi buraya bırakabilirsin.</div>';
                 }
@@ -356,174 +351,9 @@
             const data = await res.json();
             if (data.success) {
                 if (calQuickTaskTitle) calQuickTaskTitle.value = '';
-                if (typeof data.bekleyenSayisi === 'number' && window.mizanUpdateSummary) {
-                    window.mizanUpdateSummary(data.bekleyenSayisi, undefined);
-                }
                 await loadCalendarDay(tarih);
             }
         });
     }
 
-    // 6. Günü Kapat Modalı (Panel)
-    const openGunuKapatBtn = document.getElementById('openGunuKapatBtn');
-    const gunuKapatModal = document.getElementById('gunuKapatModal');
-    const gunuKapatForm = document.getElementById('gunuKapatForm');
-    const gunuKapatFeedback = document.getElementById('gunuKapatFeedback');
-    let selectedMood = 'Sakin';
-
-    if (openGunuKapatBtn && gunuKapatModal) {
-        openGunuKapatBtn.addEventListener('click', () => {
-            if (gunuKapatFeedback) gunuKapatFeedback.textContent = '';
-            gunuKapatModal.classList.add('open');
-        });
-
-        gunuKapatModal.addEventListener('click', (e) => {
-            if (e.target === gunuKapatModal || e.target.closest('[data-close-gunu-kapat]')) {
-                gunuKapatModal.classList.remove('open');
-            }
-        });
-
-        document.querySelectorAll('.mood-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-                selectedMood = btn.getAttribute('data-mood') || 'Sakin';
-            });
-        });
-
-        if (gunuKapatForm) {
-            gunuKapatForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const yarinaAktar = document.getElementById('gunuKapatYarinaAktar')?.checked ?? false;
-                const gunSonuNotu = document.getElementById('gunSonuNotu')?.value || '';
-
-                const res = await window.mizanFetch('/Ajanda/GunuKapat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ yarinaAktar, mod: selectedMood, gunSonuNotu })
-                });
-                const data = await res.json();
-                if (data.success && gunuKapatFeedback) {
-                    gunuKapatFeedback.textContent = data.mesaj;
-                    setTimeout(() => {
-                        gunuKapatModal.classList.remove('open');
-                        if (data.ertelenenSayi > 0) window.location.reload();
-                    }, 1600);
-                }
-            });
-        }
-    }
-
-    // 7. Önemli Gün / Geri Sayım Modalı (Panel)
-    const openCountdownBtn = document.getElementById('openCountdownModalBtn');
-    const countdownModal = document.getElementById('countdownModal');
-    const countdownForm = document.getElementById('countdownForm');
-    const countdownStrip = document.getElementById('countdownStrip');
-
-    if (openCountdownBtn && countdownModal) {
-        openCountdownBtn.addEventListener('click', () => countdownModal.classList.add('open'));
-        countdownModal.addEventListener('click', (e) => {
-            if (e.target === countdownModal || e.target.closest('[data-close-countdown]')) {
-                countdownModal.classList.remove('open');
-            }
-        });
-
-        if (countdownForm && countdownStrip) {
-            countdownForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const baslik = document.getElementById('countdownBaslik')?.value.trim();
-                const hedefTarih = document.getElementById('countdownTarih')?.value;
-                const aciklama = document.getElementById('countdownAciklama')?.value.trim();
-                if (!baslik || !hedefTarih) return;
-
-                const res = await window.mizanFetch('/Ajanda/OnemliGunEkle', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ baslik, hedefTarih, aciklama })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    const kalanMetin = data.kalanGun === 0 ? 'Bugün' : data.kalanGun === 1 ? 'Yarın' : `${data.kalanGun} gün kaldı`;
-                    const pill = document.createElement('span');
-                    pill.className = 'countdown-pill';
-                    pill.setAttribute('data-countdown-id', data.id);
-                    pill.innerHTML = `
-                        <span>${esc(data.baslik)}</span>
-                        <span style="color:var(--text-muted);">·</span>
-                        <strong style="color:var(--accent-amber);font-weight:500;">${kalanMetin}</strong>
-                        <button type="button" class="countdown-del" data-delete-countdown="${data.id}" title="Kaldır">✕</button>`;
-                    countdownStrip.appendChild(pill);
-                    countdownForm.reset();
-                    countdownModal.classList.remove('open');
-                }
-            });
-        }
-    }
-
-    document.addEventListener('click', async (e) => {
-        const del = e.target.closest('[data-delete-countdown]');
-        if (!del) return;
-        const id = del.getAttribute('data-delete-countdown');
-        const res = await window.mizanFetch(`/Ajanda/OnemliGunSil?id=${encodeURIComponent(id)}`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) {
-            del.closest('[data-countdown-id]')?.remove();
-        }
-    });
-
-    // 8. Hızlı Linkler / Yer İmleri Modalı (Panel)
-    const openYerImiBtn = document.getElementById('openYerImiModalBtn');
-    const yerImiModal = document.getElementById('yerImiModal');
-    const yerImiForm = document.getElementById('yerImiForm');
-    const quickLinksBar = document.getElementById('quickLinksBar');
-
-    if (openYerImiBtn && yerImiModal) {
-        openYerImiBtn.addEventListener('click', () => yerImiModal.classList.add('open'));
-        yerImiModal.addEventListener('click', (e) => {
-            if (e.target === yerImiModal || e.target.closest('[data-close-yerimi]')) {
-                yerImiModal.classList.remove('open');
-            }
-        });
-
-        if (yerImiForm && quickLinksBar) {
-            yerImiForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const baslik = document.getElementById('yerImiBaslik')?.value.trim();
-                const url = document.getElementById('yerImiUrl')?.value.trim();
-                const ikon = document.getElementById('yerImiIkon')?.value.trim() || '🔗';
-                if (!baslik || !url) return;
-
-                const res = await window.mizanFetch('/YerImi/Ekle', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ baslik, url, ikon })
-                });
-                const data = await res.json();
-                if (data.success) {
-                    const harici = data.url.startsWith('http');
-                    const chip = document.createElement('span');
-                    chip.className = 'quick-link-chip';
-                    chip.setAttribute('data-yerimi-id', data.id);
-                    chip.innerHTML = `
-                        <a href="${esc(data.url)}" target="${harici ? '_blank' : '_self'}" style="display:inline-flex;align-items:center;gap:5px;">
-                            <span>${esc(data.ikon)}</span>
-                            <span>${esc(data.baslik)}</span>
-                        </a>
-                        <button type="button" class="quick-link-del" data-delete-yerimi="${data.id}" title="Kaldır">✕</button>`;
-                    quickLinksBar.appendChild(chip);
-                    yerImiForm.reset();
-                    yerImiModal.classList.remove('open');
-                }
-            });
-        }
-    }
-
-    document.addEventListener('click', async (e) => {
-        const del = e.target.closest('[data-delete-yerimi]');
-        if (!del) return;
-        const id = del.getAttribute('data-delete-yerimi');
-        const res = await window.mizanFetch(`/YerImi/Sil?id=${encodeURIComponent(id)}`, { method: 'POST' });
-        const data = await res.json();
-        if (data.success) del.closest('[data-yerimi-id]')?.remove();
-    });
 })();

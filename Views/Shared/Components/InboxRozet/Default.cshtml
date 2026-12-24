@@ -1,3 +1,2 @@
 @model int
-
-<span id="sidebarInboxBadge" class="mizan-nav-badge" style="@(Model > 0 ? "" : "display:none;")">@Model</span>
+<span id="gelenKutusuSayisi" class="sayi" hidden="@(Model == 0)">@Model</span>

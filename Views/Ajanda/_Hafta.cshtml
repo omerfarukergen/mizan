@@ -1,0 +1,223 @@
+@model HaftaViewModel
+@using Mizan.Services
+@functions {
+    static string Iso(DateTime t) => t.ToString("yyyy-MM-dd");
+}
+@{
+    var tr = BicimHelper.Tr;
+    var pb = Model.ParaBirimi;
+    ViewData["ParaBirimi"] = pb;
+    var pay = Model.Pay;
+    var renkler = new[] { "mor", "mavi", "turuncu", "kirmizi", "turkuaz", "yesil" };
+
+    string Baslik(DateTime gun) => (gun - Model.Bugun).Days switch
+    {
+        -1 => "Dün",
+        0 => "Bugün",
+        1 => "Yarın",
+        _ => gun.ToString("dddd", tr)
+    };
+    string Tarih(DateTime gun) => gun.ToString((gun - Model.Bugun).Days is >= -1 and <= 1 ? "d MMMM dddd" : "d MMMM yyyy", tr);
+
+    // Günün altındaki noktalar: açık işler, sonra kayıtlar
+    IEnumerable<string> Noktalar(HaftaGunu gun)
+    {
+        if (gun.Tarih == Model.Bugun && Model.Gecikenler.Count > 0) yield return "kirmizi";
+        if (gun.Isler.Any(g => !g.TamamlandiMi)) yield return gun.Tarih < Model.Bugun ? "kirmizi" : "turuncu";
+        foreach (var k in gun.Kayitlar)
+            yield return k.Tur switch { OgeTuru.Gelir => "yesil", OgeTuru.SabitOdeme or OgeTuru.Gider => "lacivert", _ => "turkuaz" };
+    }
+
+    ViewDataDictionary Yer(DateTime gun, string ek = "") => new(ViewData) { ["Yer"] = ek + gun.ToString("MMdd") };
+}
+<div class="bugun" id="hafta" data-bugun="@Iso(Model.Bugun)">
+    <header class="gun-bas">
+        <p class="soluk" id="gunTarih">@Tarih(Model.AcikGun)</p>
+        <h1 id="gunAdi">@Baslik(Model.AcikGun)</h1>
+    </header>
+
+    <div class="gunler" id="gunler" data-parca="gunler" role="group" aria-label="Günler">
+        @foreach (var gun in Model.Gunler)
+        {
+            var sinif = gun.Tarih == Model.Bugun ? "bu" : gun.Tarih.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "hs" : null;
+            var adet = gun.Isler.Count + gun.Kayitlar.Count;
+            <button type="button" class="@sinif" id="gun-@Iso(gun.Tarih)" data-gun-ac="@Iso(gun.Tarih)" data-ad="@Baslik(gun.Tarih)" data-tarih="@Tarih(gun.Tarih)"
+                    aria-pressed="@(gun.Tarih == Model.AcikGun ? "true" : "false")" aria-label="@gun.Tarih.ToString("d MMMM dddd", tr), @(adet > 0 ? $"{adet} kayıt" : "boş")">
+                @gun.Tarih.ToString("ddd", tr)<b>@gun.Tarih.Day</b>
+                <span class="noktalar">@foreach (var renk in Noktalar(gun).Distinct().Take(3)) {<i style="--r:var(--@renk)"></i>}</span>
+            </button>
+        }
+    </div>
+
+    <form class="yaz" id="yazForm" data-no-lock="1" autocomplete="off">
+        <span class="yaz-arti"><svg class="simge"><use href="#s-arti" /></svg></span>
+        <input id="yaz" name="mesaj" aria-label="Ekle ya da sor" placeholder="Kahve 165 TL, yarın spor" />
+        <button type="submit" class="dugme dolu">Ekle</button>
+    </form>
+    <section class="yanit" id="yanit" aria-live="polite" aria-label="Asistanın yanıtı" hidden></section>
+
+    <div class="iki">
+        <div>
+            @foreach (var gun in Model.Gunler)
+            {
+                var iso = Iso(gun.Tarih);
+                var bugunMu = gun.Tarih == Model.Bugun;
+                var gecikenVar = bugunMu && Model.Gecikenler.Count > 0;
+                <section class="gun" data-gun="@iso" data-parca="gun-@iso" aria-label="@Baslik(gun.Tarih)" hidden="@(gun.Tarih != Model.AcikGun)">
+                    @if (gecikenVar)
+                    {
+                        <div class="grup">
+                            <header><h2>Gecikenler</h2><button type="button" class="kaldir" id="gecikenTasi" data-geciken-tasi="@Model.Gecikenler.Count">Yarına taşı</button></header>
+                            <ul class="kutu">
+                                @foreach (var g in Model.Gecikenler)
+                                {
+                                    @await Html.PartialAsync("_Is", g, Yer(gun.Tarih, "g"))
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @if (gun.Isler.Count > 0)
+                    {
+                        <div class="grup">
+                            <header><h2>İşler</h2><span class="soluk" data-parca="sayac-@iso">@gun.Isler.Count(g => g.TamamlandiMi)/@gun.Isler.Count bitti</span></header>
+                            <ul class="kutu">
+                                @foreach (var g in gun.Isler)
+                                {
+                                    @await Html.PartialAsync("_Is", g, Yer(gun.Tarih))
+                                }
+                            </ul>
+                        </div>
+                    }
+                    @if (gun.Kayitlar.Count > 0)
+                    {
+                        <div class="grup">
+                            <header><h2>Kayıtlar</h2></header>
+                            <ul class="kutu"><partial name="_Kayitlar" model="gun.Kayitlar" /></ul>
+                        </div>
+                    }
+                    @if (!gecikenVar && gun.Isler.Count + gun.Kayitlar.Count == 0)
+                    {
+                        <p class="kutu bos">@(gun.Tarih < Model.Bugun ? "Bu günden kayıt yok." : "Bu gün boş. Yukarıdan bir iş ekleyebilirsin.")</p>
+                    }
+                    @if (bugunMu)
+                    {
+                        <div class="grup">
+                            <header><h2>Alışkanlıklar</h2><a class="kaldir" href="/Aliskanlik/Index">Tümünü göster</a></header>
+                            @if (Model.Aliskanliklar.Count > 0)
+                            {
+                                <div class="kutu halkalar">
+                                    @for (var i = 0; i < Model.Aliskanliklar.Count; i++)
+                                    {
+                                        var a = Model.Aliskanliklar[i];
+                                        <button type="button" id="al-@a.Id" data-aliskanlik="@a.Id" aria-pressed="@(a.BugunTamamlandi ? "true" : "false")" style="--r:var(--@(new[] { "mavi", "turuncu", "yesil", "mor", "turkuaz", "kirmizi" }[i % 6]));--n:@a.SonYediGun">
+                                            <span class="halka"><svg viewBox="0 0 74 74"><circle cx="37" cy="37" r="32" pathLength="7" /><circle cx="37" cy="37" r="32" pathLength="7" /></svg><span title="Son 7 günde">@a.SonYediGun/7</span></span>
+                                            <b>@a.Ad</b>
+                                            <small>@(a.BugunTamamlandi ? "Bugün tamam" : "Bugün bekliyor")</small>
+                                        </button>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="kutu bos">Henüz alışkanlık yok. <a class="bag" href="/Aliskanlik/Olustur">İlkini ekle</a></p>
+                            }
+                        </div>
+                        <ul class="kutu grup">
+                            @if (Model.GelenKutusuSayisi > 0)
+                            {
+                                <li><a class="sat" href="/Inbox/Index"><span class="sim" style="--r:var(--mavi)"><svg class="simge"><use href="#s-kutu" /></svg></span><span class="m">Gelen kutusu</span><span class="son sayi">@Model.GelenKutusuSayisi</span><svg class="simge ok"><use href="#s-ok" /></svg></a></li>
+                            }
+                            @if (Model.TarihsizGorevSayisi > 0)
+                            {
+                                <li><a class="sat" href="/Gorev/Index"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-gorev" /></svg></span><span class="m">Tarihsiz işler</span><span class="son sayi">@Model.TarihsizGorevSayisi</span><svg class="simge ok"><use href="#s-ok" /></svg></a></li>
+                            }
+                            @if (Model.OdakDakika > 0)
+                            {
+                                <li><a class="sat" href="/Rapor/Index"><span class="sim" style="--r:var(--turkuaz)"><svg class="simge"><use href="#s-saat" /></svg></span><span class="m">Bugünkü odak</span><span class="son sayi">@Model.OdakDakika dk</span><svg class="simge ok"><use href="#s-ok" /></svg></a></li>
+                            }
+                            <li><button type="button" class="sat" id="kapatAc" data-kapat-ac><span class="sim" style="--r:var(--lacivert)"><svg class="simge"><use href="#s-ay" /></svg></span><span class="m">Günü kapat</span><span class="son">@(Model.Kapanis != null ? "Kapandı" : "")</span><svg class="simge ok"><use href="#s-ok" /></svg></button></li>
+                        </ul>
+                    }
+                </section>
+            }
+        </div>
+
+        <div>
+            <div class="grup" data-parca="para">
+                <header><h2>Para</h2><a class="kaldir" href="/Harcama/Index">Tümünü göster</a></header>
+                @if (!pay.KayitVar)
+                {
+                    <p class="kutu bos">Düzenli gelirini eklersen günde ne kadar harcayabileceğin burada yazar. <a class="bag" href="/Harcama/Index?tab=tekrar">Gelir ekle</a></p>
+                }
+                else
+                {
+                    <div class="kutu">
+                        <div class="para">
+                            @if (pay.Kalan < 0)
+                            {
+                                <p class="soluk">@(pay.GelirTarihi is { } acik ? $"{BicimHelper.GuneKadar(acik)} kadar eksik" : "Ay sonuna kadar eksik")</p>
+                                <p class="dev eksi mizan-money">@BicimHelper.Para(pay.Kalan, pb)</p>
+                            }
+                            else
+                            {
+                                <p class="soluk">@(pay.GelirTarihi is { } gelir ? $"{BicimHelper.GuneKadar(gelir)} kadar günde" : "Ay sonuna kadar günde")</p>
+                                <p class="dev mizan-money">@BicimHelper.Para(pay.Gunluk, pb)</p>
+                            }
+                            @if (pay.Dagilim.Count > 0)
+                            {
+                                <div class="dep" aria-hidden="true">
+                                    @for (var i = 0; i < pay.Dagilim.Count; i++)
+                                    {
+                                        <i style="--r:var(--@renkler[i]);flex:@pay.Dagilim[i].Tutar.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></i>
+                                    }
+                                    @if (pay.Eldeki > 0)
+                                    {
+                                        <i style="flex:@pay.Eldeki.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)"></i>
+                                    }
+                                </div>
+                                <ul class="ack">
+                                    @for (var i = 0; i < pay.Dagilim.Count; i++)
+                                    {
+                                        <li><i style="--r:var(--@renkler[i])"></i>@pay.Dagilim[i].Ad</li>
+                                    }
+                                    @if (pay.Eldeki > 0)
+                                    {
+                                        <li><i></i>Kalan</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                        <dl class="uc">
+                            <div><dt>Elde</dt><dd class="mizan-money">@((pay.Eldeki < 0 ? "−" : "") + BicimHelper.Para(pay.Eldeki, pb))</dd></div>
+                            <div><dt>Beklenen ödeme</dt><dd class="mizan-money">@BicimHelper.Para(pay.BeklenenOdemeler, pb)</dd></div>
+                        </dl>
+                    </div>
+                }
+            </div>
+
+            <div class="grup">
+                <header><h2>Yaklaşan</h2><a class="kaldir" href="/Takvim/Index">Takvim</a></header>
+                <div class="kutu">
+                    <ul data-parca="yaklasan">
+                        @if (Model.Yaklasanlar.Count > 0)
+                        {
+                            @await Html.PartialAsync("_Kayitlar", Model.Yaklasanlar, new ViewDataDictionary(ViewData) { ["Tarihli"] = true })
+                        }
+                        else
+                        {
+                            <li class="bos">Gelecek ayın sonuna kadar kayıt yok.</li>
+                        }
+                    </ul>
+                    <details class="onemli-ekle">
+                        <summary>Önemli gün ekle</summary>
+                        <form id="onemliForm" data-no-lock="1" autocomplete="off">
+                            <label>Ne var?<input name="baslik" required maxlength="150" placeholder="Dönem sonu sınavı" /></label>
+                            <label>Hangi gün?<input name="hedefTarih" type="date" required min="@Iso(Model.Bugun)" /></label>
+                            <button type="submit" class="dugme dolu">Günü ekle</button>
+                        </form>
+                    </details>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

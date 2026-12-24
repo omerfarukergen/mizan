@@ -106,7 +106,7 @@ namespace Mizan.Services
             var toplam = kayitlar.Sum(x => x.Tutar);
             var toplamStr = $"{toplam.ToString("N2", TrCulture)} {pb}";
             var konu = seciliKategori != null
-                ? $"{seciliKategori.Ikon ?? "🏷️"} {seciliKategori.KategoriAdi}"
+                ? seciliKategori.KategoriAdi
                 : (!string.IsNullOrWhiteSpace(anahtar) ? $"\"{anahtar}\"" : (islemTuru == "Gelir" ? "Toplam Gelir" : "Toplam Harcama"));
 
             var turKelime = islemTuru == "Gelir" ? "gelir" : "harcama";
@@ -117,7 +117,7 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = islemTuru == "Gelir" ? "GelirToplam" : "HarcamaToplam",
-                Baslik = $"{konu} · {donemEtiket}",
+                Baslik = $"{konu}, {donemEtiket}",
                 OzetMetin = ozet,
                 AnaDeger = toplamStr,
                 ParaBirimi = pb,
@@ -125,7 +125,7 @@ namespace Mizan.Services
                 IlgiliSayfaUrl = seciliKategori != null
                     ? $"/Harcama/Index?kategoriId={seciliKategori.Id}&islemTuru={islemTuru}"
                     : $"/Harcama/Index?islemTuru={islemTuru}",
-                IlgiliSayfaMetni = "Finans'ta Gör →",
+                IlgiliSayfaMetni = "Finans'ta Gör",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Toplam", Deger = toplamStr, ParaMi = true, RenkSinif = islemTuru == "Gelir" ? "emerald" : null },
@@ -133,8 +133,8 @@ namespace Mizan.Services
                 },
                 Ogeler = kayitlar.Take(4).Select(h => new SorguOgeDto
                 {
-                    Baslik = $"{h.Ikon ?? h.Kategori?.Ikon ?? "🏷️"} {h.Baslik}",
-                    AltBilgi = $"{h.Tarih.ToString("dd MMM", TrCulture)} · {h.Kategori?.KategoriAdi ?? islemTuru}",
+                    Baslik = h.Baslik,
+                    AltBilgi = $"{h.Tarih.ToString("dd MMM", TrCulture)}, {h.Kategori?.KategoriAdi ?? islemTuru}",
                     Rozet = $"{(islemTuru == "Gelir" ? "+" : "-")}{h.Tutar.ToString("N0", TrCulture)} {pb}",
                     Url = $"/Harcama/Duzenle/{h.Id}"
                 }).ToList()
@@ -168,13 +168,13 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "Bakiye",
-                Baslik = $"Finans Özeti · {donemEtiket}",
+                Baslik = $"Finans Özeti, {donemEtiket}",
                 OzetMetin = $"{donemEtiket} döneminde gelirin {gelirStr}, giderin {giderStr} ve net bakiyen {netStr}.",
                 AnaDeger = netStr,
                 ParaBirimi = pb,
                 ParaDegeriMi = true,
                 IlgiliSayfaUrl = "/Harcama/Index",
-                IlgiliSayfaMetni = "Finans Paneline Git →",
+                IlgiliSayfaMetni = "Finans Paneline Git",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Gelir", Deger = gelirStr, ParaMi = true, RenkSinif = "emerald" },
@@ -235,23 +235,23 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "GorevListe",
-                Baslik = $"Görevler · {donemEtiket}",
+                Baslik = $"Görevler, {donemEtiket}",
                 OzetMetin = ozet,
                 AnaDeger = $"{gorevler.Count} görev",
                 IlgiliSayfaUrl = "/Gorev/Index",
-                IlgiliSayfaMetni = "Görevlere Git →",
+                IlgiliSayfaMetni = "Görevlere Git",
                 Ogeler = gorevler.Select(g =>
                 {
                     var oncelikEtiket = g.Oncelik switch { "Yuksek" => "Yüksek", "Dusuk" => "Düşük", _ => "Orta" };
                     var altParcalar = new List<string>();
                     if (g.SonTarih.HasValue) altParcalar.Add(g.SonTarih.Value.ToString("dd MMM", TrCulture));
-                    if (g.HatirlatmaZamani.HasValue) altParcalar.Add($"🔔 {g.HatirlatmaZamani.Value:HH:mm}");
+                    if (g.HatirlatmaZamani.HasValue) altParcalar.Add($"hatırlatma {g.HatirlatmaZamani.Value:HH:mm}");
                     if (g.TamamlandiMi) altParcalar.Add("Tamamlandı");
 
                     return new SorguOgeDto
                     {
                         Baslik = g.Baslik,
-                        AltBilgi = string.Join(" · ", altParcalar),
+                        AltBilgi = string.Join(", ", altParcalar),
                         Rozet = oncelikEtiket,
                         Url = $"/Gorev/Duzenle/{g.Id}"
                     };
@@ -284,7 +284,7 @@ namespace Mizan.Services
                 .Take(6)
                 .ToListAsync(cancellationToken);
 
-            var baslik = string.IsNullOrWhiteSpace(q) ? "Son Notların" : $"Not Araması · \"{q}\"";
+            var baslik = string.IsNullOrWhiteSpace(q) ? "Son Notların" : $"Not Araması, \"{q}\"";
             var ozet = notlar.Count > 0
                 ? $"Notlarında eşleşen {notlar.Count} kayıt bulundu."
                 : $"Aramana uygun not bulunamadı.";
@@ -296,11 +296,11 @@ namespace Mizan.Services
                 OzetMetin = ozet,
                 AnaDeger = $"{notlar.Count} not",
                 IlgiliSayfaUrl = string.IsNullOrWhiteSpace(q) ? "/Not/Index" : $"/Not/Index?arama={Uri.EscapeDataString(q)}",
-                IlgiliSayfaMetni = "Notlara Git →",
+                IlgiliSayfaMetni = "Notlara Git",
                 Ogeler = notlar.Select(n => new SorguOgeDto
                 {
                     Baslik = n.Baslik,
-                    AltBilgi = $"{n.Kategori?.KategoriAdi ?? "Genel"} · {n.GuncellemeTarihi.ToString("dd MMM HH:mm", TrCulture)}",
+                    AltBilgi = $"{n.Kategori?.KategoriAdi ?? "Genel"}, {n.GuncellemeTarihi.ToString("dd MMM HH:mm", TrCulture)}",
                     Rozet = n.SabitlendiMi ? "Sabit" : "Not",
                     Url = $"/Not/Duzenle/{n.Id}"
                 }).ToList()
@@ -325,7 +325,6 @@ namespace Mizan.Services
                 return new
                 {
                     a.Ad,
-                    Ikon = string.IsNullOrWhiteSpace(a.Ikon) ? "✦" : a.Ikon,
                     BugunTamam = gunler.Contains(bugun),
                     Seri = AliskanlikController.SeriHesapla(gunler, bugun)
                 };
@@ -343,12 +342,12 @@ namespace Mizan.Services
                     : "Henüz aktif bir alışkanlık tanımlamadın.",
                 AnaDeger = $"{tamam}/{detaylar.Count}",
                 IlgiliSayfaUrl = "/Aliskanlik/Index",
-                IlgiliSayfaMetni = "Alışkanlıklara Git →",
+                IlgiliSayfaMetni = "Alışkanlıklara Git",
                 Ogeler = detaylar.Take(6).Select(x => new SorguOgeDto
                 {
-                    Baslik = $"{x.Ikon} {x.Ad}",
+                    Baslik = x.Ad,
                     AltBilgi = x.Seri > 0 ? $"{x.Seri} gün seri" : "Seri başlangıcı",
-                    Rozet = x.BugunTamam ? "✓ Tamam" : "Bekliyor",
+                    Rozet = x.BugunTamam ? "Tamam" : "Bekliyor",
                     Url = "/Aliskanlik/Index"
                 }).ToList()
             };
@@ -394,11 +393,11 @@ namespace Mizan.Services
                 OzetMetin = ozet,
                 AnaDeger = ogeler.Count > 0 ? $"En yüksek {ogeler[0].OnemPuani}/10" : "0 öğe",
                 IlgiliSayfaUrl = "/Radar/Index",
-                IlgiliSayfaMetni = "Mizan Radar'a Git →",
+                IlgiliSayfaMetni = "Mizan Radar'a Git",
                 Ogeler = ogeler.Select(r => new SorguOgeDto
                 {
                     Baslik = r.Baslik,
-                    AltBilgi = $"{r.Kaynak ?? "Radar"} · {r.YayinTarihi.ToString("dd MMM", TrCulture)}",
+                    AltBilgi = $"{r.Kaynak ?? "Radar"}, {r.YayinTarihi.ToString("dd MMM", TrCulture)}",
                     Rozet = $"{r.OnemPuani}/10",
                     Url = r.Link,
                     HariciUrl = true

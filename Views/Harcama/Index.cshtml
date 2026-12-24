@@ -45,7 +45,7 @@
                     <div>
                         <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Bu Ay Net Bakiye</div>
                         <div class="mizan-money" data-real="@netStr" data-currency="@pb"
-                             style="font-size:34px;font-weight:650;letter-spacing:-0.03em;margin-top:4px;color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "#fca5a5");">
+                             style="font-size:34px;font-weight:650;letter-spacing:-0.03em;margin-top:4px;color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "var(--accent-danger)");">
                             @netStr
                         </div>
                     </div>
@@ -61,7 +61,7 @@
                     </div>
                     <div>
                         <div style="font-size:11.5px;color:var(--text-muted);">Bu Ay Gider (-)</div>
-                        <div class="mizan-money" data-real="@giderStr" data-currency="@pb" style="font-size:16px;font-weight:600;color:#fca5a5;margin-top:2px;">@giderStr</div>
+                        <div class="mizan-money" data-real="@giderStr" data-currency="@pb" style="font-size:16px;font-weight:600;margin-top:2px;">@giderStr</div>
                     </div>
                     <div>
                         <div style="font-size:11.5px;color:var(--text-muted);">Sabitler Sonrası Tahmini</div>
@@ -167,7 +167,7 @@
                                                 }
                                                 else if (row.DegisimYuzde.Value > 0)
                                                 {
-                                                    <span style="color:#fca5a5;font-weight:500;">▲ %@row.DegisimYuzde.Value</span>
+                                                    <span style="color:var(--accent-danger);font-weight:500;">▲ %@row.DegisimYuzde.Value</span>
                                                 }
                                                 else if (row.DegisimYuzde.Value < 0)
                                                 {
@@ -213,7 +213,7 @@
                                             <div style="font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@bIkon @buyuk.Baslik</div>
                                             <div style="font-size:11.5px;color:var(--text-muted);">@buyuk.Tarih.ToString("dd MMM yyyy", tr) · @(buyuk.Kategori?.KategoriAdi ?? "Genel")</div>
                                         </div>
-                                        <strong class="mizan-money" data-real="@bTutar" data-currency="@pb" style="color:#fca5a5;flex-shrink:0;">@bTutar</strong>
+                                        <strong class="mizan-money" data-real="@bTutar" data-currency="@pb" style="flex-shrink:0;">@bTutar</strong>
                                     </div>
                                 }
                             </div>
@@ -389,7 +389,7 @@
                     </div>
                     <div class="stat-card">
                         <div class="stat-label">Sabit Aylık Gider</div>
-                        <div class="stat-value mizan-money" data-real="@sgiText" data-currency="@pb" style="font-size:21px;color:#fca5a5;">@sgiText</div>
+                        <div class="stat-value mizan-money" data-real="@sgiText" data-currency="@pb" style="font-size:21px;">@sgiText</div>
                     </div>
                     <div class="stat-card">
                         <div class="stat-label">Sabitler Çıkınca Kalan</div>

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
 using Mizan.Models;
+using Mizan.Services;
 using Mizan.Models.ViewModels;
 
 namespace Mizan.Controllers
@@ -73,8 +74,13 @@ namespace Mizan.Controllers
 
             var tekrarEdenler = await _context.TekrarEdenIslemler
                 .AsNoTracking()
-                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi && t.Periyot == "Aylik")
+                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi)
                 .ToListAsync();
+
+            // İşlenmiş vadeler zaten finans kaydı olarak görünür; burada yalnız gelecek olanlar sayılır
+            var tekrarMap = tekrarEdenler
+                .SelectMany(t => TekrarEdenIslemService.GelecekVadeler(t, simdi, gridBitis))
+                .GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
 
             var gorevMap = gorevGunleri.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
             var harcamaMap = harcamaGunleri.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
@@ -85,9 +91,6 @@ namespace Mizan.Controllers
             var gunler = new List<TakvimGunHucre>();
             for (var gun = gridBaslangic; gun <= gridBitis; gun = gun.AddDays(1))
             {
-                int tekrarSayisi = tekrarEdenler.Count(t =>
-                    Math.Min(Math.Clamp(t.IslemGunu, 1, 31), DateTime.DaysInMonth(gun.Year, gun.Month)) == gun.Day);
-
                 gunler.Add(new TakvimGunHucre
                 {
                     Tarih = gun,
@@ -97,7 +100,7 @@ namespace Mizan.Controllers
                     HarcamaSayisi = harcamaMap.GetValueOrDefault(gun),
                     NotSayisi = notMap.GetValueOrDefault(gun),
                     OdakDakika = odakMap.GetValueOrDefault(gun),
-                    TekrarEdenSayisi = tekrarSayisi,
+                    TekrarEdenSayisi = tekrarMap.GetValueOrDefault(gun),
                     OnemliGunBasliklari = onemliMap.GetValueOrDefault(gun) ?? new List<string>()
                 });
             }
@@ -181,12 +184,11 @@ namespace Mizan.Controllers
                 .Select(o => new { baslik = o.Baslik, aciklama = o.Aciklama })
                 .ToListAsync();
 
-            var ayinGunSayisi = DateTime.DaysInMonth(gunBasi.Year, gunBasi.Month);
             var tekrarEdenler = (await _context.TekrarEdenIslemler
                 .AsNoTracking()
-                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi && t.Periyot == "Aylik")
+                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi)
                 .ToListAsync())
-                .Where(t => Math.Min(Math.Clamp(t.IslemGunu, 1, 31), ayinGunSayisi) == gunBasi.Day)
+                .Where(t => TekrarEdenIslemService.GelecekVadeler(t, DateTime.Today, gunBasi).Contains(gunBasi))
                 .Select(t => new { baslik = t.Baslik, tutar = t.Tutar, islemTuru = t.IslemTuru })
                 .ToList();
 

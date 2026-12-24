@@ -100,6 +100,7 @@ builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<ITekrarEdenIslemService, TekrarEdenIslemService>();
 builder.Services.AddScoped<IFinansService, FinansService>();
 builder.Services.AddScoped<IPanelService, PanelService>();
+builder.Services.AddScoped<IHaftaService, HaftaService>();
 builder.Services.AddHostedService<HatirlatmaBackgroundService>();
 
 // V6/V7: Mizan Radar (RSS + Gemini/Yerel Analiz + 3 Slot Bülten & Retention Arka Plan Servisi)

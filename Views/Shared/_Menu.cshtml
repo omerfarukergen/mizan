@@ -1,0 +1,124 @@
+@using System.Security.Claims
+@{
+    var denetleyici = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var bolum = denetleyici switch
+    {
+        "Ajanda" or "Takvim" or "Aliskanlik" or "Rapor" => "Bugün",
+        "Gorev" or "Inbox" => "Görevler",
+        "Harcama" => "Para",
+        "Not" => "Notlar",
+        "Radar" => "Radar",
+        _ => "Hesap"
+    };
+    var sayfalar = new[]
+    {
+        ("Bugün", "/", "bugun", "kirmizi"),
+        ("Görevler", "/Gorev/Index", "gorev", "turuncu"),
+        ("Para", "/Harcama/Index", "para", "yesil"),
+        ("Notlar", "/Not/Index", "not", "mor"),
+        ("Radar", "/Radar/Index", "radar", "turkuaz")
+    };
+    var adSoyad = User.FindFirstValue("AdSoyad") ?? User.Identity?.Name ?? "Kullanıcı";
+    var basHarfler = string.Concat(adSoyad.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpper(p[0], Mizan.Services.BicimHelper.Tr)));
+}
+<header class="menu">
+    <div class="menu-araclar">
+        <button type="button" id="araBtn" class="arac ara" title="Ctrl K" aria-label="Ara"><svg class="simge"><use href="#s-ara" /></svg><span class="arac-ad">Ara</span></button>
+
+        <button type="button" class="arac bildirim" data-panel-ac="notifPanel" aria-expanded="false" aria-controls="notifPanel" aria-label="Bildirimler">
+            <span class="sim"><svg class="simge"><use href="#s-zil" /></svg></span>
+            <svg class="simge cizgi"><use href="#s-zil" /></svg>
+            <span class="arac-ad">Bildirimler</span>
+            <span id="notifBadge" class="sayi rozet" hidden>0</span>
+        </button>
+
+        <div class="odak-kart">
+            <button type="button" class="arac" data-panel-ac="focusPanel" aria-expanded="false" aria-controls="focusPanel" aria-label="Odak zamanlayıcı">
+                <span class="sim" style="--r:var(--lacivert)"><svg class="simge"><use href="#s-saat" /></svg></span>
+                <svg class="simge cizgi"><use href="#s-saat" /></svg>
+                <span class="arac-ad"><b id="focusClockText">25:00</b><small>Odak süresi</small></span>
+            </button>
+            <button type="button" id="focusHizliBtn" class="dugme">Başlat</button>
+        </div>
+
+        <button type="button" class="arac kisi @(bolum == "Hesap" ? "secili" : "")" data-panel-ac="hesapPanel" aria-expanded="false" aria-controls="hesapPanel" aria-label="Hesap ve ayarlar">
+            <span class="avatar">@basHarfler</span>
+            <svg class="simge cizgi"><use href="#s-kisi" /></svg>
+            <span class="arac-ad">@adSoyad<small>Hesap ve ayarlar</small></span>
+        </button>
+    </div>
+
+    <nav class="menu-sayfalar" aria-label="Sayfalar">
+        @foreach (var (ad, yol, simge, renk) in sayfalar)
+        {
+            <a href="@yol" aria-current="@(ad == bolum ? "page" : null)">
+                <span class="sim" style="--r:var(--@renk)"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                <svg class="simge cizgi"><use href="#s-@simge" /></svg>
+                @ad
+                @if (simge is "bugun" or "gorev")
+                {
+                    @await Component.InvokeAsync("MenuSayisi", new { tur = simge })
+                }
+            </a>
+        }
+    </nav>
+</header>
+
+@* Paneller menünün dışında durur; menü kayarken yerlerinden oynamazlar *@
+<section id="focusPanel" class="panel" aria-label="Odak zamanlayıcı">
+    <div class="focus-mode-tabs">
+        <button type="button" class="focus-mode-tab active" data-focus-mode="Pomodoro">Pomodoro</button>
+        <button type="button" class="focus-mode-tab" data-focus-mode="GeriSayim">Geri sayım</button>
+        <button type="button" class="focus-mode-tab" data-focus-mode="Kronometre">Kronometre</button>
+    </div>
+
+    <div class="focus-big-display" id="focusBigDisplay">25:00</div>
+
+    <div id="focusLinkedTask" class="focus-linked-task" style="display:none;">
+        <span id="focusLinkedTaskTitle"></span>
+        <button type="button" id="focusClearTask">Bağı kaldır</button>
+    </div>
+
+    <div id="focusPomodoroSub" class="focus-sub-controls">
+        <button type="button" class="dugme" data-pomo-preset="25">25 dk odak</button>
+        <button type="button" class="dugme" data-pomo-preset="5">5 dk mola</button>
+    </div>
+    <div id="focusCustomSub" class="focus-sub-controls" style="display:none;">
+        <label>Dakika <input type="number" id="focusCustomMinutes" class="mizan-input" min="1" max="180" value="15" /></label>
+        <button type="button" id="focusApplyCustom" class="dugme">Ayarla</button>
+    </div>
+
+    <div class="focus-actions">
+        <button type="button" id="focusStartPauseBtn" class="dugme dolu">Başlat</button>
+        <button type="button" id="focusFinishSaveBtn" class="dugme">Bitir ve kaydet</button>
+        <button type="button" id="focusResetBtn" class="dugme">Sıfırla</button>
+        <button type="button" id="openZenModeBtn" class="dugme">Tam ekran</button>
+    </div>
+    <p id="focusFeedback" class="focus-feedback" role="status"></p>
+</section>
+
+<section id="notifPanel" class="panel" aria-label="Bildirimler">
+    <div id="notifList" class="notif-list"></div>
+    <div class="panel-alt">
+        <button type="button" id="notifMarkAllBtn" class="dugme">Hepsini okundu say</button>
+        <button type="button" id="notifEnableBrowserBtn" class="dugme">Masaüstünde de göster</button>
+    </div>
+</section>
+
+<section id="hesapPanel" class="panel" aria-label="Hesap">
+    <p class="panel-ad">@adSoyad</p>
+    <a href="/Account/Profil">Profil</a>
+    <a href="/CopKutusu/Index">Çöp kutusu</a>
+    @if (User.IsInRole("Admin"))
+    {
+        <a href="/Kategori/Index">Kategoriler</a>
+        <a href="/Account/Kullanicilar">Kullanıcılar</a>
+    }
+    <button type="button" id="themeToggleBtn">Gece görünümü</button>
+    <button type="button" id="privacyToggleBtn">Tutarları gizle</button>
+    <button type="button" id="shortcutsToggleBtn">Klavye kısayolları</button>
+    <form asp-controller="Account" asp-action="Logout" method="post">
+        @Html.AntiForgeryToken()
+        <button type="submit">Çıkış yap</button>
+    </form>
+</section>

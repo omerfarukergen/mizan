@@ -163,6 +163,39 @@ namespace Mizan.Services
             return vadeler;
         }
 
+        /// <summary>Kuralın verilen aralığa düşen, henüz işlenmemiş vadeleri. İki uç da dahildir.</summary>
+        public static IEnumerable<DateTime> GelecekVadeler(TekrarEdenIslem item, DateTime bas, DateTime son)
+        {
+            var islenen = item.SonIslenmeTarihi?.Date;
+
+            if (item.Periyot == "Haftalik")
+            {
+                for (var vade = islenen?.AddDays(7) ?? bas.Date; vade <= son; vade = vade.AddDays(7))
+                    if (vade >= bas) yield return vade;
+                yield break;
+            }
+
+            var yillik = item.Periyot == "Yillik";
+            var adim = yillik ? 12 : 1;
+            var ilk = islenen.HasValue
+                ? new DateTime(islenen.Value.Year, islenen.Value.Month, 1).AddMonths(adim)
+                : new DateTime(bas.Year, bas.Month, 1);
+
+            for (var ay = ilk; ay <= son; ay = ay.AddMonths(adim))
+            {
+                var vade = AydakiGun(ay.Year, ay.Month, item.IslemGunu);
+                if (vade >= bas && vade <= son) yield return vade;
+            }
+        }
+
+        /// <summary>Verilen vadeden bir önceki dönemin vadesi.</summary>
+        public static DateTime OncekiVade(TekrarEdenIslem item, DateTime vade)
+        {
+            if (item.Periyot == "Haftalik") return vade.AddDays(-7);
+            var ay = new DateTime(vade.Year, vade.Month, 1).AddMonths(item.Periyot == "Yillik" ? -12 : -1);
+            return AydakiGun(ay.Year, ay.Month, item.IslemGunu);
+        }
+
         /// <summary>
         /// Duraklatılmış kural yeniden açılınca, kapalı kaldığı eski dönemler sonradan kaydedilmesin diye
         /// yalnızca en son vadeyi bırakır.

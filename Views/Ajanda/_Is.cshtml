@@ -1,0 +1,29 @@
+@model Gorev
+@using Mizan.Services
+@{
+    var bugun = DateTime.Today;
+    var gecikme = Model.SonTarih is { } son ? (bugun - son.Date).Days : 0;
+    var geciktiMi = gecikme > 0 && !Model.TamamlandiMi;
+    // Geciken iş hem bugünün altında hem kendi gününde durur; id'ler çakışmasın
+    var id = $"is-{ViewData["Yer"]}-{Model.Id}";
+    var ayrinti = new List<string>();
+    if (gecikme > 0) ayrinti.Add($"{gecikme} gün gecikti");
+    if (Model.HatirlatmaZamani is { } hatirlat && hatirlat.Date == Model.SonTarih?.Date) ayrinti.Add(hatirlat.ToString("HH:mm"));
+    if (Model.AltGorevler.Count > 0) ayrinti.Add($"{Model.AltGorevler.Count(a => a.TamamlandiMi)}/{Model.AltGorevler.Count} adım bitti");
+    if (Model.Kategori != null) ayrinti.Add(Model.Kategori.KategoriAdi);
+}
+<li class="sat is @(geciktiMi ? "gecikti" : "") @(Model.TamamlandiMi ? "bitti" : "")">
+    <label class="tik"><input type="checkbox" id="@id" data-is="@Model.Id" checked="@Model.TamamlandiMi" aria-label="@Model.Baslik, bitti" /><svg class="simge"><use href="#s-tik" /></svg></label>
+    <a class="m" href="/Gorev/Duzenle/@Model.Id">
+        <b>@Model.Baslik</b>
+        @if (ayrinti.Count > 0)
+        {
+            <small>@string.Join(", ", ayrinti)</small>
+        }
+    </a>
+    @if (Model.Oncelik == "Yuksek")
+    {
+        <svg class="simge bay" role="img" aria-label="önemli"><use href="#s-bayrak" /></svg>
+    }
+    <button type="button" class="is-odak" data-start-focus-task="@Model.Id" data-task-title="@Model.Baslik" aria-label="@Model.Baslik için odak başlat" title="Odak başlat"><svg class="simge"><use href="#s-saat" /></svg></button>
+</li>
