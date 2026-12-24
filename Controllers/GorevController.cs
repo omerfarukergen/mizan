@@ -25,108 +25,98 @@ namespace Mizan.Controllers
             string? durumFiltre,
             int sayfa = 1)
         {
-            const int pageSize = 8;
-            if (sayfa < 1) sayfa = 1;
-
-            var aktifGorunum = gorunum == "matris" ? "matris" : "liste";
             var kullaniciId = AktifKullaniciId;
-            var sorgu = _context.Gorevler
+            var gorevler = _context.Gorevler
                 .AsNoTracking()
-                .Include(g => g.Kategori)
-                .Include(g => g.NotKaydi)
-                .Include(g => g.AltGorevler)
                 .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1);
 
-            if (!string.IsNullOrWhiteSpace(arama))
-            {
-                var q = arama.Trim();
-                sorgu = sorgu.Where(g => g.Baslik.Contains(q) || (g.Aciklama != null && g.Aciklama.Contains(q)));
-            }
+            if (gorunum == "matris")
+                return View("Matris", await MatrisAsync(gorevler));
 
+            const int sayfaBoyu = 50;
+            sayfa = Math.Max(1, sayfa);
+            arama = string.IsNullOrWhiteSpace(arama) ? null : arama.Trim();
+            var bitenler = durumFiltre == "tamamlanan";
+            var sorgu = gorevler;
+
+            if (arama != null)
+                sorgu = sorgu.Where(g => g.Baslik.Contains(arama) || (g.Aciklama != null && g.Aciklama.Contains(arama)));
             if (kategoriId.HasValue)
-            {
-                sorgu = sorgu.Where(g => g.KategoriId == kategoriId.Value);
-            }
-
+                sorgu = sorgu.Where(g => g.KategoriId == kategoriId);
             if (!string.IsNullOrWhiteSpace(oncelik))
-            {
                 sorgu = sorgu.Where(g => g.Oncelik == oncelik);
-            }
 
-            if (durumFiltre == "aktif")
-            {
-                sorgu = sorgu.Where(g => !g.TamamlandiMi);
-            }
-            else if (durumFiltre == "tamamlanan")
-            {
+            // Arama biteni de bulur; arama yokken liste yalnız açık işleri gösterir
+            if (bitenler)
                 sorgu = sorgu.Where(g => g.TamamlandiMi);
-            }
+            else if (arama == null || durumFiltre == "aktif")
+                sorgu = sorgu.Where(g => !g.TamamlandiMi);
 
-            var toplam = await sorgu.CountAsync();
-            var kayitlar = await sorgu
-                .OrderBy(g => g.TamamlandiMi)
-                .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
-                .ThenByDescending(g => g.Id)
-                .Skip((sayfa - 1) * pageSize)
-                .Take(pageSize)
+            var sirali = bitenler
+                ? sorgu.OrderByDescending(g => g.SonTarih).ThenByDescending(g => g.Id)
+                : sorgu.OrderBy(g => g.TamamlandiMi).ThenBy(g => g.SonTarih ?? DateTime.MaxValue).ThenByDescending(g => g.Oncelik == "Yuksek").ThenBy(g => g.Id);
+
+            var bugun = DateTime.Today;
+            var isler = await sirali
+                .Include(g => g.Kategori)
+                .Include(g => g.AltGorevler)
+                .Skip((sayfa - 1) * sayfaBoyu)
+                .Take(sayfaBoyu)
                 .ToListAsync();
 
-            var model = new PagedListViewModel<Gorev>
+            var sayilar = await gorevler
+                .GroupBy(g => new { g.TamamlandiMi, Onemli = g.Oncelik == "Yuksek", g.KategoriId, Gecikti = g.SonTarih < bugun })
+                .Select(x => new { x.Key.TamamlandiMi, x.Key.Onemli, x.Key.KategoriId, x.Key.Gecikti, Sayi = x.Count() })
+                .ToListAsync();
+            var acik = sayilar.Where(s => !s.TamamlandiMi).ToList();
+            var kategoriler = await KategorilerAsync();
+
+            return View(new GorevlerViewModel
             {
-                Items = kayitlar,
-                CurrentPage = sayfa,
-                PageSize = pageSize,
-                TotalCount = toplam
-            };
+                Isler = new PagedListViewModel<Gorev> { Items = isler, CurrentPage = sayfa, PageSize = sayfaBoyu, TotalCount = await sorgu.CountAsync() },
+                Gruplar = GorevGrubu.Ayir(isler, bugun),
+                Arama = arama,
+                KategoriId = kategoriId,
+                Oncelik = oncelik,
+                DurumFiltre = durumFiltre,
+                AcikSayisi = acik.Sum(s => s.Sayi),
+                GecikenSayisi = acik.Where(s => s.Gecikti).Sum(s => s.Sayi),
+                OnemliSayisi = acik.Where(s => s.Onemli).Sum(s => s.Sayi),
+                BitenSayisi = sayilar.Where(s => s.TamamlandiMi).Sum(s => s.Sayi),
+                Kategoriler = kategoriler
+                    .Select(k => (Kategori: k, Sayi: acik.Where(s => s.KategoriId == k.Id).Sum(s => s.Sayi)))
+                    .Where(x => x.Sayi > 0 || x.Kategori.Id == kategoriId)
+                    .ToList()
+            });
+        }
 
-            if (aktifGorunum == "matris")
+        private static async Task<EisenhowerMatrisViewModel> MatrisAsync(IQueryable<Gorev> gorevler)
+        {
+            var isler = await gorevler
+                .Where(g => !g.TamamlandiMi)
+                .Include(g => g.Kategori)
+                .Include(g => g.AltGorevler)
+                .OrderBy(g => g.SonTarih ?? DateTime.MaxValue)
+                .ToListAsync();
+
+            var bugun = DateTime.Today;
+            var matris = new EisenhowerMatrisViewModel();
+
+            foreach (var g in isler)
             {
-                var aktifGorevler = await _context.Gorevler
-                    .AsNoTracking()
-                    .Include(g => g.Kategori)
-                    .Include(g => g.AltGorevler)
-                    .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi)
-                    .OrderBy(g => g.SonTarih ?? DateTime.MaxValue)
-                    .ToListAsync();
+                var gunuGeldi = g.SonTarih?.Date <= bugun;
+                var yakin = g.SonTarih?.Date <= bugun.AddDays(2);
 
-                var bugun = DateTime.Today;
-                var yakinSinir = bugun.AddDays(2);
-                var matris = new EisenhowerMatrisViewModel();
-
-                foreach (var g in aktifGorevler)
+                var kutu = g.Oncelik switch
                 {
-                    bool acil = g.SonTarih.HasValue && g.SonTarih.Value.Date <= bugun;
-                    bool yakin = g.SonTarih.HasValue && g.SonTarih.Value.Date <= yakinSinir;
-
-                    if (g.Oncelik == "Yuksek" && (acil || yakin || !g.SonTarih.HasValue) || (acil && g.Oncelik != "Dusuk"))
-                    {
-                        matris.HemenYap.Add(g);
-                    }
-                    else if (g.Oncelik == "Yuksek" || g.Oncelik == "Orta")
-                    {
-                        matris.Planla.Add(g);
-                    }
-                    else if (yakin)
-                    {
-                        matris.HizlicaHallet.Add(g);
-                    }
-                    else
-                    {
-                        matris.Ertele.Add(g);
-                    }
-                }
-
-                ViewBag.Matris = matris;
+                    "Yuksek" when yakin || g.SonTarih == null => matris.HemenYap,
+                    "Dusuk" => yakin ? matris.HizlicaHallet : matris.Ertele,
+                    _ => gunuGeldi ? matris.HemenYap : matris.Planla
+                };
+                kutu.Add(g);
             }
 
-            ViewBag.Gorunum = aktifGorunum;
-            ViewBag.Arama = arama;
-            ViewBag.KategoriId = kategoriId;
-            ViewBag.Oncelik = oncelik;
-            ViewBag.DurumFiltre = durumFiltre;
-            await KategorileriYukleAsync(kategoriId);
-
-            return View(model);
+            return matris;
         }
 
         [HttpGet]
@@ -335,17 +325,18 @@ namespace Mizan.Controllers
             return Json(new { success = true, gorevId = gorev.Id, tamamlanan = kalan.Count(a => a.TamamlandiMi), toplam = kalan.Count });
         }
 
-        private async Task KategorileriYukleAsync(int? seciliId = null)
+        private Task<List<Kategori>> KategorilerAsync()
         {
             var kullaniciId = AktifKullaniciId;
-            var kategoriler = await _context.Kategoriler
+            return _context.Kategoriler
                 .AsNoTracking()
                 .Where(k => k.Tur == "Gorev" && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId))
                 .OrderBy(k => k.KategoriAdi)
                 .ToListAsync();
-
-            ViewBag.Kategoriler = new SelectList(kategoriler, "Id", "KategoriAdi", seciliId);
         }
+
+        private async Task KategorileriYukleAsync(int? seciliId = null) =>
+            ViewBag.Kategoriler = new SelectList(await KategorilerAsync(), "Id", "KategoriAdi", seciliId);
 
         private async Task NotlariYukleAsync(int? seciliId = null)
         {

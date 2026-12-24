@@ -70,6 +70,7 @@ html, body {
     font: 400 16px/1.4 var(--font);
     letter-spacing: -.011em;
     min-height: 100dvh;
+    scrollbar-gutter: stable;
 }
 
 a {
@@ -601,6 +602,10 @@ button, input, select, textarea {
         min-width: 20px;
         padding: 0 5px;
         font-size: 13px;
+    }
+
+    .alt-sayfalar a {
+        padding: 0 12px;
     }
 
     .panel {

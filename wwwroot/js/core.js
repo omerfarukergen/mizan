@@ -78,6 +78,14 @@
         return response;
     };
 
+    Mizan.gonder = async function (url, govde) {
+        const res = await window.mizanFetch(url, {
+            method: 'POST',
+            ...(govde ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) } : {})
+        });
+        return res.json();
+    };
+
     // Görev, para, odak ya da gelen kutusu değişti; Bugün ekranı açıksa kendini yeniler
     Mizan.degisti = () => document.dispatchEvent(new CustomEvent('mizan:degisti'));
 

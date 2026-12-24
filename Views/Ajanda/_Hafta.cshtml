@@ -30,7 +30,7 @@
 
     ViewDataDictionary Yer(DateTime gun, string ek = "") => new(ViewData) { ["Yer"] = ek + gun.ToString("MMdd") };
 }
-<div class="bugun" id="hafta" data-bugun="@Iso(Model.Bugun)">
+<div class="sayfa" id="hafta" data-bugun="@Iso(Model.Bugun)">
     <header class="gun-bas">
         <p class="soluk" id="gunTarih">@Tarih(Model.AcikGun)</p>
         <h1 id="gunAdi">@Baslik(Model.AcikGun)</h1>

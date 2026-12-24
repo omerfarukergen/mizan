@@ -11,7 +11,7 @@
 <partial name="_Hafta" />
 
 <dialog class="pencere" id="gunuKapat" aria-labelledby="gunuKapatBaslik">
-    <form id="gunuKapatForm" method="dialog" data-no-lock="1">
+    <form id="gunuKapatForm" class="form" method="dialog" data-no-lock="1">
         <h2 id="gunuKapatBaslik">Günü kapat</h2>
         <div data-kalanlar></div>
         <fieldset>
@@ -23,8 +23,7 @@
                 }
             </div>
         </fieldset>
-        <label for="gunSonuNotu">Aklında kalan</label>
-        <textarea id="gunSonuNotu" name="gunSonuNotu" rows="3" maxlength="1000">@Model.Kapanis?.GunSonuNotu</textarea>
+        <label>Aklında kalan<textarea name="gunSonuNotu" rows="3" maxlength="1000">@Model.Kapanis?.GunSonuNotu</textarea></label>
         <div class="ayak">
             <button type="submit" class="dugme dolu">Günü kapat</button>
             <button type="button" class="dugme" data-kapat-vazgec>Vazgeç</button>

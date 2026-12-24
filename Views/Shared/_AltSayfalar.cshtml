@@ -2,6 +2,7 @@
     // Menüde ayrı yeri olmayan sayfalar, ait oldukları bölümün üstünde durur
     var denetleyici = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
     var aksiyon = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var matris = Context.Request.Query["gorunum"] == "matris";
     var sabitler = Context.Request.Query["sadeceSabit"] == "true";
     (string Ad, string Yol, bool Secili)[] baglar = denetleyici switch
     {
@@ -11,7 +12,8 @@
             ("Alışkanlıklar", "/Aliskanlik/Index", denetleyici == "Aliskanlik"),
             ("Haftalık özet", "/Rapor/Index", denetleyici == "Rapor")],
         "Gorev" or "Inbox" => [
-            ("Görevler", "/Gorev/Index", denetleyici == "Gorev"),
+            ("Görevler", "/Gorev/Index", denetleyici == "Gorev" && !matris),
+            ("Önem tablosu", "/Gorev/Index?gorunum=matris", matris),
             ("Gelen kutusu", "/Inbox/Index", denetleyici == "Inbox")],
         "Not" => [
             ("Bütün notlar", "/Not/Index", aksiyon == "Index" && !sabitler),

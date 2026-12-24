@@ -4,16 +4,9 @@
 
     const M = window.Mizan;
     const esc = M.escapeHtml;
+    const gonder = M.gonder;
     const hafta = document.getElementById('hafta');
     if (!hafta) return;
-
-    async function gonder(url, govde) {
-        const res = await window.mizanFetch(url, {
-            method: 'POST',
-            ...(govde ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(govde) } : {})
-        });
-        return res.json();
-    }
 
     const yazForm = document.getElementById('yazForm');
     const yaz = document.getElementById('yaz');

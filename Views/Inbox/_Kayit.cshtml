@@ -1,0 +1,10 @@
+@model GelenKutusuKaydi
+@using Mizan.Services
+<li class="sat kayit" data-inbox-row="@Model.Id">
+    <span class="m"><b>@Model.Icerik</b><small>@Model.OlusturmaTarihi.ToString("d MMMM HH:mm", BicimHelper.Tr)</small></span>
+    <span class="kayit-dugmeler">
+        <button type="button" class="dugme" data-inbox-islem="GoreveCevir">Görev yap</button>
+        <button type="button" class="dugme" data-inbox-islem="NotaCevir">Not yap</button>
+        <button type="button" class="kaldir" data-inbox-islem="Sil">Sil</button>
+    </span>
+</li>

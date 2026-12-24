@@ -1,0 +1,50 @@
+@model Gorev
+@{
+    var yeni = Model.Id == 0;
+}
+<form asp-action="@(yeni ? "Olustur" : "Duzenle")" asp-route-id="@(yeni ? null : Model.Id)" method="post">
+    <input type="hidden" asp-for="Id" disabled="@yeni" />
+    <div asp-validation-summary="ModelOnly" class="uyari"></div>
+
+    <div class="kutu">
+        <label class="sat alan"><input asp-for="Baslik" aria-label="Başlık" placeholder="Başlık" autofocus="@yeni" /></label>
+        <span asp-validation-for="Baslik" class="uyari"></span>
+        <label class="sat alan"><textarea asp-for="Aciklama" aria-label="Açıklama" placeholder="Açıklama"></textarea></label>
+        <span asp-validation-for="Aciklama" class="uyari"></span>
+    </div>
+
+    <div class="kutu grup">
+        <label class="sat alan"><span>Son tarih</span><input asp-for="SonTarih" type="date" /></label>
+        <span asp-validation-for="SonTarih" class="uyari"></span>
+        <label class="sat alan"><span>Hatırlat</span><input asp-for="HatirlatmaZamani" type="datetime-local" value="@(Model.HatirlatmaZamani?.ToString("yyyy-MM-ddTHH:mm"))" /></label>
+        <span asp-validation-for="HatirlatmaZamani" class="uyari"></span>
+    </div>
+    <p class="ipucu">@(Model.MailGonderildiMi ? "Hatırlatma e-postası gönderildi. Zamanı değiştirirsen yeniden gönderilir." : "Hatırlatma, o saatte e-posta adresine gelir.")</p>
+
+    <div class="kutu grup">
+        <div class="sat alan" role="radiogroup" aria-label="Önem">
+            <span>Önem</span>
+            <div class="secenekler">
+                @foreach (var (deger, ad) in new[] { ("Dusuk", "Düşük"), ("Orta", "Orta"), ("Yuksek", "Yüksek") })
+                {
+                    <label class="secenek"><input asp-for="Oncelik" id="onem-@deger" type="radio" value="@deger" /><span>@ad</span></label>
+                }
+            </div>
+        </div>
+        <label class="sat alan"><span>Kategori</span><select asp-for="KategoriId" asp-items="ViewBag.Kategoriler"><option value="">Yok</option></select></label>
+        <label class="sat alan"><span>İlgili not</span><select asp-for="NotKaydiId" asp-items="ViewBag.Notlar"><option value="">Yok</option></select></label>
+        @if (!yeni)
+        {
+            <label class="sat alan"><span>Bitti</span><input asp-for="TamamlandiMi" class="anahtar" /></label>
+        }
+    </div>
+
+    <div class="ayak grup">
+        <button type="submit" class="dugme dolu">Kaydet</button>
+        <a class="dugme" asp-action="Index">Vazgeç</a>
+        @if (!yeni && Model.NotKaydiId is { } notId)
+        {
+            <a class="bag" asp-controller="Not" asp-action="Duzenle" asp-route-id="@notId">İlgili notu aç</a>
+        }
+    </div>
+</form>

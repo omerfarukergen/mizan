@@ -94,8 +94,7 @@
 }
 
 .mizan-input,
-.mizan-select,
-.mizan-textarea {
+.mizan-select {
     width: 100%;
     background: var(--bg-input);
     border: 1px solid var(--border-hairline);
@@ -109,8 +108,7 @@
 }
 
 .mizan-input:focus,
-.mizan-select:focus,
-.mizan-textarea:focus {
+.mizan-select:focus {
     border-color: var(--border-strong);
     background: var(--bg-input-focus);
 }
@@ -118,13 +116,6 @@
 .mizan-select option {
     background: var(--bg-surface);
     color: var(--text-primary);
-}
-
-.mizan-textarea {
-    resize: vertical;
-    min-height: 110px;
-    line-height: 1.7;
-    border-radius: var(--radius-sm);
 }
 
 .mizan-filter-bar {
@@ -340,7 +331,6 @@
     cursor: pointer;
 }
 
-
 .focus-mode-tab.active {
     background: light-dark(#fff, #48484f);
     box-shadow: 0 1px 4px rgb(0 0 0 / .14);
@@ -403,28 +393,6 @@
 
 .focus-feedback:empty {
     display: none;
-}
-
-.task-play-btn {
-    width: 24px;
-    height: 24px;
-    border: 1px solid var(--border-hairline);
-    background: var(--tint);
-    color: var(--text-secondary);
-    font-size: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: all 0.14s ease;
-    flex-shrink: 0;
-    border-radius: 6px;
-}
-
-.task-play-btn:hover {
-    background: var(--text-primary);
-    color: var(--bg-main);
-    border-color: var(--text-primary);
 }
 
 /* ==================== ARA (CTRL K) ==================== */

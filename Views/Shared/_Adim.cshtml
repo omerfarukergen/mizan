@@ -1,0 +1,9 @@
+@model AltGorev
+<li class="sat is adim @(Model.TamamlandiMi ? "bitti" : "")">
+    <label class="tik"><input type="checkbox" data-adim="@Model.Id" checked="@Model.TamamlandiMi" aria-label="@Model.Baslik, bitti" /><svg class="simge"><use href="#s-tik" /></svg></label>
+    <span class="m"><b>@Model.Baslik</b></span>
+    @if (ViewData["AdimSilinir"] is true)
+    {
+        <button type="button" class="kaldir" data-adim-sil="@Model.Id" aria-label="@Model.Baslik adımını sil">Sil</button>
+    }
+</li>

@@ -1,240 +1,69 @@
-@model Mizan.Models.ViewModels.PagedListViewModel<Mizan.Models.Gorev>
-@using System.Globalization
+@model GorevlerViewModel
 @{
     ViewData["Title"] = "Görevler";
-    var tr = new CultureInfo("tr-TR");
-    string gorunum = ViewBag.Gorunum as string ?? "liste";
-    var matris = ViewBag.Matris as Mizan.Models.ViewModels.EisenhowerMatrisViewModel;
+    var sayfa = Model.Isler;
+    var hepsi = Model is { Arama: null, KategoriId: null, Oncelik: null, DurumFiltre: null };
+
+    string Liste(int? kategoriId = null, string? oncelik = null, string? durum = null) =>
+        Url.Action("Index", new { kategoriId, oncelik, durumFiltre = durum })!;
+    string SayfaYolu(int n) => Url.Action("Index", new { sayfa = n, arama = Model.Arama, kategoriId = Model.KategoriId, oncelik = Model.Oncelik, durumFiltre = Model.DurumFiltre })!;
 }
-
-<div class="mizan-container-wide">
-    <div class="page-header">
+<div class="sayfa">
+    <header class="sayfa-bas">
         <div>
-            <div class="page-eyebrow">Planlama</div>
-            <h1 class="page-title">Görevler</h1>
-            <p class="page-subtitle">Önceliklerini belirle, alt görevlerle böl ve tamamladıklarını tek tıkla işaretle.</p>
+            <p class="soluk">@(Model.AcikSayisi == 0 ? "Açık iş yok" : $"{Model.AcikSayisi} açık iş")@(Model.GecikenSayisi > 0 ? $", {Model.GecikenSayisi} tanesi gecikti" : "")</p>
+            <h1>Görevler</h1>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div class="mizan-tabs" style="margin:0;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);padding:2px;">
-                <a asp-action="Index" asp-route-gorunum="liste" class="btn-mizan btn-sm @(gorunum == "liste" ? "btn-mizan-primary" : "btn-mizan-ghost")">Liste</a>
-                <a asp-action="Index" asp-route-gorunum="matris" class="btn-mizan btn-sm @(gorunum == "matris" ? "btn-mizan-primary" : "btn-mizan-ghost")">Matris</a>
-            </div>
-            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary">+ Yeni Görev</a>
-        </div>
-    </div>
+        <a class="dugme" asp-action="Olustur">Ayrıntılı ekle</a>
+    </header>
 
-    @if (gorunum == "matris" && matris != null)
-    {
-        <div class="matrix-grid">
-            @{
-                var kutular = new[]
-                {
-                    ("Hemen Yap", "Acil & Önemli · Önce bunlara odaklan", "var(--accent-danger)", matris.HemenYap),
-                    ("Planla", "Önemli ama Acil Değil · Takvime yerleştir", "var(--accent-amber)", matris.Planla),
-                    ("Hızlıca Hallet", "Acil ama Düşük Öncelik · Kısa blokta bitir", "var(--accent-emerald)", matris.HizlicaHallet),
-                    ("Ertele / Sonra Bak", "Düşük öncelik, uzak tarihli veya tarihsiz", "var(--text-muted)", matris.Ertele)
-                };
-            }
-            @foreach (var (baslik, alt, renk, liste) in kutular)
+    <form class="yaz iki-parca" asp-action="Olustur" method="post" autocomplete="off">
+        <span class="yaz-arti"><svg class="simge"><use href="#s-arti" /></svg></span>
+        <input name="Baslik" aria-label="Yeni iş" placeholder="Yeni iş" maxlength="200" required />
+        <input type="date" name="SonTarih" value="@DateTime.Today.ToString("yyyy-MM-dd")" aria-label="Günü" />
+        <input type="hidden" name="Oncelik" value="@(Model.Oncelik ?? "Orta")" />
+        <input type="hidden" name="KategoriId" value="@Model.KategoriId" />
+        <button type="submit" class="dugme dolu">Ekle</button>
+    </form>
+
+    <div class="iki">
+        <div>
+            @foreach (var grup in Model.Gruplar)
             {
-                <div class="matrix-box" style="border-top:2px solid @renk;">
-                    <div class="matrix-title">
-                        <span>@baslik</span>
-                        <span class="mizan-badge">@liste.Count</span>
-                    </div>
-                    <div class="matrix-sub">@alt</div>
-
-                    @if (liste.Any())
-                    {
-                        <div style="display:flex;flex-direction:column;gap:8px;">
-                            @foreach (var g in liste)
-                            {
-                                <div data-gorev-row="@g.Id" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);">
-                                    <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-                                        <button type="button" class="task-check-btn @(g.TamamlandiMi ? "checked" : "")" data-toggle-gorev="@g.Id" aria-label="Tamamla">✓</button>
-                                        <a asp-action="Duzenle" asp-route-id="@g.Id" class="task-title @(g.TamamlandiMi ? "completed" : "")" style="font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@g.Baslik</a>
-                                    </div>
-                                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                                        <button type="button" class="task-play-btn" data-start-focus-task="@g.Id" data-task-title="@g.Baslik" title="Odak başlat">▶</button>
-                                        @if (g.SonTarih.HasValue)
-                                        {
-                                            <span style="font-size:11.5px;color:var(--text-muted);">@g.SonTarih.Value.ToString("dd MMM", tr)</span>
-                                        }
-                                    </div>
-                                </div>
-                            }
-                        </div>
-                    }
-                    else
-                    {
-                        <div style="font-size:12.5px;color:var(--text-muted);padding:16px 0;">Bu alanda bekleyen görev yok.</div>
-                    }
-                </div>
-            }
-        </div>
-    }
-    else
-    {
-        <form method="get" asp-action="Index" class="mizan-filter-bar">
-            <input type="hidden" name="gorunum" value="liste" />
-            <input type="text" name="arama" value="@ViewBag.Arama" class="mizan-input filter-search" placeholder="Görev ara..." />
-
-            <select name="kategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select">
-                <option value="">Tüm Kategoriler</option>
-            </select>
-
-            <select name="oncelik" class="mizan-select">
-                <option value="">Tüm Öncelikler</option>
-                <option value="Yuksek" selected="@(ViewBag.Oncelik as string == "Yuksek")">Yüksek</option>
-                <option value="Orta" selected="@(ViewBag.Oncelik as string == "Orta")">Orta</option>
-                <option value="Dusuk" selected="@(ViewBag.Oncelik as string == "Dusuk")">Düşük</option>
-            </select>
-
-            <select name="durumFiltre" class="mizan-select">
-                <option value="">Tümü</option>
-                <option value="aktif" selected="@(ViewBag.DurumFiltre as string == "aktif")">Aktif</option>
-                <option value="tamamlanan" selected="@(ViewBag.DurumFiltre as string == "tamamlanan")">Tamamlanan</option>
-            </select>
-
-            <button type="submit" class="btn-mizan btn-mizan-secondary">Filtrele</button>
-            <a asp-action="Index" class="btn-mizan btn-mizan-ghost">Sıfırla</a>
-        </form>
-
-        <div class="mizan-list">
-            @if (Model.Items.Any())
-            {
-                foreach (var g in Model.Items)
-                {
-                    var oncelikSinif = g.Oncelik == "Yuksek" ? "badge-amber" : "badge-muted";
-                    var oncelikEtiket = g.Oncelik switch
-                    {
-                        "Yuksek" => "Yüksek",
-                        "Dusuk" => "Düşük",
-                        _ => "Orta"
-                    };
-                    var altToplam = g.AltGorevler?.Count ?? 0;
-                    var altTamam = g.AltGorevler?.Count(a => a.TamamlandiMi) ?? 0;
-                    var altYuzde = altToplam > 0 ? (int)Math.Round((double)altTamam * 100 / altToplam) : 0;
-
-                    <div class="mizan-list-item" data-gorev-row="@g.Id" style="flex-direction:column;align-items:stretch;gap:8px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-                            <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
-                                <button type="button"
-                                        class="task-check-btn @(g.TamamlandiMi ? "checked" : "")"
-                                        data-toggle-gorev="@g.Id"
-                                        aria-label="Durumu değiştir">✓</button>
-                                <div style="min-width:0;">
-                                    <div class="task-title @(g.TamamlandiMi ? "completed" : "")" style="font-weight:500;">@g.Baslik</div>
-                                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px;">
-                                        @if (altToplam > 0)
-                                        {
-                                            <span class="subtask-pill" data-subtask-progress="@g.Id">
-                                                <span>@altTamam/@altToplam</span>
-                                                <span class="subtask-mini-bar"><span class="subtask-mini-fill" style="width:@(altYuzde)%;"></span></span>
-                                            </span>
-                                        }
-                                        @if (g.NotKaydi != null)
-                                        {
-                                            <a asp-controller="Not" asp-action="Duzenle" asp-route-id="@g.NotKaydi.Id" style="font-size:12px;color:var(--text-secondary);text-decoration:underline;">
-                                                İlgili Notu Aç: @g.NotKaydi.Baslik
-                                            </a>
-                                        }
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                                @if (!g.TamamlandiMi)
-                                {
-                                    <button type="button"
-                                            class="task-play-btn"
-                                            data-start-focus-task="@g.Id"
-                                            data-task-title="@g.Baslik"
-                                            title="Bu görev için odak zamanlayıcıyı başlat">▶</button>
-                                }
-                                @if (g.Kategori != null)
-                                {
-                                    <span class="mizan-badge">@g.Kategori.Ikon @g.Kategori.KategoriAdi</span>
-                                }
-                                <span class="mizan-badge @oncelikSinif">@oncelikEtiket</span>
-                                @if (g.HatirlatmaZamani.HasValue)
-                                {
-                                    <span class="mizan-badge @(g.MailGonderildiMi ? "badge-muted" : "badge-amber")"
-                                          title="@(g.MailGonderildiMi ? "Hatırlatma gönderildi" : "Planlı hatırlatma zamanı")">
-                                        🔔 @g.HatirlatmaZamani.Value.ToString("dd MMM HH:mm", tr)
-                                    </span>
-                                }
-                                @if (g.SonTarih.HasValue)
-                                {
-                                    <span style="font-size:12.5px;color:var(--text-muted);">@g.SonTarih.Value.ToString("dd MMM yyyy", tr)</span>
-                                }
-                                <a asp-action="Duzenle" asp-route-id="@g.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
-                                <form asp-action="Sil" asp-route-id="@g.Id" method="post" style="margin:0;"
-                                      data-confirm="Bu görevi çöp kutusuna taşımak istediğinize emin misiniz?"
-                                      data-confirm-title="Görevi Sil" data-confirm-ok="Çöp Kutusuna Taşı">
-                                    @Html.AntiForgeryToken()
-                                    <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Sil</button>
-                                </form>
-                            </div>
-                        </div>
-
-                        @if (altToplam > 0)
+                var gunuBelli = grup.Ad is "Bugün" or "Yarın" or "Tarihsiz";
+                <section class="grup">
+                    <header><h2>@grup.Ad</h2></header>
+                    <ul class="kutu">
+                        @foreach (var g in grup.Isler)
                         {
-                            <div style="padding-left:31px;display:flex;flex-direction:column;gap:5px;">
-                                @foreach (var alt in g.AltGorevler!.OrderBy(a => a.Sira).ThenBy(a => a.Id))
-                                {
-                                    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;" data-subtask-item="@alt.Id">
-                                        <button type="button"
-                                                class="task-check-btn @(alt.TamamlandiMi ? "checked" : "")"
-                                                style="width:15px;height:15px;font-size:10px;"
-                                                data-toggle-subtask="@alt.Id">✓</button>
-                                        <span class="subtask-title @(alt.TamamlandiMi ? "task-title completed" : "")" style="color:var(--text-secondary);">@alt.Baslik</span>
-                                    </div>
-                                }
-                            </div>
+                            @await Html.PartialAsync("_Is", g, new ViewDataDictionary(ViewData) { ["TarihYaz"] = !gunuBelli, ["AdimlariYaz"] = true })
                         }
-                    </div>
-                }
+                    </ul>
+                </section>
             }
-            else
+            @if (Model.Gruplar.Count == 0)
             {
-                <div class="empty-state-rich">
-                    <div class="empty-state-icon">✓</div>
-                    <div>Gösterilecek görev bulunamadı.</div>
-                    <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Görevi Ekle</a>
-                </div>
+                <p class="kutu bos">@(Model.Arama != null ? $"“{Model.Arama}” geçen iş yok." : hepsi ? "Yapılacak iş yok. Yukarıdan ekleyebilirsin." : "Bu listede iş yok.")</p>
             }
+            <partial name="_Sayfalar" model="(sayfa.CurrentPage, sayfa.TotalPages, (Func<int, string>)SayfaYolu)" />
         </div>
 
-        @if (Model.TotalPages > 1)
-        {
-            <div class="mizan-pagination">
-                <span>Toplam @Model.TotalCount görev · Sayfa @Model.CurrentPage / @Model.TotalPages</span>
-                <div style="display:flex;gap:8px;">
-                    @if (Model.HasPreviousPage)
-                    {
-                        <a class="btn-mizan btn-mizan-secondary btn-sm"
-                           asp-action="Index"
-                           asp-route-sayfa="@(Model.CurrentPage - 1)"
-                           asp-route-arama="@ViewBag.Arama"
-                           asp-route-kategoriId="@ViewBag.KategoriId"
-                           asp-route-oncelik="@ViewBag.Oncelik"
-                           asp-route-durumFiltre="@ViewBag.DurumFiltre">← Önceki</a>
-                    }
-                    @if (Model.HasNextPage)
-                    {
-                        <a class="btn-mizan btn-mizan-secondary btn-sm"
-                           asp-action="Index"
-                           asp-route-sayfa="@(Model.CurrentPage + 1)"
-                           asp-route-arama="@ViewBag.Arama"
-                           asp-route-kategoriId="@ViewBag.KategoriId"
-                           asp-route-oncelik="@ViewBag.Oncelik"
-                           asp-route-durumFiltre="@ViewBag.DurumFiltre">Sonraki →</a>
-                    }
-                </div>
-            </div>
-        }
-    }
+        <aside class="suz" data-parca="listeler">
+            <form class="ara-kutu" method="get" asp-action="Index" role="search">
+                <svg class="simge"><use href="#s-ara" /></svg>
+                <input type="search" name="arama" value="@Model.Arama" aria-label="Görevlerde ara" placeholder="Görevlerde ara" />
+            </form>
+            <nav class="kutu listeler" aria-label="Listeler">
+                <a class="sat" href="@Liste()" aria-current="@(hepsi ? "page" : null)"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-gorev" /></svg></span><span class="m">Yapılacaklar</span><span class="son sayi">@Model.AcikSayisi</span></a>
+                <a class="sat" href="@Liste(oncelik: "Yuksek")" aria-current="@(Model.Oncelik == "Yuksek" ? "page" : null)"><span class="sim" style="--r:var(--kirmizi)"><svg class="simge"><use href="#s-bayrak" /></svg></span><span class="m">Önemliler</span><span class="son sayi">@Model.OnemliSayisi</span></a>
+                @foreach (var (kategori, sayi) in Model.Kategoriler)
+                {
+                    <a class="sat" href="@Liste(kategori.Id)" aria-current="@(Model.KategoriId == kategori.Id ? "page" : null)"><span class="sim nokta" style="--r:@kategori.Renk"></span><span class="m">@kategori.KategoriAdi</span><span class="son sayi">@sayi</span></a>
+                }
+                <a class="sat" href="@Liste(durum: "tamamlanan")" aria-current="@(Model.DurumFiltre == "tamamlanan" ? "page" : null)"><span class="sim"><svg class="simge"><use href="#s-tik" /></svg></span><span class="m">Bitenler</span><span class="son sayi">@Model.BitenSayisi</span></a>
+            </nav>
+        </aside>
+    </div>
 </div>
 
 @section Scripts {

@@ -1,40 +1,61 @@
-// Mizan Tasks & Daily Flow: Görev Tamamlama, Alt Görevler, Alışkanlıklar, Gelen Kutusu, Takvim Çekmecesi, Günü Kapat, Geri Sayım & Hızlı Linkler
+// Görevler, adımlar, gelen kutusu, alışkanlıklar ve takvimin gün penceresi
 (function () {
     'use strict';
 
     const esc = (s) => window.Mizan ? window.Mizan.escapeHtml(s) : String(s ?? '');
 
-    // 1. Görev Tamamlandı AJAX
+    // Sayfayı sunucudan yeniden okuyup verilen parçaları değiştirir
+    async function tazele(...secimler) {
+        const res = await window.mizanFetch(window.location.href, { headers: { Accept: 'text/html' } });
+        if (!res.ok) return;
+        const yeni = new DOMParser().parseFromString(await res.text(), 'text/html');
+        secimler.forEach(s => {
+            const parca = yeni.querySelector(s);
+            if (parca) document.querySelector(s)?.replaceWith(parca);
+        });
+    }
+
+    // Biten iş hemen kaybolmaz, üstü çizilir; yanlış basıldıysa geri alınabilir
+    document.addEventListener('change', async (e) => {
+        const kutu = e.target.closest('[data-is], [data-adim]');
+        if (!kutu) return;
+        const { is, adim } = kutu.dataset;
+        try {
+            const d = await window.Mizan.gonder(is ? `/Gorev/TamamlandiGuncelle?id=${is}` : `/Gorev/AltGorevToggle?id=${adim}`);
+            if (!d.success) throw new Error(d.message);
+            kutu.checked = d.tamamlandiMi;
+            kutu.closest('.is').classList.toggle('bitti', d.tamamlandiMi);
+            if (is) {
+                window.Mizan.menuSayilari();
+                await tazele('[data-parca="listeler"]');
+            } else {
+                let is = kutu.closest('.adim');
+                while (is?.matches('.adim')) is = is.previousElementSibling;
+                const ayrinti = is?.querySelector('small');
+                if (ayrinti) ayrinti.textContent = ayrinti.textContent.replace(/\d+\/\d+ adım/, `${d.tamamlanan}/${d.toplam} adım`);
+            }
+        } catch {
+            kutu.checked = !kutu.checked;
+        }
+    });
+
+    // Notun altındaki bağlı görevler
     document.addEventListener('click', async (e) => {
         const btn = e.target.closest('[data-toggle-gorev]');
         if (!btn) return;
-
-        const id = btn.getAttribute('data-toggle-gorev');
         btn.disabled = true;
-
         try {
-            const res = await window.mizanFetch(`/Gorev/TamamlandiGuncelle?id=${encodeURIComponent(id)}`, {
-                method: 'POST'
-            });
-            const data = await res.json();
-
-            if (data.success) {
-                btn.classList.toggle('checked', data.tamamlandiMi);
-                const row = btn.closest('[data-gorev-row]');
-                if (row) {
-                    const titleEl = row.querySelector('.task-title');
-                    if (titleEl) titleEl.classList.toggle('completed', data.tamamlandiMi);
-                }
-                window.Mizan.menuSayilari();
-            }
-        } catch (err) {
-            console.error('Görev güncellenemedi:', err);
+            const d = await window.Mizan.gonder(`/Gorev/TamamlandiGuncelle?id=${btn.dataset.toggleGorev}`);
+            if (!d.success) return;
+            btn.classList.toggle('checked', d.tamamlandiMi);
+            btn.closest('[data-gorev-row]')?.querySelector('.task-title')?.classList.toggle('completed', d.tamamlandiMi);
+            window.Mizan.menuSayilari();
         } finally {
             btn.disabled = false;
         }
     });
 
-    // 2. Bugünün Alışkanlık Hapları & 14 Günlük Matris
+    // Bugünün Alışkanlık Hapları & 14 Günlük Matris
     document.addEventListener('click', async (e) => {
         const pill = e.target.closest('[data-toggle-habit-today]');
         if (pill) {
@@ -80,151 +101,60 @@
         }
     });
 
-    // 3. Alt Görevler (Subtasks)
-    const subtaskAddForm = document.getElementById('subtaskAddForm');
-    const subtaskAddInput = document.getElementById('subtaskAddInput');
-    const subtaskList = document.getElementById('subtaskList');
-
-    if (subtaskAddForm && subtaskAddInput && subtaskList) {
-        subtaskAddForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const baslik = subtaskAddInput.value.trim();
-            const gorevId = Number(subtaskAddForm.getAttribute('data-gorev-id'));
-            if (!baslik) return;
-
-            const res = await window.mizanFetch('/Gorev/AltGorevEkle', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ gorevId, baslik })
-            });
-            const data = await res.json();
-            if (data.success) {
-                const empty = subtaskList.querySelector('.empty-state');
-                if (empty) empty.remove();
-
-                const row = document.createElement('div');
-                row.setAttribute('data-subtask-item', data.id);
-                row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);';
-                row.innerHTML = `
-                    <div style="display:flex;align-items:center;gap:10px;">
-                        <button type="button" class="task-check-btn" data-toggle-subtask="${data.id}">✓</button>
-                        <span class="subtask-title" style="font-size:13.5px;">${esc(data.baslik)}</span>
-                    </div>
-                    <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-delete-subtask="${data.id}">Sil</button>`;
-                subtaskList.appendChild(row);
-                subtaskAddInput.value = '';
-            }
-        });
-    }
-
-    document.addEventListener('click', async (e) => {
-        const toggleSub = e.target.closest('[data-toggle-subtask]');
-        if (toggleSub) {
-            const id = toggleSub.getAttribute('data-toggle-subtask');
-            const res = await window.mizanFetch(`/Gorev/AltGorevToggle?id=${encodeURIComponent(id)}`, { method: 'POST' });
-            const data = await res.json();
-            if (data.success) {
-                toggleSub.classList.toggle('checked', data.tamamlandiMi);
-                const item = toggleSub.closest('[data-subtask-item]');
-                const title = item?.querySelector('.subtask-title');
-                if (title) {
-                    title.classList.toggle('task-title', data.tamamlandiMi);
-                    title.classList.toggle('completed', data.tamamlandiMi);
-                }
-                const prog = document.querySelector(`[data-subtask-progress="${data.gorevId}"]`);
-                if (prog && data.toplam > 0) {
-                    const pct = Math.round(data.tamamlanan * 100 / data.toplam);
-                    prog.innerHTML = `<span>${data.tamamlanan}/${data.toplam}</span><span class="subtask-mini-bar"><span class="subtask-mini-fill" style="width:${pct}%;"></span></span>`;
-                }
-            }
-            return;
-        }
-
-        const delSub = e.target.closest('[data-delete-subtask]');
-        if (delSub) {
-            const id = delSub.getAttribute('data-delete-subtask');
-            const res = await window.mizanFetch(`/Gorev/AltGorevSil?id=${encodeURIComponent(id)}`, { method: 'POST' });
-            const data = await res.json();
-            if (data.success) {
-                delSub.closest('[data-subtask-item]')?.remove();
-            }
-        }
+    // Görevin adımları
+    const adimForm = document.getElementById('adimForm');
+    adimForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const baslik = adimForm.elements.baslik;
+        const d = await window.Mizan.gonder('/Gorev/AltGorevEkle', { gorevId: Number(adimForm.dataset.gorevId), baslik: baslik.value.trim() });
+        if (!d.success) return window.mizanToast(d.message, 'error');
+        baslik.value = '';
+        await tazele('#adimlar');
     });
 
-    // 4. Gelen Kutusu (Inbox)
-    const inboxForm = document.getElementById('inboxQuickForm');
-    const inboxInput = document.getElementById('inboxQuickInput');
-    const inboxList = document.getElementById('inboxList');
+    document.addEventListener('click', async (e) => {
+        const sil = e.target.closest('[data-adim-sil]');
+        if (!sil) return;
+        const d = await window.Mizan.gonder(`/Gorev/AltGorevSil?id=${sil.dataset.adimSil}`);
+        if (d.success) sil.closest('.adim').remove();
+    });
 
-    if (inboxForm && inboxInput && inboxList) {
-        inboxForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const icerik = inboxInput.value.trim();
-            if (!icerik) return;
+    // Gelen kutusu
+    const inboxForm = document.getElementById('inboxForm');
 
-            const res = await window.mizanFetch('/Inbox/HizliEkle', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ icerik })
-            });
-            const data = await res.json();
-            if (data.success) {
-                const empty = inboxList.querySelector('.empty-state, .empty-state-rich');
-                if (empty) empty.remove();
+    const inboxYenile = (sayi) => {
+        window.mizanUpdateInboxBadge(sayi);
+        window.Mizan.menuSayilari();
+        document.getElementById('inboxBos').hidden = sayi > 0;
+    };
 
-                const row = document.createElement('div');
-                row.className = 'mizan-list-item';
-                row.setAttribute('data-inbox-row', data.id);
-                row.innerHTML = `
-                    <div style="min-width:0;flex:1;">
-                        <div style="font-size:14.5px;color:var(--text-primary);">${esc(data.icerik)}</div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${esc(data.tarih)}</div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-task="${data.id}">Göreve Çevir</button>
-                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-note="${data.id}">Nota Çevir</button>
-                        <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-inbox-delete="${data.id}">Sil</button>
-                    </div>`;
-                inboxList.prepend(row);
-                inboxInput.value = '';
-                if (window.mizanUpdateInboxBadge) window.mizanUpdateInboxBadge(data.bekleyenSayisi);
-            }
-        });
+    inboxForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const icerik = inboxForm.elements.icerik;
+        const d = await window.Mizan.gonder('/Inbox/HizliEkle', { icerik: icerik.value.trim() });
+        if (!d.success) return window.mizanToast(d.message, 'error');
+        icerik.value = '';
+        await tazele('#inboxListe');
+        inboxYenile(d.bekleyenSayisi);
+    });
 
-        inboxList.addEventListener('click', async (e) => {
-            const toTask = e.target.closest('[data-inbox-to-task]');
-            const toNote = e.target.closest('[data-inbox-to-note]');
-            const delBtn = e.target.closest('[data-inbox-delete]');
-            const trigger = toTask || toNote || delBtn;
-            if (!trigger) return;
+    document.addEventListener('click', async (e) => {
+        const dugme = e.target.closest('[data-inbox-islem]');
+        if (!dugme) return;
+        const satir = dugme.closest('[data-inbox-row]');
+        dugme.disabled = true;
+        const d = await window.Mizan.gonder(`/Inbox/${dugme.dataset.inboxIslem}?id=${satir.dataset.inboxRow}`).catch(() => ({}));
+        if (!d.success) {
+            dugme.disabled = false;
+            return;
+        }
+        satir.remove();
+        inboxYenile(d.bekleyenSayisi);
+        const mesaj = { GoreveCevir: 'Bugünün işlerine eklendi.', NotaCevir: 'Nota çevrildi.' }[dugme.dataset.inboxIslem];
+        if (mesaj) window.mizanToast(mesaj);
+    });
 
-            const id = trigger.getAttribute('data-inbox-to-task') ||
-                       trigger.getAttribute('data-inbox-to-note') ||
-                       trigger.getAttribute('data-inbox-delete');
-
-            const endpoint = toTask
-                ? `/Inbox/GoreveCevir?id=${id}`
-                : toNote
-                    ? `/Inbox/NotaCevir?id=${id}`
-                    : `/Inbox/Sil?id=${id}`;
-
-            trigger.disabled = true;
-            const res = await window.mizanFetch(endpoint, { method: 'POST' });
-            const data = await res.json();
-            if (data.success) {
-                const row = trigger.closest('[data-inbox-row]');
-                if (row) row.remove();
-                if (window.mizanUpdateInboxBadge) window.mizanUpdateInboxBadge(data.bekleyenSayisi);
-                if (inboxList.children.length === 0) {
-                    inboxList.innerHTML = '<div class="empty-state">Gelen kutun tertemiz. Zihnindeki her şeyi buraya bırakabilirsin.</div>';
-                }
-            } else {
-                trigger.disabled = false;
-            }
-        });
-    }
-
-    // 5. Takvim Gün Detay Çekmecesi
+    // Takvim Gün Detay Çekmecesi
     const calDrawerBackdrop = document.getElementById('calDrawerBackdrop');
     const calDrawerDateTitle = document.getElementById('calDrawerDateTitle');
     const calDrawerBody = document.getElementById('calDrawerBody');
