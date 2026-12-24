@@ -18,8 +18,12 @@ namespace Mizan.Services
             _sorguService = sorguService;
         }
 
+        // "1.500", "12.000,50", "165,5" ve "12 bin"; sayının ortasından eşleşmez
+        private const string TutarDeseni =
+            @"(?<![\d.,])(?<tutar>\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?<bin>\s*bin(?!\p{L}))?";
+
         private static readonly Regex HarcamaRegex = new(
-            @"(?<tutar>\d+(?:[.,]\d{1,2})?)\s*(?:tl|₺|lira|türk\s*lirası)\b",
+            TutarDeseni + @"\s*(?:₺|(?:tl|türk\s*lirası)(?!\p{L})|lira\p{L}*)",
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex TekrarAyinGunuRegex = new(
@@ -27,8 +31,42 @@ namespace Mizan.Services
             RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         private static readonly Regex SayiRegex = new(
-            @"\b(?<tutar>\d{2,}(?:[.,]\d{1,2})?)\b",
-            RegexOptions.Compiled);
+            @"(?=\d{2}|\d[.,]\d|\d\s*bin)" + TutarDeseni + @"(?![\p{L}\d]|[.,]\d)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        // Gün adından sonra gelebilen ekler: "cumaya", "salı günü", "pazar'a kadar"
+        private const string GunEki =
+            @"(?:['’]?(?:ya|ye|yı|yi|dan|den|nın|nin|ki|a|e|ı|i|ın|in))?(?:\s+günü)?(?:\s+kadar)?(?!\p{L})";
+
+        private static readonly (Regex Desen, DayOfWeek Gun)[] GunDesenleri = new (string Ad, DayOfWeek Gun)[]
+        {
+            ("pazartesi", DayOfWeek.Monday),
+            ("sal[ıi]", DayOfWeek.Tuesday),
+            ("[çc]ar[şs]amba", DayOfWeek.Wednesday),
+            ("per[şs]embe", DayOfWeek.Thursday),
+            ("cuma", DayOfWeek.Friday),
+            ("cumartesi", DayOfWeek.Saturday),
+            ("pazar", DayOfWeek.Sunday)
+        }.Select(g => (new Regex(@"(?<!\p{L})" + g.Ad + GunEki, RegexOptions.Compiled), g.Gun)).ToArray();
+
+        private static readonly Regex DunRegex = new(@"(?<!\p{L})dün(?:kü)?(?!\p{L})", RegexOptions.Compiled);
+
+        /// <summary>Anahtarı sözcük başında arar: "dün" "dünya"yı, "burs" "Bursa"yı yakalamaz, "bursum" yakalanır.</summary>
+        private static bool SozcukVar(string kucukMetin, string anahtar) =>
+            Regex.IsMatch(kucukMetin, @"(?<!\p{L})" + Regex.Escape(anahtar) + (anahtar == "burs" ? "(?!a)" : ""));
+
+        private static decimal? TutarOku(Match eslesme)
+        {
+            var ham = eslesme.Groups["tutar"].Value;
+            var son = ham.LastIndexOfAny(['.', ',']);
+            // Son ayraçtan sonra üç hane varsa binlik ayraçtır, kuruş değildir
+            var kurusVar = son >= 0 && ham.Length - son - 1 <= 2;
+            var tam = (kurusVar ? ham[..son] : ham).Replace(".", "").Replace(",", "");
+            var metin = kurusVar ? tam + "." + ham[(son + 1)..] : tam;
+
+            if (!decimal.TryParse(metin, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var tutar)) return null;
+            return eslesme.Groups["bin"].Success ? tutar * 1000m : tutar;
+        }
 
         // Saat yakalama: "14:00", "saat 14.30", "sabah 9'da", "akşam 8'de", "saat 15'te"
         private static readonly Regex SaatKolonRegex = new(
@@ -105,7 +143,7 @@ namespace Mizan.Services
                 return yanit;
             }
 
-            var parcalar = Regex.Split(temizMesaj, @"(?:[,;\n]+|\s+ve\s+|\s+bir\s+de\s+|\s+ayrıca\s+)", RegexOptions.IgnoreCase)
+            var parcalar = Regex.Split(temizMesaj, @"(?:(?:,(?!\d)|(?<!\d),|[;\n])+|\s+ve\s+|\s+bir\s+de\s+|\s+ayrıca\s+)", RegexOptions.IgnoreCase)
                 .Select(p => p.Trim())
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .ToList();
@@ -120,7 +158,8 @@ namespace Mizan.Services
                     : tekrarEden ? "Aylik" : null;
 
                 var harcamaEslesmeleri = HarcamaRegex.Matches(parca);
-                bool finansKelimesiVar = GelirAnahtarKelimeleri.Any(k => parcaKucuk.Contains(k))
+                bool gelirMi = GelirAnahtarKelimeleri.Any(k => SozcukVar(parcaKucuk, k));
+                bool finansKelimesiVar = gelirMi
                     || parcaKucuk.Contains("kira") || parcaKucuk.Contains("kahve") || parcaKucuk.Contains("düştü") || parcaKucuk.Contains("fatura");
 
                 if (harcamaEslesmeleri.Count > 0 || (finansKelimesiVar && SayiRegex.IsMatch(parca)))
@@ -132,19 +171,18 @@ namespace Mizan.Services
 
                     if (match != null)
                     {
-                        var tutarStr = match.Groups["tutar"].Value.Replace(',', '.');
-                        if (decimal.TryParse(tutarStr, NumberStyles.Any, CultureInfo.InvariantCulture, out var tutar) && tutar > 0)
+                        if (TutarOku(match) is { } tutar && tutar > 0)
                         {
                             var oncekiMetin = parca[..match.Index].Trim();
                             var sonrakiMetin = parca[(match.Index + match.Length)..].Trim();
 
-                            var islemTuru = GelirAnahtarKelimeleri.Any(k => parcaKucuk.Contains(k)) ? "Gelir" : "Gider";
+                            var islemTuru = gelirMi ? "Gelir" : "Gider";
                             var baslik = HarcamaBasligiCikar(oncekiMetin, sonrakiMetin, islemTuru);
                             var kategori = islemTuru == "Gelir"
                                 ? GelirKategorisiTahminEt(baslik + " " + parca)
                                 : HarcamaKategorisiTahminEt(baslik + " " + parca);
 
-                            var tarih = parcaKucuk.Contains("dün")
+                            var tarih = DunRegex.IsMatch(parcaKucuk)
                                 ? DateTime.Today.AddDays(-1)
                                 : DateTime.Today;
 
@@ -188,7 +226,7 @@ namespace Mizan.Services
 
                 // Harcama içermeyen parçada görev kontrolü
                 bool odakCumlesiMi = OdakStresKelimeleri.Any(k => parcaKucuk.Contains(k));
-                if (!odakCumlesiMi && GorevAnahtarKelimeleri.Any(k => parcaKucuk.Contains(k)))
+                if (!odakCumlesiMi && GorevAnahtarKelimeleri.Any(k => SozcukVar(parcaKucuk, k)))
                 {
                     var gorevBaslik = GorevBasligiTemizle(parca);
                     if (!string.IsNullOrWhiteSpace(gorevBaslik) && gorevBaslik.Length >= 3)
@@ -287,7 +325,7 @@ namespace Mizan.Services
                 bas = bugun;
                 bit = bugun;
             }
-            else if (kucuk.Contains("dün") || kucuk.Contains("dun"))
+            else if (DunRegex.IsMatch(kucuk) || Regex.IsMatch(kucuk, @"\bdun\b"))
             {
                 bas = bugun.AddDays(-1);
                 bit = bugun.AddDays(-1);
@@ -334,10 +372,10 @@ namespace Mizan.Services
             {
                 tip = "Bakiye";
             }
-            else if (kucuk.Contains("gelir") || kucuk.Contains("kazand") || kucuk.Contains("burs") || kucuk.Contains("maaş") || kucuk.Contains("maas"))
+            else if (kucuk.Contains("gelir") || kucuk.Contains("kazand") || SozcukVar(kucuk, "burs") || kucuk.Contains("maaş") || kucuk.Contains("maas"))
             {
                 tip = "GelirToplam";
-                if (kucuk.Contains("burs")) anahtar = "Burs";
+                if (SozcukVar(kucuk, "burs")) anahtar = "Burs";
                 else if (kucuk.Contains("maaş") || kucuk.Contains("maas")) anahtar = "Maaş";
                 else if (kucuk.Contains("freelance")) anahtar = "Freelance";
             }
@@ -412,7 +450,7 @@ namespace Mizan.Services
         private static string GelirKategorisiTahminEt(string metin)
         {
             var k = metin.ToLower(TrCulture);
-            if (k.Contains("burs")) return "Burs";
+            if (SozcukVar(k, "burs")) return "Burs";
             if (k.Contains("maaş") || k.Contains("maas") || k.Contains("avans") || k.Contains("prim")) return "Maaş";
             if (k.Contains("freelance") || k.Contains("proje") || k.Contains("tasarım") || k.Contains("yazılım")) return "Freelance";
             if (k.Contains("harçlık") || k.Contains("harclik")) return "Harçlık";
@@ -424,7 +462,7 @@ namespace Mizan.Services
             var k = metin.ToLower(TrCulture);
             if (k.Contains("kahve") || k.Contains("çay") || k.Contains("yemek") || k.Contains("market") || k.Contains("restoran")) return "Yeme-İçme";
             if (k.Contains("otobüs") || k.Contains("metro") || k.Contains("taksi") || k.Contains("benzin") || k.Contains("ulaşım")) return "Ulaşım";
-            if (k.Contains("kitap") || k.Contains("defter") || k.Contains("kurs") || k.Contains("eğitim")) return "Eğitim";
+            if (k.Contains("kitap") || k.Contains("kitab") || k.Contains("defter") || k.Contains("kurs") || k.Contains("eğitim")) return "Eğitim";
             return "Diğer";
         }
 
@@ -433,7 +471,7 @@ namespace Mizan.Services
             var temiz = parca;
             // Başlangıçtaki zaman ve emir ifadelerini temizle
             temiz = Regex.Replace(temiz, @"^\s*(?:unutma|lütfen|sakın\s+unutma|bana)\s*[:,-]?\s*", "", RegexOptions.IgnoreCase);
-            temiz = Regex.Replace(temiz, @"^\s*(?:bugün|bugun|yarın|yarin|öbür\s+gün|obur\s+gun|haftaya|pazartesi|salı|sali|çarşamba|carsamba|perşembe|persembe|cuma|cumartesi|pazar)\s*(?:sabahı|sabahi|sabah|öğle|ogle|akşamı|aksami|akşam|aksam|gece)?\s*", "", RegexOptions.IgnoreCase);
+            temiz = Regex.Replace(temiz, @"^\s*(?:bugün|bugun|yarın|yarin|öbür\s+gün|obur\s+gun|haftaya|pazartesi|salı|sali|çarşamba|carsamba|perşembe|persembe|cuma|cumartesi|pazar)" + GunEki + @"\s*(?:sabahı|sabahi|sabah|öğle|ogle|akşamı|aksami|akşam|aksam|gece)?\s*", "", RegexOptions.IgnoreCase);
             // Saat kalıplarını başlıktan çıkar
             temiz = SaatKolonRegex.Replace(temiz, " ");
             temiz = SaatEkRegex.Replace(temiz, " ");
@@ -446,28 +484,15 @@ namespace Mizan.Services
         private static DateTime GorevTarihiTahminEt(string parcaKucuk)
         {
             if (parcaKucuk.Contains("öbür gün") || parcaKucuk.Contains("obur gun")) return DateTime.Today.AddDays(2);
-            if (parcaKucuk.Contains("yarın") || parcaKucuk.Contains("yarin")) return DateTime.Today.AddDays(1);
+            if (SozcukVar(parcaKucuk, "yarın") || SozcukVar(parcaKucuk, "yarin")) return DateTime.Today.AddDays(1);
             if (parcaKucuk.Contains("haftaya") || parcaKucuk.Contains("gelecek hafta")) return DateTime.Today.AddDays(7);
 
-            var gunler = new (string Ad, DayOfWeek Gun)[]
+            foreach (var (desen, hedefGun) in GunDesenleri)
             {
-                ("pazartesi", DayOfWeek.Monday),
-                ("salı", DayOfWeek.Tuesday), ("sali", DayOfWeek.Tuesday),
-                ("çarşamba", DayOfWeek.Wednesday), ("carsamba", DayOfWeek.Wednesday),
-                ("perşembe", DayOfWeek.Thursday), ("persembe", DayOfWeek.Thursday),
-                ("cuma", DayOfWeek.Friday),
-                ("cumartesi", DayOfWeek.Saturday),
-                ("pazar", DayOfWeek.Sunday)
-            };
+                if (!desen.IsMatch(parcaKucuk)) continue;
 
-            foreach (var (ad, hedefGun) in gunler)
-            {
-                if (parcaKucuk.Contains(ad))
-                {
-                    int fark = ((int)hedefGun - (int)DateTime.Today.DayOfWeek + 7) % 7;
-                    if (fark == 0) fark = 7;
-                    return DateTime.Today.AddDays(fark);
-                }
+                int fark = ((int)hedefGun - (int)DateTime.Today.DayOfWeek + 7) % 7;
+                return DateTime.Today.AddDays(fark == 0 ? 7 : fark);
             }
 
             return DateTime.Today;

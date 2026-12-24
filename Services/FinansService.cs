@@ -626,6 +626,7 @@ namespace Mizan.Services
             if (item == null) return (false, false);
 
             item.AktifMi = !item.AktifMi;
+            if (item.AktifMi) item.SonIslenmeTarihi = TekrarEdenIslemService.DevamTarihi(item, DateTime.Today);
             await _context.SaveChangesAsync(cancellationToken);
             return (true, item.AktifMi);
         }

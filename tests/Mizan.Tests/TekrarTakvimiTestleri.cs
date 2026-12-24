@@ -16,9 +16,10 @@ public class TekrarTakvimiTestleri
         var sonuc = new List<string>();
         for (var bugun = G(baslangic); bugun <= G(bitis); bugun = bugun.AddDays(1))
         {
-            if (TekrarEdenIslemService.VadesiGelenTarih(kural, bugun) is not { } vade) continue;
-            sonuc.Add(vade.ToString("yyyy-MM-dd"));
-            kural.SonIslenmeTarihi = periyot == "Yillik" ? vade : bugun;
+            var vadeler = TekrarEdenIslemService.VadesiGelenTarihler(kural, bugun);
+            if (vadeler.Count == 0) continue;
+            sonuc.AddRange(vadeler.Select(v => v.ToString("yyyy-MM-dd")));
+            kural.SonIslenmeTarihi = vadeler[^1];
         }
         return [.. sonuc];
     }
@@ -42,6 +43,40 @@ public class TekrarTakvimiTestleri
     [Fact]
     public void Haftalik_yedi_gunde_bir_islenir() =>
         Assert.Equal(["2026-12-30", "2027-01-06"], Isle("Haftalik", 1, G("2026-12-23"), "2026-12-24", "2027-01-10"));
+
+    [Theory]
+    // Uygulama bu tarihte ilk kez açılıyor; kaçan dönemlerin hepsi kendi vadesiyle yazılmalı
+    [InlineData("Aylik", 25, "2026-11-25", "2027-01-02", "2026-12-25")]
+    [InlineData("Aylik", 25, "2026-11-25", "2027-01-24", "2026-12-25")]
+    [InlineData("Aylik", 25, "2026-12-25", "2027-03-26", "2027-01-25 2027-02-25 2027-03-25")]
+    [InlineData("Aylik", 31, "2026-12-31", "2027-03-01", "2027-01-31 2027-02-28")]
+    [InlineData("Haftalik", 1, "2026-12-01", "2026-12-24", "2026-12-08 2026-12-15 2026-12-22")]
+    [InlineData("Yillik", 10, "2024-03-10", "2026-12-24", "2025-03-10 2026-03-10")]
+    public void Kacan_donemler_sonradan_islenir(string periyot, int gun, string son, string acilis, string beklenen) =>
+        Assert.Equal(beklenen.Split(' '), Isle(periyot, gun, G(son), acilis, acilis));
+
+    [Fact]
+    public void Gec_acilista_icinde_bulunulan_ay_atlanmaz() =>
+        Assert.Equal(["2026-12-25", "2027-01-25"], Isle("Aylik", 25, G("2026-11-25"), "2027-01-02", "2027-01-31"));
+
+    [Fact]
+    public void Gunu_gelmemis_yeni_kural_uygulama_kapaliyken_kacmaz()
+    {
+        var son = TekrarEdenIslemService.IlkIslenmeTarihi("Aylik", 28, G("2026-12-23"), buDonemIsle: false, G("2026-12-23"));
+        Assert.Equal(["2026-12-28"], Isle("Aylik", 28, son, "2027-01-10", "2027-01-10"));
+    }
+
+    [Theory]
+    [InlineData("Aylik", 5, "2026-06-05", "2026-12-05")]
+    [InlineData("Haftalik", 1, "2026-10-01", "2026-12-24")]
+    [InlineData("Yillik", 10, "2023-03-10", "2026-03-10")]
+    [InlineData("Aylik", 25, "2026-11-25", null)]
+    public void Duraklatilan_kural_acilinca_eski_donemler_yazilmaz(string periyot, int gun, string son, string? beklenen)
+    {
+        var kural = new TekrarEdenIslem { Periyot = periyot, IslemGunu = gun, SonIslenmeTarihi = G(son) };
+        var devam = TekrarEdenIslemService.DevamTarihi(kural, G("2026-12-24"));
+        Assert.Equal(beklenen is null ? [] : [beklenen], Isle(periyot, gun, devam, "2026-12-24", "2026-12-24"));
+    }
 
     [Theory]
     // periyot, gün, form tarihi, bu dönemi işle?, ilk otomatik işlenmesi beklenen tarih (kural 23.12.2026'da oluşturuluyor)
