@@ -29,28 +29,8 @@
         }
     });
 
-    // Bugünün Alışkanlık Hapları & 14 Günlük Matris
+    // Alışkanlıkların son 14 günü
     document.addEventListener('click', async (e) => {
-        const pill = e.target.closest('[data-toggle-habit-today]');
-        if (pill) {
-            const id = pill.getAttribute('data-toggle-habit-today');
-            pill.disabled = true;
-            try {
-                const res = await window.mizanFetch(`/Aliskanlik/BugunToggle?id=${encodeURIComponent(id)}`, { method: 'POST' });
-                const data = await res.json();
-                if (data.success) {
-                    pill.classList.toggle('done', data.tamamlandiMi);
-                    const streakEl = pill.querySelector('.habit-streak');
-                    if (streakEl) streakEl.textContent = data.guncelSeri > 0 ? `${data.guncelSeri}g` : '';
-                }
-            } catch (err) {
-                console.error('Alışkanlık güncellenemedi:', err);
-            } finally {
-                pill.disabled = false;
-            }
-            return;
-        }
-
         const dot = e.target.closest('[data-toggle-habit-day]');
         if (dot) {
             const id = dot.getAttribute('data-habit-id');

@@ -6,6 +6,9 @@
     var ayBaslik = Model.AyBasi.ToString("MMMM yyyy", tr);
     ayBaslik = char.ToUpper(ayBaslik[0], tr) + ayBaslik[1..];
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/takip.css" asp-append-version="true" />
+}
 
 <div class="mizan-container-wide">
     <div class="page-header">

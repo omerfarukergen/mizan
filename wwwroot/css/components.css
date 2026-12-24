@@ -1,43 +1,3 @@
-/* ==================== CARDS & SURFACES ==================== */
-.mizan-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    padding: 20px 22px;
-    border-radius: var(--radius-md);
-}
-
-.mizan-card-compact {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    padding: 14px 18px;
-    border-radius: var(--radius-md);
-}
-
-.mizan-list {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    overflow: hidden;
-    border-radius: var(--radius-md);
-}
-
-.mizan-list-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 13px 18px;
-    border-bottom: 1px solid var(--border-hairline);
-    transition: background 0.14s ease;
-}
-
-.mizan-list-item:last-child {
-    border-bottom: none;
-}
-
-.mizan-list-item:hover {
-    background: var(--tint);
-}
-
 /* ==================== BUTTONS ==================== */
 .btn-mizan {
     display: inline-flex;
@@ -81,18 +41,6 @@
 }
 
 /* ==================== FORMS & INPUTS ==================== */
-.mizan-form-group {
-    margin-bottom: 18px;
-}
-
-.mizan-label {
-    display: block;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-secondary);
-    margin-bottom: 7px;
-}
-
 .mizan-input,
 .mizan-select {
     width: 100%;
@@ -113,27 +61,6 @@
     background: var(--bg-input-focus);
 }
 
-.mizan-select option {
-    background: var(--bg-surface);
-    color: var(--text-primary);
-}
-
-.mizan-filter-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-    margin-bottom: 22px;
-}
-
-.mizan-filter-bar .mizan-input,
-.mizan-filter-bar .mizan-select {
-    width: auto;
-    min-width: 150px;
-    padding: 7px 11px;
-    font-size: 13px;
-}
-
 .field-validation-error,
 .validation-summary-errors {
     color: var(--accent-danger);
@@ -144,90 +71,6 @@
 .validation-summary-errors ul {
     margin: 0;
     padding-left: 18px;
-}
-
-/* ==================== BADGES & CHECKBOXES ==================== */
-.mizan-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 2px 9px;
-    font-size: 11.5px;
-    font-weight: 500;
-    background: var(--tint);
-    color: var(--text-secondary);
-    border: 1px solid var(--border-hairline);
-    border-radius: 999px;
-}
-
-.badge-emerald {
-    background: var(--accent-emerald-bg);
-    color: var(--accent-emerald);
-    border-color: var(--line);
-}
-
-.badge-amber {
-    background: var(--accent-amber-bg);
-    color: var(--accent-amber);
-    border-color: var(--line);
-}
-
-.badge-muted {
-    background: var(--tint);
-    color: var(--text-muted);
-}
-
-.task-title.completed {
-    text-decoration: line-through;
-    color: var(--text-muted);
-}
-
-/* ==================== TABLES ==================== */
-.mizan-table-wrap {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    overflow-x: auto;
-    border-radius: var(--radius-md);
-}
-
-.mizan-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13.5px;
-}
-
-.mizan-table th {
-    text-align: left;
-    font-weight: 500;
-    font-size: 12px;
-    color: var(--text-muted);
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--border-hairline);
-}
-
-.mizan-table td {
-    padding: 13px 16px;
-    border-bottom: 1px solid var(--border-hairline);
-    color: var(--text-primary);
-    vertical-align: middle;
-}
-
-.mizan-table tbody tr:last-child td {
-    border-bottom: none;
-}
-
-.mizan-table tbody tr:hover {
-    background: var(--tint);
-}
-
-/* ==================== PAGINATION & ALERTS ==================== */
-.mizan-pagination {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 20px;
-    font-size: 13px;
-    color: var(--text-secondary);
 }
 
 /* ==================== MODAL (RECEIPT PREVIEW) ==================== */
@@ -518,6 +361,12 @@
     font-size: clamp(88px, 24vw, 340px);
 }
 
+@media (max-width: 860px) {
+    .zen-clock {
+        font-size: 62px;
+    }
+}
+
 .zen-controls {
     display: flex;
     align-items: center;
@@ -596,21 +445,6 @@
     border: 1px solid var(--border-strong);
     color: var(--text-primary);
     border-radius: 6px;
-}
-
-.empty-state-rich {
-    text-align: center;
-    padding: 40px 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 10px;
-    color: var(--text-muted);
-}
-
-.empty-state-icon {
-    font-size: 28px;
-    opacity: 0.85;
 }
 
 .mizan-spinner {

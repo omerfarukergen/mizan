@@ -56,7 +56,7 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
    | Yönetici | `admin` | `1234` |
    | Kullanıcı | `kullanici` | `1234` |
 
-   İlk girişte en az 8 karakterlik yeni bir parola belirlemen istenir. Hatırlatma ve bülten almak için Profil sayfasından gerçek e-posta adresini de yaz.
+   İlk girişte en az 8 karakterlik yeni bir parola belirlemen istenir. Hatırlatma ve bülten almak için Hesap sayfasından gerçek e-posta adresini de yaz.
 
 > **Projeyi güncellediğinde** `dotnet ef database update` komutunu yeniden çalıştır. Yeni bir tablo geldiyse ilgili sayfalar bu adım olmadan açılmaz.
 
@@ -81,9 +81,9 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 - **Haftalık rapor:** Son 7 günün görev, odak, alışkanlık ve harcama özeti.
 - **Çöp kutusu:** Silinen kayıtları geri yükleme veya kalıcı olarak silme.
 
-### Finans
+### Para
 
-- Gelir ve gider kaydı, fiş görseli, kişisel kategoriler ve başlığa göre otomatik emoji önerisi.
+- Gelir ve gider kaydı, fiş görseli, kendi simgeli ve renkli kategorilerin.
 - Kategori dağılımı, son 6 ayın gelir-gider grafiği, en büyük harcamalar ve sıfır harcama günleri.
 - Kendini tekrar eden işlemler (kira, abonelik, maaş), kullanıcıya özel aylık bütçe limitleri ve kumbara hedefleri.
 - Sayfadan ayrılmadan kullanılan hesap makinesi ve Excel'de açılabilen CSV dışa aktarma.
@@ -92,7 +92,7 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 
 - İlgi alanlarına göre Google Haberler ve RSS/Atom kaynaklarını tarar; haberleri Türkçe özetler, 1-10 arası puanlar ve varsa son başvuru tarihini bulur. Gemini anahtarı yoksa haberler çevrilmeden, yerel puanlamayla listelenir.
 - Sabah, öğle ve akşam bültenlerini seçtiğin saatte e-postayla gönderir, kritik fırsatları ayrıca bildirir.
-- Bir haberi tek tıkla kaydeder, göreve, nota veya yer imine çevirir.
+- Bir haberi kaydeder, göreve veya nota çevirir ya da linklerine ekler.
 - Okunmuş ve kaydedilmemiş eski haberleri 30 gün sonra temizler.
 
 ### Odak
@@ -106,9 +106,9 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 | :--- | :--- |
 | `Ctrl` + `K` | Arama, kayıtlı linkler ve hızlı ekleme |
 | `Ctrl` + `S` | Açık notu hemen kaydet |
-| `B` | Bakiyeleri gizle / göster |
+| `B` | Tutarları gizle / göster |
 | `Z` | Zen modu |
-| `C` | Hesap makinesi (Finans sayfasında) |
+| `C` | Hesap makinesi (Para sayfasında) |
 | `?` | Kısayol rehberi |
 | `Esc` | Açık pencereyi kapat |
 
@@ -141,7 +141,7 @@ dotnet user-secrets set "EmailSettings:AppPassword" "GMAIL_UYGULAMA_PAROLASI"
 - **Oturum:** Pasife alınan veya rolü değişen kullanıcının oturumu bir sonraki istekte düşer.
 - **Formlar:** Yalnızca izin verilen alanlar okunur, kayıtların kullanıcıya ait olduğu kontrol edilir ve tüm gönderimler CSRF'ye karşı korunur.
 - **Dosya yükleme:** Uzantı ve boyutun yanında dosyanın gerçekten görsel olup olmadığına bakılır.
-- **Yedek:** Profil sayfasından kayıtlarını JSON olarak indirebilirsin. Parola ve yüklediğin görsel dosyaları bu yedekte yer almaz.
+- **Yedek:** Hesap sayfasından kayıtlarını JSON olarak indirebilirsin. Parola ve yüklediğin görsel dosyaları bu yedekte yer almaz.
 
 ## Yayına alma
 
