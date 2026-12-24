@@ -7,7 +7,6 @@ namespace Mizan.Models.ViewModels
         public string Renk { get; set; } = "#71717a";
         public int IslemAdedi { get; set; }
         public decimal BuAyTutar { get; set; }
-        public decimal GecenAyTutar { get; set; }
         public int PayYuzde { get; set; }
         public int? DegisimYuzde { get; set; } // null -> Yeni
     }

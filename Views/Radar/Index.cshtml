@@ -155,7 +155,7 @@
     <!-- Öğe Listesi veya Şık Boş Durum -->
     @if (Model.Ogeler.Any())
     {
-        <div class="radar-cards-grid" id="radarItemsGrid">
+        <div class="radar-cards-grid">
             @foreach (var oge in Model.Ogeler)
             {
                 var puanSinif = oge.OnemPuani >= 8

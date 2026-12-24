@@ -16,7 +16,6 @@ namespace Mizan.Models.ViewModels
 
         // 1. Sekme: İşlemler
         public PagedListViewModel<Harcama> Islemler { get; set; } = new();
-        public decimal FiltrelenenToplam { get; set; }
 
         // 2. Sekme: Tekrar Edenler
         public List<TekrarEdenIslemKartDto> TekrarEdenler { get; set; } = new();

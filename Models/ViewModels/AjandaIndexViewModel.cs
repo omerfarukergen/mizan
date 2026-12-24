@@ -19,7 +19,6 @@ namespace Mizan.Models.ViewModels
         public decimal BuAyGider { get; set; }
         public decimal NetBakiye => BuAyGelir - BuAyGider;
         public decimal SabitKalanButce { get; set; }
-        public decimal AylikToplamHarcama { get; set; }
 
         public int BugunkuOdakDakika { get; set; }
 
@@ -36,7 +35,6 @@ namespace Mizan.Models.ViewModels
         public List<NotKaydi> SabitNotlar { get; set; } = new();
         public List<Gorev> BugunkuGorevler { get; set; } = new();
         public List<Harcama> SonHarcamalar { get; set; } = new();
-        public List<AjandaMesaji> SonMesajlar { get; set; } = new();
         public List<RadarOgesi> RadarOneCikanlar { get; set; } = new();
     }
 

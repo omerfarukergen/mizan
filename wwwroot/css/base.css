@@ -95,31 +95,6 @@ a {
     font-weight: 700;
 }
 
-.mizan-sidebar-search {
-    margin: 2px 2px 14px;
-}
-
-.mizan-sidebar-search input {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-sm);
-    padding: 7px 10px;
-    color: var(--text-primary);
-    font-size: 13px;
-    outline: none;
-    transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.mizan-sidebar-search input::placeholder {
-    color: var(--text-muted);
-}
-
-.mizan-sidebar-search input:focus {
-    border-color: var(--border-strong);
-    background: rgba(255, 255, 255, 0.06);
-}
-
 .mizan-nav {
     flex: 1;
     overflow-y: auto;

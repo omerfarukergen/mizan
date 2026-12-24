@@ -50,26 +50,6 @@ namespace Mizan.Controllers
         }
 
         [HttpPost]
-        public async Task<JsonResult> HizliHarcamaKaydet([FromBody] HizliHarcamaRequest request, CancellationToken cancellationToken)
-        {
-            if (request == null || string.IsNullOrWhiteSpace(request.Baslik) || request.Tutar <= 0)
-                return AjaxHata("Geçersiz işlem bilgisi.");
-
-            var sonuc = await _panelService.HizliHarcamaKaydetAsync(AktifKullaniciId, request, cancellationToken);
-            return Json(sonuc);
-        }
-
-        [HttpPost]
-        public async Task<JsonResult> HizliGorevKaydet([FromBody] HizliGorevRequest request, CancellationToken cancellationToken)
-        {
-            if (request == null || string.IsNullOrWhiteSpace(request.Baslik))
-                return AjaxHata("Geçersiz görev bilgisi.");
-
-            var sonuc = await _panelService.HizliGorevKaydetAsync(AktifKullaniciId, request, cancellationToken);
-            return Json(sonuc);
-        }
-
-        [HttpPost]
         public async Task<JsonResult> GunuKapat([FromBody] GunuKapatRequest request, CancellationToken cancellationToken)
         {
             if (request == null) return AjaxHata("Geçersiz gün sonu isteği.");
@@ -99,22 +79,6 @@ namespace Mizan.Controllers
     public class AsistanSoruRequest
     {
         public string Mesaj { get; set; } = string.Empty;
-    }
-
-    public class HizliHarcamaRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public string? IslemTuru { get; set; }
-        public string? TahminiKategori { get; set; }
-        public DateTime? Tarih { get; set; }
-    }
-
-    public class HizliGorevRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public DateTime? TahminiSonTarih { get; set; }
-        public string? Oncelik { get; set; }
     }
 
     public class GunuKapatRequest

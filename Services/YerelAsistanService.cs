@@ -194,15 +194,6 @@ namespace Mizan.Services
 
                             var ikon = IkonEslestirmeHelper.EslestirVeyaVarsayilan(null, baslik + " " + parca);
 
-                            yanit.OnerilenHarcamalar.Add(new OnerilenHarcamaDto
-                            {
-                                Baslik = baslik,
-                                Tutar = tutar,
-                                IslemTuru = islemTuru,
-                                TahminiKategori = kategori,
-                                Tarih = tarih
-                            });
-
                             yanit.Islemler.Add(new AsistanIslemDto
                             {
                                 Tur = islemTuru == "Gelir" ? "Gelir" : "Harcama",
@@ -235,13 +226,6 @@ namespace Mizan.Services
                         var saat = GorevSaatiTahminEt(parcaKucuk) ?? "09:00";
                         var hatirlatma = $"{sonTarih:yyyy-MM-dd}T{saat}";
                         var oncelik = GorevOnceligiTahminEt(parcaKucuk);
-
-                        yanit.OnerilenGorevler.Add(new OnerilenGorevDto
-                        {
-                            Baslik = gorevBaslik,
-                            TahminiSonTarih = sonTarih,
-                            Oncelik = oncelik
-                        });
 
                         yanit.Islemler.Add(new AsistanIslemDto
                         {

@@ -342,40 +342,6 @@
     line-height: 1.6;
 }
 
-.spotlight-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.spotlight-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-    font-size: 12.5px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.15s ease;
-}
-
-.spotlight-pill-btn:hover {
-    background: var(--text-primary);
-    color: var(--bg-main);
-}
-
-.spotlight-pill-btn.saved {
-    background: var(--accent-emerald-bg);
-    border-color: rgba(52, 211, 153, 0.35);
-    color: var(--accent-emerald);
-    cursor: default;
-}
-
 .spotlight-bar {
     display: flex;
     align-items: center;
@@ -412,19 +378,6 @@
     margin-top: 20px;
     font-size: 13px;
     color: var(--text-secondary);
-}
-
-.mizan-toast {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    margin-bottom: 20px;
-    font-size: 13.5px;
-    color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
 }
 
 /* ==================== MODAL (RECEIPT PREVIEW) ==================== */
@@ -506,13 +459,6 @@
 
 
 /* ==================== V2: FLOATING FOCUS TIMER ==================== */
-.focus-dock {
-    position: fixed;
-    top: 18px;
-    right: 24px;
-    z-index: 45;
-}
-
 .focus-pill-trigger {
     display: inline-flex;
     align-items: center;

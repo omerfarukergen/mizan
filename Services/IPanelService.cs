@@ -19,16 +19,6 @@ namespace Mizan.Services
             AsistanIslemDto request,
             CancellationToken cancellationToken = default);
 
-        Task<object> HizliHarcamaKaydetAsync(
-            int kullaniciId,
-            HizliHarcamaRequest request,
-            CancellationToken cancellationToken = default);
-
-        Task<object> HizliGorevKaydetAsync(
-            int kullaniciId,
-            HizliGorevRequest request,
-            CancellationToken cancellationToken = default);
-
         Task<object> GunuKapatAsync(
             int kullaniciId,
             GunuKapatRequest request,

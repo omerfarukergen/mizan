@@ -121,7 +121,6 @@ namespace Mizan.Services
                         Renk = g.Key.Renk,
                         IslemAdedi = g.Count(),
                         BuAyTutar = buAyTutar,
-                        GecenAyTutar = gecenAyTutar,
                         PayYuzde = buAyGider > 0 ? (int)Math.Round(buAyTutar * 100m / buAyGider) : 0,
                         DegisimYuzde = degisim
                     };
@@ -189,7 +188,6 @@ namespace Mizan.Services
 
             // 1. Sekme: İşlemler listesi + filtreler
             var sorgu = FiltreliHarcamaSorgusuOlustur(kullaniciId, islemTuru, arama, kategoriId, baslangic, bitis);
-            var filtrelenenToplam = await sorgu.SumAsync(h => h.IslemTuru == "Gelir" ? h.Tutar : -h.Tutar, cancellationToken);
             var toplamKayit = await sorgu.CountAsync(cancellationToken);
 
             var kayitlar = await sorgu
@@ -272,7 +270,6 @@ namespace Mizan.Services
                     PageSize = pageSize,
                     TotalCount = toplamKayit
                 },
-                FiltrelenenToplam = filtrelenenToplam,
                 TekrarEdenler = tekrarEdenKartlar,
                 SabitAylikGelir = sabitAylikGelir,
                 SabitAylikGider = sabitAylikGider,

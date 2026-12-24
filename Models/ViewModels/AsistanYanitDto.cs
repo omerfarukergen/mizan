@@ -10,10 +10,6 @@ namespace Mizan.Models.ViewModels
         public List<AsistanIslemDto> Islemler { get; set; } = new();
         public AsistanSorguParamDto? SorguParam { get; set; }
         public AsistanSorguYanitDto? SorguYanit { get; set; }
-
-        // Geriye dönük uyumluluk
-        public List<OnerilenHarcamaDto> OnerilenHarcamalar { get; set; } = new();
-        public List<OnerilenGorevDto> OnerilenGorevler { get; set; } = new();
     }
 
     public class AsistanSorguParamDto
@@ -75,21 +71,5 @@ namespace Mizan.Models.ViewModels
         public bool? TekrarEdenMi { get; set; }
         public string? Periyot { get; set; } // "Aylik" | "Haftalik" | "Yillik"
         public string KisaAciklama { get; set; } = string.Empty;
-    }
-
-    public class OnerilenHarcamaDto
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public string IslemTuru { get; set; } = "Gider";
-        public string TahminiKategori { get; set; } = "Diğer";
-        public DateTime Tarih { get; set; } = DateTime.Today;
-    }
-
-    public class OnerilenGorevDto
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public DateTime? TahminiSonTarih { get; set; }
-        public string Oncelik { get; set; } = "Orta";
     }
 }
