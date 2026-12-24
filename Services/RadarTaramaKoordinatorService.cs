@@ -78,8 +78,7 @@ namespace Mizan.Services
                 {
                     Basarili = false,
                     BeklemeSuresiAktif = true,
-                    KalanSaniye = 15,
-                    Mesaj = "Tarama şu anda zaten devam ediyor, lütfen birkaç saniye bekleyin."
+                    Mesaj = "Tarama zaten sürüyor, birkaç saniye bekle."
                 };
             }
 
@@ -108,8 +107,7 @@ namespace Mizan.Services
                             {
                                 Basarili = false,
                                 BeklemeSuresiAktif = true,
-                                KalanSaniye = kalanSn,
-                                Mesaj = $"Yeni tarama için {kalanSn} saniye beklemeniz gerekiyor."
+                                Mesaj = $"Yeni taramaya {kalanSn} saniye var."
                             };
                         }
                     }
@@ -133,15 +131,11 @@ namespace Mizan.Services
                     return new RadarTaramaSonucDto
                     {
                         Basarili = true,
-                        ToplananHamSayisi = 0,
-                        YeniEklenenSayisi = 0,
-                        TaramaZamani = simdi,
-                        Mesaj = "Tarama tamamlandı; kaynaklarda henüz yeni öğe bulunmadı."
+                        Mesaj = "Tarama bitti, yeni haber yok."
                     };
                 }
 
-                var (analizEdilenler, aiSayisi, yerelSayisi, fallbackNedeni) =
-                    await _analizService.AnalizEtAsync(kullaniciId, hamOgeler, aktifIlgiAlanlari, cancellationToken);
+                var analizEdilenler = await _analizService.AnalizEtAsync(kullaniciId, hamOgeler, aktifIlgiAlanlari, cancellationToken);
 
                 // Son bir kez DB mükerrer kontrolü yap
                 var adayHashler = analizEdilenler.Select(a => a.LinkHash).Distinct().ToList();
@@ -165,26 +159,19 @@ namespace Mizan.Services
                 await _context.SaveChangesAsync(cancellationToken);
 
                 // Kritik fırsat bildirimi & e-postası (max 5 öğe, tek birleşik e-posta)
-                int kritikMailSayisi = 0;
                 if (kritikMailGonder && eklenecekler.Count > 0)
                 {
-                    kritikMailSayisi = await KritikBildirimVeMailIsleAsync(kullanici, cancellationToken);
+                    await KritikBildirimVeMailIsleAsync(kullanici, cancellationToken);
                 }
 
                 var ozetMesaj = eklenecekler.Count > 0
-                    ? $"{eklenecekler.Count} yeni öğe eklendi ({aiSayisi} AI, {yerelSayisi} Yerel)."
-                    : "Tüm öğeler zaten listenizde mevcut.";
+                    ? $"{eklenecekler.Count} yeni haber eklendi."
+                    : "Tarama bitti, yeni haber yok.";
 
                 return new RadarTaramaSonucDto
                 {
                     Basarili = true,
-                    ToplananHamSayisi = hamOgeler.Count,
                     YeniEklenenSayisi = eklenecekler.Count,
-                    AiAnalizSayisi = aiSayisi,
-                    YerelAnalizSayisi = yerelSayisi,
-                    KritikMailOgeSayisi = kritikMailSayisi,
-                    FallbackNedeni = fallbackNedeni,
-                    TaramaZamani = simdi,
                     Mesaj = ozetMesaj
                 };
             }

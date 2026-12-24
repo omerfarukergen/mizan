@@ -1,3 +1,7 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Mizan.Services;
+
 namespace Mizan.Models.ViewModels
 {
     public class HamRadarOgesiDto
@@ -18,56 +22,51 @@ namespace Mizan.Models.ViewModels
     {
         public bool Basarili { get; set; } = true;
         public bool BeklemeSuresiAktif { get; set; }
-        public int KalanSaniye { get; set; }
-        public int ToplananHamSayisi { get; set; }
         public int YeniEklenenSayisi { get; set; }
-        public int AiAnalizSayisi { get; set; }
-        public int YerelAnalizSayisi { get; set; }
-        public int KritikMailOgeSayisi { get; set; }
         public string? Mesaj { get; set; }
-        public string? FallbackNedeni { get; set; }
-        public DateTime TaramaZamani { get; set; } = DateTime.Now;
     }
 
-    public class RadarIndexViewModel
+    public class RadarViewModel
     {
-        public List<RadarOgesi> Ogeler { get; set; } = new();
-        public List<IlgiAlani> IlgiAlanlari { get; set; } = new();
+        public List<RadarOgesi> Haberler { get; set; } = [];
+        public DateTime? SonTarama { get; set; }
 
-        // Filtreler
         public string? Kategori { get; set; }
         public string? Ara { get; set; }
-        public int? MinPuan { get; set; }
-        public bool SadeceOkunmamis { get; set; }
-        public string Sirala { get; set; } = "onem"; // "onem" | "tarih"
 
-        // Sayfalama
         public int Sayfa { get; set; } = 1;
         public int ToplamSayfa { get; set; } = 1;
-        public int ToplamKayit { get; set; }
 
-        // KPI Kartları
-        public int BugunEklenenSayisi { get; set; }
-        public int KritikFirsatSayisi { get; set; }
-        public int SertifikaEgitimSayisi { get; set; }
-        public int OkunmamisSayisi { get; set; }
-        public int KaydedilenSayisi { get; set; }
+        /// <summary>Süzülmemiş listelerin sayıları; anahtar, kategori süzgecinin adıdır ("" hepsi).</summary>
+        public Dictionary<string, int> Sayilar { get; set; } = [];
 
-        // Kullanıcı Radar Ayarları
-        public string? KullaniciEmail { get; set; }
-        public bool RadarMailAktif { get; set; } = true;
-        public string RadarBultenSaati { get; set; } = "08:30";
-        public bool RadarSabahAktif { get; set; } = true;
-        public string RadarSabahSaat { get; set; } = "08:30";
-        public bool RadarOgleAktif { get; set; } = true;
-        public string RadarOgleSaat { get; set; } = "13:00";
-        public bool RadarAksamAktif { get; set; } = true;
-        public string RadarAksamSaat { get; set; } = "19:30";
-        public int RadarKritikEsik { get; set; } = 8;
-        public bool RadarKritikMailAktif { get; set; } = true;
-        public int KritikMailBeklemeDakika { get; set; } = 60;
-        public bool RadarGlobalKaynakAktif { get; set; } = true;
-        public DateTime? SonRadarTaramaTarihi { get; set; }
-        public DateTime? SonRadarBultenTarihi { get; set; }
+        public IEnumerable<IGrouping<string, RadarOgesi>> Gruplar => Haberler.GroupBy(h => BicimHelper.GecmisGrubu(h.YayinTarihi));
+    }
+
+    public class BultenViewModel
+    {
+        public bool RadarMailAktif { get; set; }
+        public bool RadarSabahAktif { get; set; }
+        public TimeOnly RadarSabahSaat { get; set; }
+        public bool RadarOgleAktif { get; set; }
+        public TimeOnly RadarOgleSaat { get; set; }
+        public bool RadarAksamAktif { get; set; }
+        public TimeOnly RadarAksamSaat { get; set; }
+
+        public bool RadarKritikMailAktif { get; set; }
+
+        [Range(1, 10, ErrorMessage = "1 ile 10 arasında bir puan yaz.")]
+        public int RadarKritikEsik { get; set; }
+
+        [Range(5, 1440, ErrorMessage = "5 ile 1440 dakika arasında bir süre yaz.")]
+        public int KritikMailBeklemeDakika { get; set; }
+
+        public bool RadarGlobalKaynakAktif { get; set; }
+
+        [BindNever]
+        public string? Email { get; set; }
+
+        [BindNever]
+        public DateTime? SonBulten { get; set; }
     }
 }

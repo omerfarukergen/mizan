@@ -45,6 +45,15 @@ namespace Mizan.Services
             _ => tarih.ToString(tarih.Year == DateTime.Today.Year ? "d MMMM" : "d MMMM yyyy", Tr)
         };
 
+        /// <summary>Cümle içinde: "az önce", "12 dk önce", "3 saat önce", "dün", "salı", "13 Aralık"</summary>
+        public static string NeZaman(DateTime an) => (DateTime.Now - an) switch
+        {
+            { TotalMinutes: < 2 } => "az önce",
+            { TotalHours: < 1 } f => $"{(int)f.TotalMinutes} dk önce",
+            { TotalHours: < 24 } f when an.Date == DateTime.Today => $"{(int)f.TotalHours} saat önce",
+            _ => char.ToLower(KisaTarih(an)[0], Tr) + KisaTarih(an)[1..]
+        };
+
         /// <summary>Geçmişe doğru sıralı listelerin başlıkları: "Bugün", "Dün", "Önceki 7 gün", "Kasım", "2025"</summary>
         public static string GecmisGrubu(DateTime tarih) => (DateTime.Today - tarih.Date).Days switch
         {

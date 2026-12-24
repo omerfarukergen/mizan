@@ -1,0 +1,57 @@
+@model List<IlgiAlani>
+@{
+    ViewData["Title"] = "İlgi dalları";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/radar.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">Kapattığın dalın haberleri toplanmaz</p>
+            <h1>İlgi dalları</h1>
+        </div>
+    </header>
+
+    <div class="iki">
+        <div data-parca="dallar">
+            @if (Model.Count == 0)
+            {
+                <p class="kutu bos">İlgi dalın yok. Bir konu eklersen Radar onun haberlerini de toplar.</p>
+            }
+            else
+            {
+                <ul class="kutu">
+                    @foreach (var i in Model)
+                    {
+                        <li class="sat dal">
+                            <label class="m">
+                                <b>@i.Ad</b>
+                                <small>@(i.AnahtarKelimeler ?? "Yalnız adıyla aranır")</small>
+                                <small>@(i.DilTercihi == "TR" ? "Türkçe" : "Türkçe ve İngilizce")</small>
+                                <input type="checkbox" class="anahtar" checked="@(i.Durum == 1)" data-dal="@i.Id" />
+                            </label>
+                            <button type="button" class="yuvarlak" data-dal-sil="@i.Id" data-ad="@i.Ad" aria-label="@i.Ad, sil" title="Sil"><svg class="simge"><use href="#s-cop" /></svg></button>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+
+        <section class="grup">
+            <header><h2>Yeni ilgi dalı</h2></header>
+            <form id="dalForm" data-no-lock="1" autocomplete="off">
+                <div class="kutu">
+                    <label class="sat alan"><span>Konu</span><input name="ad" required maxlength="100" placeholder="Siber güvenlik" /></label>
+                    <label class="sat alan"><textarea name="anahtarKelimeler" maxlength="400" aria-label="Aranacak kelimeler" placeholder="Aranacak kelimeler, virgülle ayır"></textarea></label>
+                    <label class="sat alan"><span>Kaynak dili</span><select name="dilTercihi"><option value="TR+EN">Türkçe ve İngilizce</option><option value="TR">Türkçe</option></select></label>
+                </div>
+                <div class="ayak grup"><button type="submit" class="dugme dolu">Ekle</button></div>
+            </form>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/radar.js" asp-append-version="true"></script>
+}

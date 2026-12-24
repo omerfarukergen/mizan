@@ -124,7 +124,7 @@ public sealed class FormGuvenligiTestleri : IDisposable
                  {
                      "/", "/Not", "/Not/Olustur", "/Gorev", "/Gorev?gorunum=matris", "/Gorev/Olustur", "/Harcama",
                      "/Harcama?tab=tekrar", "/Harcama?tab=butce", "/Harcama/Olustur", "/Harcama/CsvIndir", "/Aliskanlik",
-                     "/Takvim", "/Takvim?yil=0&ay=5", "/Takvim?yil=9999&ay=12", "/Rapor", "/Inbox", "/Radar", "/CopKutusu",
+                     "/Takvim", "/Takvim?yil=0&ay=5", "/Takvim?yil=9999&ay=12", "/Rapor", "/Inbox", "/Radar", "/Radar/IlgiDallari", "/Radar/Bulten", "/CopKutusu",
                      "/Account/Profil", "/Account/TamYedekIndir"
                  })
         {

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -37,20 +36,19 @@ namespace Mizan.Services
             _logger = logger;
         }
 
-        public async Task<(List<RadarOgesi> Ogeler, int AiSayisi, int YerelSayisi, string? FallbackNedeni)> AnalizEtAsync(
+        public async Task<List<RadarOgesi>> AnalizEtAsync(
             int kullaniciId,
             List<HamRadarOgesiDto> hamOgeler,
             List<IlgiAlani> aktifIlgiAlanlari,
             CancellationToken cancellationToken = default)
         {
             if (hamOgeler == null || hamOgeler.Count == 0)
-                return (new List<RadarOgesi>(), 0, 0, null);
+                return [];
 
             if (string.IsNullOrWhiteSpace(_geminiSettings.ApiKey))
             {
                 _logger.LogInformation("Radar analizinde GeminiSettings:ApiKey boş; yerel puanlayıcı kullanılıyor.");
-                var yerel = YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
-                return (yerel, 0, yerel.Count, "Gemini API anahtarı tanımlı değil");
+                return YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
             }
 
             var modelAdi = string.IsNullOrWhiteSpace(_geminiSettings.Model)
@@ -87,23 +85,14 @@ namespace Mizan.Services
                         "Radar Gemini API başarısız yanıt döndü. HTTP {StatusCode}. Gövde: {Body}",
                         (int)response.StatusCode, kisalt);
 
-                    var neden = response.StatusCode switch
-                    {
-                        HttpStatusCode.TooManyRequests => "Gemini API kota sınırı (HTTP 429)",
-                        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"Gemini yetki hatası (HTTP {(int)response.StatusCode})",
-                        _ => $"Gemini API hatası (HTTP {(int)response.StatusCode})"
-                    };
-
-                    var yerel = YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
-                    return (yerel, 0, yerel.Count, neden);
+                    return YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
                 }
 
                 var aiOgeleri = GeminiYanitiniCozumle(rawBody);
                 if (aiOgeleri == null || aiOgeleri.Count == 0)
                 {
                     _logger.LogWarning("Radar Gemini JSON yanıtı çözümlenemedi; yerel puanlayıcıya geçildi.");
-                    var yerel = YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
-                    return (yerel, 0, yerel.Count, "Gemini yanıt formatı ayrıştırılamadı");
+                    return YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
                 }
 
                 var aiMap = aiOgeleri
@@ -111,8 +100,6 @@ namespace Mizan.Services
                     .ToDictionary(g => g.Key, g => g.First());
 
                 var sonuc = new List<RadarOgesi>(hamOgeler.Count);
-                int aiSayisi = 0;
-                int yerelSayisi = 0;
                 var simdi = DateTime.Now;
 
                 foreach (var ham in hamOgeler)
@@ -154,28 +141,24 @@ namespace Mizan.Services
                             MailGonderildiMi = false,
                             KullaniciId = kullaniciId
                         });
-                        aiSayisi++;
                     }
                     else
                     {
                         sonuc.Add(YerelTekAnaliz(kullaniciId, ham, aktifIlgiAlanlari, simdi));
-                        yerelSayisi++;
                     }
                 }
 
-                return (sonuc, aiSayisi, yerelSayisi, null);
+                return sonuc;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 _logger.LogWarning("Radar Gemini API isteği {Timeout} sn içinde yanıt vermedi.", timeoutSec);
-                var yerel = YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
-                return (yerel, 0, yerel.Count, $"Gemini API zaman aşımı ({timeoutSec} sn)");
+                return YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
             }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Radar Gemini API çağrısında hata oluştu; yerel puanlayıcıya geçildi.");
-                var yerel = YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
-                return (yerel, 0, yerel.Count, "Gemini bağlantı/servis hatası");
+                return YerelTopluAnaliz(kullaniciId, hamOgeler, aktifIlgiAlanlari);
             }
         }
 

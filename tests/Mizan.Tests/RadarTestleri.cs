@@ -147,6 +147,78 @@ public sealed class RadarTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Listeler_sayilariyla_gelir_ve_yalniz_kendi_haberlerini_gosterir()
+    {
+        var (t, id) = await _app.KullaniciAcAsync("ali");
+        var (_, veli) = await _app.KullaniciAcAsync("veli");
+        HaberEkle(id, 2, 9);
+        HaberEkle(id, 3, 4);
+        HaberEkle(veli, 1, 7);
+        _app.Db(d =>
+        {
+            var h = d.RadarOgeleri.First(r => r.KullaniciId == id && r.OnemPuani == 4);
+            (h.OkunduMu, h.KaydedildiMi, h.Kategori) = (true, true, "Finans");
+            return d.SaveChanges();
+        });
+
+        async Task<int> SayAsync(string yol) => System.Text.RegularExpressions.Regex.Count(await t.MetinAsync(yol), "data-haber=\"");
+        Assert.Equal(5, await SayAsync("/Radar"));
+        Assert.Equal(4, await SayAsync("/Radar?kategori=Okunmamis"));
+        Assert.Equal(2, await SayAsync("/Radar?kategori=Onemli"));
+        Assert.Equal(1, await SayAsync("/Radar?kategori=Kaydedilenler"));
+        Assert.Equal(1, await SayAsync("/Radar?kategori=Finans"));
+        Assert.Equal(2, await SayAsync("/Radar?ara=haber 9"));
+        Assert.Equal(5, await SayAsync("/Radar?sayfa=99"));
+
+        var html = await t.MetinAsync("/Radar?kategori=Finans");
+        Assert.Contains("data-liste=\"Okunmamis\">4<", html);
+        Assert.Contains("data-liste=\"Onemli\">2<", html);
+        Assert.DoesNotContain("haber 7-", await t.MetinAsync("/Radar"));
+    }
+
+    [Fact]
+    public async Task Bulten_ayarlari_kaydedilir_gecersiz_deger_kaydedilmez()
+    {
+        var (t, id) = await _app.KullaniciAcAsync("ali");
+        Task<HttpResponseMessage> Gonder(string sabah, string esik) => t.FormGonderAsync("/Radar/Bulten", "/Radar/Bulten",
+            ("RadarMailAktif", "true"), ("RadarSabahSaat", sabah), ("RadarOgleSaat", "12:15"), ("RadarAksamSaat", "20:00"),
+            ("RadarSabahAktif", "true"), ("RadarKritikEsik", esik), ("KritikMailBeklemeDakika", "30"));
+
+        await Gonder("07:45", "9");
+        var k = _app.Db(d => d.Kullanicilar.Single(x => x.Id == id));
+        Assert.Equal(("07:45", "07:45", "12:15", "20:00"), (k.RadarSabahSaat, k.RadarBultenSaati, k.RadarOgleSaat, k.RadarAksamSaat));
+        Assert.Equal((true, true, false, false, 9, 30), (k.RadarMailAktif, k.RadarSabahAktif, k.RadarOgleAktif, k.RadarKritikMailAktif, k.RadarKritikEsik, k.KritikMailBeklemeDakika));
+
+        await Gonder("25:99", "9");
+        await Gonder("08:00", "11");
+        Assert.Equal("07:45", _app.Db(d => d.Kullanicilar.Single(x => x.Id == id).RadarSabahSaat));
+    }
+
+    [Fact]
+    public async Task Ilgi_dali_eklenir_kapanir_silinince_haberi_kalir()
+    {
+        var (t, id) = await _app.KullaniciAcAsync("ali");
+        var (veli, _) = await _app.KullaniciAcAsync("veli");
+        Assert.Contains("data-dal=", await t.MetinAsync("/Radar/IlgiDallari"));
+        HaberEkle(id, 1, 5);
+        var dal = _app.Db(d =>
+        {
+            var h = d.RadarOgeleri.Single(r => r.KullaniciId == id);
+            h.IlgiAlaniId = d.IlgiAlanlari.First(i => i.KullaniciId == id).Id;
+            d.SaveChanges();
+            return h.IlgiAlaniId.Value;
+        });
+
+        await veli.AjaxAsync($"/Radar/IlgiAlaniSil?id={dal}", await veli.JetonAsync("/Radar"));
+        await t.AjaxAsync($"/Radar/IlgiAlaniToggle?id={dal}", await t.JetonAsync("/Radar"));
+        Assert.Equal(0, _app.Db(d => d.IlgiAlanlari.Single(i => i.Id == dal).Durum));
+
+        await t.AjaxAsync($"/Radar/IlgiAlaniSil?id={dal}", await t.JetonAsync("/Radar"));
+        Assert.False(_app.Db(d => d.IlgiAlanlari.Any(i => i.Id == dal)));
+        Assert.Null(_app.Db(d => d.RadarOgeleri.Single(r => r.KullaniciId == id).IlgiAlaniId));
+    }
+
+    [Fact]
     public async Task Gelir_kategorisinin_turu_dogru_yazilir()
     {
         var (t, _) = await _app.KullaniciAcAsync("yonetici", rol: "Admin");

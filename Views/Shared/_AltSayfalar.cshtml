@@ -20,6 +20,10 @@
             ("Hareketler", "/Harcama/Index?tab=hareketler", aksiyon != "Index" || paraSekmesi == "hareketler"),
             ("Sabit ödemeler", "/Harcama/Index?tab=tekrar", paraSekmesi == "tekrar"),
             ("Bütçe", "/Harcama/Index?tab=butce", paraSekmesi == "butce")],
+        "Radar" => [
+            ("Haberler", "/Radar/Index", aksiyon == "Index"),
+            ("İlgi dalları", "/Radar/IlgiDallari", aksiyon == "IlgiDallari"),
+            ("Bülten", "/Radar/Bulten", aksiyon == "Bulten")],
         _ => []
     };
 }
