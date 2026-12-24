@@ -82,6 +82,7 @@
 }
 
 * + .grup { margin-top: 24px; }
+.iki > .grup { margin-top: 0; }
 
 .grup > header,
 .grup-bas {
@@ -144,8 +145,10 @@ a.m:hover b { color: var(--bag); }
     font-variant-numeric: tabular-nums;
 }
 
-.sat .kaldir { color: var(--soluk); }
-.sat .kaldir:hover { color: var(--hata); }
+.sat .kaldir,
+[data-hedef] .kaldir { color: var(--soluk); }
+.sat .kaldir:hover,
+[data-hedef] .kaldir:hover { color: var(--hata); }
 .son.arti { color: var(--arti); font-weight: 500; }
 .sat .ok { width: 18px; margin: 0 -4px 0 -6px; color: var(--gri); }
 
@@ -313,9 +316,11 @@ a.m:hover b { color: var(--bag); }
 
 .uc {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    border-top: 1px solid var(--cizgi);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
 }
+
+.para + .uc { border-top: 1px solid var(--cizgi); }
 
 .uc div { padding: 12px 16px; }
 .uc div + div { border-left: 1px solid var(--cizgi); }
@@ -371,6 +376,8 @@ a.m:hover b { color: var(--bag); }
 .pencere form { display: grid; gap: 16px; }
 .pencere h2 { font-size: 24px; }
 .pencere fieldset { border: 0; }
+.pencere .kutu { background: var(--zemin); }
+.pencere .grup { margin-top: 0; }
 .pencere legend { padding: 0; font-size: 14px; color: var(--soluk); }
 
 .secenekler {
@@ -393,7 +400,8 @@ a.m:hover b { color: var(--bag); }
     cursor: pointer;
 }
 
-.secenek input:checked + span {
+.secenek input:checked + span,
+.secenek[aria-current] span {
     background: light-dark(#fff, #48484f);
     box-shadow: 0 1px 4px rgb(0 0 0 / .14);
     font-weight: 600;

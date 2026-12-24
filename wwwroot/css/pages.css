@@ -439,31 +439,6 @@
 }
 
 /* ==================== V3: TABS, INBOX BADGE, COUNTDOWN, MOOD ==================== */
-.mizan-tabs {
-    display: flex;
-    gap: 6px;
-    border-bottom: 1px solid var(--border-hairline);
-    margin-bottom: 22px;
-}
-
-.mizan-tab {
-    padding: 9px 14px;
-    font-size: 13.5px;
-    font-weight: 500;
-    color: var(--text-muted);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
-    transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.mizan-tab:hover {
-    color: var(--text-primary);
-}
-
-.mizan-tab.active {
-    color: var(--text-primary);
-    border-bottom-color: var(--text-primary);
-}
 
 .cal-tag-countdown {
     background: var(--line);
@@ -505,100 +480,6 @@
 }
 
 /* ==================== V4: FINANCE DONUT, FREQUENT STRIP & HEATMAP ==================== */
-.freq-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 20px;
-}
-
-.freq-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 12px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    color: var(--text-primary);
-    font-size: 12.5px;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.14s ease;
-    border-radius: 999px;
-}
-
-.freq-pill:hover {
-    border-color: var(--border-strong);
-    background: var(--bg-surface-hover);
-}
-
-.finance-analytics-grid {
-    display: grid;
-    grid-template-columns: 280px 1fr;
-    gap: 18px;
-    margin-bottom: 22px;
-}
-
-.donut-wrap {
-    position: relative;
-    width: 220px;
-    height: 220px;
-    margin: 0 auto;
-}
-
-.donut-center-label {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    text-align: center;
-}
-
-.heatmap-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.heat-cell {
-    width: 26px;
-    height: 26px;
-    font-size: 10.5px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--border-hairline);
-    color: var(--text-muted);
-    cursor: default;
-    border-radius: 6px;
-}
-
-.heat-cell.zero {
-    background: var(--accent-emerald-bg);
-    border-color: var(--line);
-    color: var(--accent-emerald);
-    font-weight: 600;
-}
-
-.heat-cell.low {
-    background: var(--line);
-    color: var(--text-secondary);
-}
-
-.heat-cell.high {
-    background: var(--accent-amber-bg);
-    border-color: var(--line);
-    color: var(--accent-amber);
-    font-weight: 600;
-}
-
-.heat-cell.future {
-    opacity: 0.35;
-}
 
 .insight-card {
     background: var(--bg-surface);
@@ -619,9 +500,6 @@
 }
 
 @media (max-width: 860px) {
-    .finance-analytics-grid {
-        grid-template-columns: 1fr;
-    }
     .zen-clock {
         font-size: 62px;
     }
@@ -652,157 +530,10 @@
     border-radius: var(--radius-md);
 }
 
-/* Fintech Hero Card & Sticky Calculator Layout */
+/* Yeni ekranına geçmemiş sayfaların genişliği */
 .mizan-container-xl {
     max-width: 1180px;
     margin: 0 auto;
-}
-
-.finance-layout-with-calc {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 310px;
-    gap: 20px;
-    align-items: start;
-}
-
-.fintech-hero {
-    background: var(--kutu);
-    border: 1px solid var(--border-strong);
-    padding: 22px 24px;
-    margin-bottom: 18px;
-    border-radius: var(--radius-lg);
-}
-
-.fintech-metrics {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-    gap: 14px;
-    margin-top: 16px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border-hairline);
-}
-
-.calc-sticky-col {
-    position: sticky;
-    top: 72px;
-}
-
-.calc-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    padding: 16px;
-    border-radius: var(--radius-lg);
-}
-
-.calc-display {
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    padding: 10px 12px;
-    text-align: right;
-    margin-bottom: 10px;
-    min-height: 68px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    border-radius: var(--radius-sm);
-}
-
-.calc-expr {
-    font-size: 12px;
-    color: var(--text-muted);
-    min-height: 18px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.calc-value {
-    font-size: 26px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.calc-split-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    margin-bottom: 8px;
-}
-
-.calc-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
-    margin-bottom: 10px;
-}
-
-.calc-btn {
-    height: 38px;
-    border: 1px solid var(--border-hairline);
-    background: var(--tint);
-    color: var(--text-primary);
-    font-size: 14px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.12s ease;
-    border-radius: 8px;
-}
-
-.calc-btn:hover {
-    background: var(--tint);
-    border-color: var(--border-strong);
-}
-
-.calc-btn-op {
-    color: var(--accent-amber);
-    font-weight: 600;
-}
-
-.calc-btn-eq {
-    background: var(--text-primary);
-    color: var(--bg-main);
-    font-weight: 600;
-}
-
-.calc-history {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-hairline);
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.calc-history-item {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11.5px;
-    color: var(--text-muted);
-    padding: 4px 6px;
-    cursor: pointer;
-    background: transparent;
-    border: none;
-    font-family: inherit;
-    text-align: left;
-    border-radius: 6px;
-}
-
-.calc-history-item:hover {
-    background: var(--tint);
-    color: var(--text-primary);
-}
-
-.calc-mobile-fab {
-    display: none;
-    position: fixed;
-    bottom: 20px;
-    right: 20px;
-    z-index: 48;
 }
 
 /* Profile Center */
@@ -866,19 +597,6 @@
     height: 100%;
     width: 0%;
     transition: width 0.2s ease, background 0.2s ease;
-}
-
-.repeat-expand-box {
-    display: none;
-    margin-top: 10px;
-    padding: 12px 14px;
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-sm);
-}
-
-.repeat-expand-box.open {
-    display: block;
 }
 
 /* ==================== V8: NOT MARKDOWN ÖNİZLEME & OTOMATİK KAYIT ==================== */
@@ -1146,35 +864,6 @@
 @media (max-width: 1120px) {
     .bento-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 992px) {
-    .mobile-only-btn {
-        display: inline-flex;
-    }
-    .finance-layout-with-calc {
-        grid-template-columns: 1fr;
-    }
-    .calc-sticky-col {
-        position: fixed;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        width: min(340px, 92vw);
-        background: var(--bg);
-        border-left: 1px solid var(--border-strong);
-        padding: 18px 16px;
-        z-index: 130;
-        overflow-y: auto;
-        transform: translateX(100%);
-        transition: transform 0.22s ease;
-    }
-    .calc-sticky-col.drawer-open {
-        transform: translateX(0);
-    }
-    .calc-mobile-fab {
-        display: inline-flex;
     }
 }
 

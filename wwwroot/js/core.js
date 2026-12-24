@@ -86,6 +86,18 @@
         return res.json();
     };
 
+    // Sayfayı sunucudan yeniden okuyup verilen parçaları değiştirir
+    Mizan.tazele = async function (...secimler) {
+        const res = await window.mizanFetch(window.location.href, { headers: { Accept: 'text/html' } });
+        if (!res.ok) return;
+        const yeni = new DOMParser().parseFromString(await res.text(), 'text/html');
+        secimler.forEach(s => {
+            const parca = yeni.querySelector(s);
+            if (parca) document.querySelector(s)?.replaceWith(parca);
+        });
+        Mizan.tutarlariYaz();
+    };
+
     // Görev, para, odak ya da gelen kutusu değişti; Bugün ekranı açıksa kendini yeniler
     Mizan.degisti = () => document.dispatchEvent(new CustomEvent('mizan:degisti'));
 
@@ -231,8 +243,6 @@
             document.documentElement.setAttribute('data-theme', koyu ? 'dark' : 'light');
             localStorage.setItem('mizan_gorunum', koyu ? 'dark' : 'light');
             yaz();
-            if (window.mizanRenderDonutChart) window.mizanRenderDonutChart();
-            if (window.mizanRender6MonthChart) window.mizanRender6MonthChart();
         };
         themeToggleBtn.addEventListener('click', () => Mizan.gorunumSec(!koyuMu()));
     }
@@ -369,14 +379,11 @@
 
         if (e.key === 'Escape') {
             shortcutsModal?.classList.remove('open');
-            document.getElementById('quickFinanceModal')?.classList.remove('open');
-            document.getElementById('customCatModal')?.classList.remove('open');
-            document.getElementById('calcStickyCol')?.classList.remove('drawer-open');
             Mizan.panelAc(null);
             return;
         }
 
-        if (inEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (inEditable || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
 
         if (e.key === '?') {
             e.preventDefault();
@@ -388,98 +395,21 @@
             const zenBtn = document.getElementById('openZenModeBtn');
             if (zenBtn) { e.preventDefault(); zenBtn.click(); }
         } else if (e.key.toLowerCase() === 'c') {
-            const calcCol = document.getElementById('calcStickyCol');
-            if (calcCol) {
-                e.preventDefault();
-                calcCol.classList.toggle('drawer-open');
-                calcCol.focus();
-            }
+            const hesap = document.getElementById('hesapMakinesi');
+            if (hesap) { e.preventDefault(); hesap.showModal(); }
         }
     });
 
-    // Otomatik Türkçe Emoji Eşleştirme & Sembol Seçici
-    const emojiRules = [
-        [['kira', 'aidat', 'ev', 'daire'], '🏠'],
-        [['kahve', 'starbucks', 'espresso', 'latte', 'çay', 'cay'], '☕'],
-        [['market', 'migros', 'bim', 'a101', 'şok', 'sok', 'manav'], '🛒'],
-        [['yemek', 'döner', 'doner', 'burger', 'pizza', 'restoran', 'lokanta', 'kantin'], '🍔'],
-        [['elektrik', 'doğalgaz', 'dogalgaz', 'su', 'fatura'], '⚡'],
-        [['internet', 'wifi', 'telefon faturası', 'telefon faturasi', 'turkcell', 'vodafone', 'türk telekom', 'turk telekom'], '📶'],
-        [['otobüs', 'otobus', 'metro', 'metrobüs', 'metrobus', 'tren', 'ulaşım', 'ulasim', 'tramvay', 'kart dolum'], '🚌'],
-        [['taksi', 'uber', 'martı', 'marti'], '🚕'],
-        [['benzin', 'akaryakıt', 'akaryakit', 'motorin', 'lpg', 'otopark'], '⛽'],
-        [['spotify', 'müzik', 'muzik'], '🎵'],
-        [['netflix', 'sinema', 'film', 'dizi', 'youtube', 'disney', 'blutv'], '🎬'],
-        [['burs', 'kyk', 'harçlık', 'harclik'], '🎓'],
-        [['maaş', 'maas', 'avans', 'prim'], '💰'],
-        [['freelance', 'proje', 'tasarım', 'tasarim', 'yazılım', 'yazilim'], '💼'],
-        [['kitap', 'defter', 'kırtasiye', 'kirtasiye', 'kurs', 'okul', 'sınav', 'sinav'], '📚'],
-        [['eczane', 'ilaç', 'ilac', 'doktor', 'hastane', 'sağlık', 'saglik'], '💊'],
-        [['bilgisayar', 'telefon', 'kulaklık', 'kulaklik', 'teknoloji', 'elektronik', 'şarj', 'sarj'], '💻'],
-        [['oyun', 'steam', 'playstation', 'xbox'], '🎮'],
-        [['kıyafet', 'kiyafet', 'giyim', 'ayakkabı', 'ayakkabi', 'pantolon', 'mont'], '👕'],
-        [['uçak', 'ucak', 'otel', 'tatil', 'bilet', 'seyahat'], '✈️'],
-        [['hediye', 'bağış', 'bagis'], '🎁'],
-        [['spor', 'salon', 'gym'], '🏋️'],
-        [['berber', 'kuaför', 'kuafor', 'bakım', 'bakim'], '✂️']
-    ];
-
-    window.mizanMatchEmoji = function (text) {
-        if (!text) return null;
-        const lower = text.toLocaleLowerCase('tr-TR');
-        for (const [keywords, icon] of emojiRules) {
-            if (keywords.some(k => lower.includes(k))) return icon;
-        }
-        return null;
-    };
-
-    document.querySelectorAll('[data-auto-emoji-target]').forEach(input => {
-        const targetId = input.getAttribute('data-auto-emoji-target');
-        const previewId = input.getAttribute('data-auto-emoji-preview');
-        const targetInput = targetId ? document.getElementById(targetId) : null;
-        const previewEl = previewId ? document.getElementById(previewId) : null;
-
-        input.addEventListener('input', () => {
-            if (targetInput && targetInput.dataset.manual === '1') return;
-            const matched = window.mizanMatchEmoji(input.value);
-            if (matched) {
-                if (targetInput) targetInput.value = matched;
-                if (previewEl) previewEl.textContent = matched;
-            }
-        });
-    });
-
-    document.querySelectorAll('[data-cat-emoji-target]').forEach(sel => {
-        const targetId = sel.getAttribute('data-cat-emoji-target');
-        const previewId = sel.getAttribute('data-cat-emoji-preview');
-        sel.addEventListener('change', () => {
-            const opt = sel.options[sel.selectedIndex];
-            const katIcon = opt?.getAttribute('data-kat-ikon');
-            const targetInput = targetId ? document.getElementById(targetId) : null;
-            const previewEl = previewId ? document.getElementById(previewId) : null;
-            if (katIcon && targetInput && targetInput.dataset.manual !== '1') {
-                targetInput.value = katIcon;
-                if (previewEl) previewEl.textContent = katIcon;
-            }
-        });
-    });
-
+    // Kategori sayfalarındaki sembol seçici
     document.addEventListener('click', (e) => {
         const pick = e.target.closest('[data-pick-icon]');
         if (!pick) return;
         const grid = pick.closest('[data-icon-picker]');
         const targetId = grid?.getAttribute('data-icon-picker');
         const input = targetId ? document.getElementById(targetId) : null;
-        const iconVal = pick.getAttribute('data-pick-icon');
-        if (input) {
-            input.value = iconVal;
-            input.dataset.manual = '1';
-        }
+        if (input) input.value = pick.getAttribute('data-pick-icon');
         grid?.querySelectorAll('.icon-pick-btn').forEach(b => b.classList.remove('selected'));
         pick.classList.add('selected');
-        const previewId = grid?.getAttribute('data-icon-preview');
-        const previewEl = previewId ? document.getElementById(previewId) : null;
-        if (previewEl) previewEl.textContent = iconVal;
     });
 
     // Fiş / Görsel Önizleme Lightbox Modalı

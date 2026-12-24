@@ -8,7 +8,7 @@ namespace Mizan.Services
 
         private static readonly (string[] AnahtarKelimeler, string Ikon)[] Kurallar =
         {
-            (new[] { "kira", "aidat", "ev", "daire" }, "🏠"),
+            (new[] { "kira", "aidat", "yurt", "ev", "daire" }, "🏠"),
             (new[] { "kahve", "starbucks", "espresso", "latte", "çay", "cay" }, "☕"),
             (new[] { "market", "migros", "bim", "a101", "şok", "sok", "manav" }, "🛒"),
             (new[] { "yemek", "döner", "doner", "burger", "pizza", "restoran", "lokanta", "kantin" }, "🍔"),
@@ -37,14 +37,13 @@ namespace Mizan.Services
         {
             if (string.IsNullOrWhiteSpace(metin)) return null;
             var kucuk = metin.ToLower(TrCulture);
+            var kelimeler = kucuk.Split([' ', ',', '.', '-', '/', '(', ')', '\'', '’'], StringSplitOptions.RemoveEmptyEntries);
 
-            foreach (var (kelimeler, ikon) in Kurallar)
+            // "ev" ya da "su" gibi kısa kelimeler başka kelimelerin içinde geçince sayılmaz
+            foreach (var (anahtarlar, ikon) in Kurallar)
             {
-                foreach (var k in kelimeler)
-                {
-                    if (kucuk.Contains(k))
-                        return ikon;
-                }
+                if (anahtarlar.Any(a => a.Contains(' ') ? kucuk.Contains(a) : kelimeler.Any(k => a.Length > 3 ? k.StartsWith(a, StringComparison.Ordinal) : k == a)))
+                    return ikon;
             }
 
             return null;

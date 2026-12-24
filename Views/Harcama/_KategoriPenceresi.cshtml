@@ -1,0 +1,18 @@
+<dialog class="pencere" id="kategoriPenceresi" aria-labelledby="kategoriBaslik">
+    <form id="kategoriForm" method="dialog" data-no-lock="1" autocomplete="off">
+        <h2 id="kategoriBaslik">Yeni kategori</h2>
+        <div class="secenekler" role="radiogroup" aria-label="Tür">
+            <label class="secenek"><input type="radio" name="islemTuru" value="Gider" checked /><span>Gider</span></label>
+            <label class="secenek"><input type="radio" name="islemTuru" value="Gelir" /><span>Gelir</span></label>
+        </div>
+        <div class="kutu">
+            <label class="sat alan"><span>Adı</span><input name="kategoriAdi" required maxlength="60" placeholder="Spor" /></label>
+            <label class="sat alan"><span>Rengi</span><input name="renk" type="color" value="#5856d6" /></label>
+            <label class="sat alan" data-limit><span>Aylık limit</span><input name="aylikButceLimiti" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Yok" /></label>
+        </div>
+        <div class="ayak">
+            <button type="submit" class="dugme dolu">Ekle</button>
+            <button type="button" class="dugme" data-pencere-kapat>Vazgeç</button>
+        </div>
+    </form>
+</dialog>

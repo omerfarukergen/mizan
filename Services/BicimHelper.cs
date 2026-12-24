@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 
 namespace Mizan.Services
 {
@@ -6,6 +7,8 @@ namespace Mizan.Services
     public static class BicimHelper
     {
         public static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+
+        public static string ParaBirimi(this ClaimsPrincipal kullanici) => kullanici.FindFirstValue("ParaBirimi") ?? "₺";
 
         public static string Para(decimal tutar, string paraBirimi) =>
             $"{Math.Abs(tutar).ToString(tutar == Math.Truncate(tutar) ? "N0" : "N2", Tr)} {paraBirimi}";
@@ -16,5 +19,20 @@ namespace Mizan.Services
         /// <summary>"6 Ocak'a", "3 Eylül'e"</summary>
         public static string GuneKadar(DateTime tarih) =>
             tarih.ToString("d MMMM", Tr) + (tarih.Month is 9 or 10 ? "’e" : "’a");
+
+        /// <summary>"Aralıkta", "Eylülde"</summary>
+        public static string AyIcinde(DateTime ay) =>
+            ay.ToString("MMMM", Tr) + (ay.Month switch { 9 or 10 => "de", 4 or 6 or 7 or 11 => "da", _ => "ta" });
+
+        /// <summary>"25’i", "6’sı", "3’ü"</summary>
+        public static string AyinGunu(int gun) => gun + "’" + (gun switch
+        {
+            20 => "si",
+            10 or 30 => "u",
+            _ => (gun % 10) switch { 1 or 5 or 8 => "i", 2 or 7 => "si", 3 or 4 => "ü", 6 => "sı", _ => "u" }
+        });
+
+        /// <summary>"Bugün", "Yarın", "13 gün sonra"</summary>
+        public static string GunSonra(DateTime tarih) => (tarih.Date - DateTime.Today).Days switch { <= 0 => "bugün", 1 => "yarın", var n => $"{n} gün sonra" };
     }
 }

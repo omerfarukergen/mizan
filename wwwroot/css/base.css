@@ -605,7 +605,7 @@ button, input, select, textarea {
     }
 
     .alt-sayfalar a {
-        padding: 0 12px;
+        padding: 0 min(12px, 2.6vw);
     }
 
     .panel {

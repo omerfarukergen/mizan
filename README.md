@@ -173,4 +173,4 @@ mizan/
 └── tests/Mizan.Tests/ # xUnit testleri
 ```
 
-**Kullanılan başlıca kütüphaneler:** Entity Framework Core, MailKit, Chart.js, xUnit.
+**Kullanılan başlıca kütüphaneler:** Entity Framework Core, MailKit, xUnit.

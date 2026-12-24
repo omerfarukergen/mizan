@@ -2,18 +2,8 @@
 (function () {
     'use strict';
 
-    const esc = (s) => window.Mizan ? window.Mizan.escapeHtml(s) : String(s ?? '');
-
-    // Sayfayı sunucudan yeniden okuyup verilen parçaları değiştirir
-    async function tazele(...secimler) {
-        const res = await window.mizanFetch(window.location.href, { headers: { Accept: 'text/html' } });
-        if (!res.ok) return;
-        const yeni = new DOMParser().parseFromString(await res.text(), 'text/html');
-        secimler.forEach(s => {
-            const parca = yeni.querySelector(s);
-            if (parca) document.querySelector(s)?.replaceWith(parca);
-        });
-    }
+    const esc = window.Mizan.escapeHtml;
+    const tazele = window.Mizan.tazele;
 
     // Biten iş hemen kaybolmaz, üstü çizilir; yanlış basıldıysa geri alınabilir
     document.addEventListener('change', async (e) => {
