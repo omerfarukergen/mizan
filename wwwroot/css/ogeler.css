@@ -436,7 +436,10 @@ a.m:hover b { color: var(--bag); }
 .alan > span ~ input,
 .alan > span ~ select { margin-left: auto; text-align: right; text-align-last: right; }
 .alan > span ~ :is([type="date"], [type="datetime-local"]) { flex: 0 1 auto; }
+.alan input[type="number"] { appearance: textfield; }
+.alan ::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .alan option { background: var(--kutu); }
+.alan input[type="color"] { flex: none; width: 44px; height: 32px; min-height: 0; margin-left: auto; cursor: pointer; }
 .alan:has(input:not([type="checkbox"]):focus-visible, select:focus-visible, textarea:focus-visible) { outline: 3px solid var(--mavi); outline-offset: -3px; border-radius: 16px; }
 
 .ipucu { padding: 8px 16px 0; font-size: 14px; color: var(--soluk); }
@@ -471,6 +474,7 @@ a.m:hover b { color: var(--bag); }
 .anahtar:checked { background: var(--yesil); }
 .anahtar:checked::before { translate: 20px; }
 
+.dugme.kirmizi { color: var(--hata); }
 .sat.sil { justify-content: center; color: var(--hata); font-weight: 500; }
 
 /* ---------- Görevler ---------- */

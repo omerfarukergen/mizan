@@ -8,7 +8,8 @@
         "Harcama" => "Para",
         "Not" => "Notlar",
         "Radar" => "Radar",
-        _ => "Hesap"
+        "Account" or "CopKutusu" or "Kategori" => "Hesap",
+        _ => ""
     };
     var sayfalar = new[]
     {
@@ -42,7 +43,7 @@
         </div>
 
         <button type="button" class="arac kisi @(bolum == "Hesap" ? "secili" : "")" data-panel-ac="hesapPanel" aria-expanded="false" aria-controls="hesapPanel" aria-label="Hesap ve ayarlar">
-            <span class="avatar">@basHarfler</span>
+            <span class="avatar">@if (User.FindFirstValue("ProfilResmi") is { Length: > 0 } resim) {<img src="@resim" alt="" />} else {@basHarfler}</span>
             <svg class="simge cizgi"><use href="#s-kisi" /></svg>
             <span class="arac-ad">@adSoyad<small>Hesap ve ayarlar</small></span>
         </button>
@@ -107,7 +108,7 @@
 
 <section id="hesapPanel" class="panel" aria-label="Hesap">
     <p class="panel-ad">@adSoyad</p>
-    <a href="/Account/Profil">Profil</a>
+    <a href="/Account/Profil">Hesap ayarları</a>
     <a href="/CopKutusu/Index">Çöp kutusu</a>
     @if (User.IsInRole("Admin"))
     {

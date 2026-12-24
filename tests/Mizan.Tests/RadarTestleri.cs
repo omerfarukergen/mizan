@@ -199,7 +199,7 @@ public sealed class RadarTestleri : IDisposable
     {
         var (t, id) = await _app.KullaniciAcAsync("ali");
         var (veli, _) = await _app.KullaniciAcAsync("veli");
-        Assert.Contains("data-dal=", await t.MetinAsync("/Radar/IlgiDallari"));
+        Assert.Contains("/Radar/IlgiAlaniToggle?id=", await t.MetinAsync("/Radar/IlgiDallari"));
         HaberEkle(id, 1, 5);
         var dal = _app.Db(d =>
         {
@@ -223,6 +223,6 @@ public sealed class RadarTestleri : IDisposable
     {
         var (t, _) = await _app.KullaniciAcAsync("yonetici", rol: "Admin");
         var html = await t.MetinAsync("/Kategori");
-        Assert.Matches("(?s)Burs(?:(?!</tr>).)*mizan-badge\">Gelir<", html);
+        Assert.Matches("(?s)>Gelir</h2>(?:(?!</h2>).)*Burs", html);
     }
 }

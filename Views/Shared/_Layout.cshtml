@@ -22,10 +22,10 @@
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body data-currency="@paraBirimi">
+    <partial name="_Simgeler" />
     @if (User.Identity?.IsAuthenticated == true)
     {
         <a class="atla" href="#icerik">İçeriğe geç</a>
-        <partial name="_Simgeler" />
         <partial name="_Menu" />
 
         <main id="icerik" class="ana">

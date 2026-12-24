@@ -71,7 +71,6 @@
     cursor: pointer;
 }
 
-.alan input[type="color"] { flex: none; width: 44px; height: 32px; min-height: 0; margin-left: auto; cursor: pointer; }
 .pencere > h2 { margin-bottom: 16px; }
 
 /* Sabit ödemeler ve tarih aralığı satıra basınca açılır */

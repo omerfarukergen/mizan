@@ -9,6 +9,11 @@ namespace Mizan.Controllers
     [Authorize(Roles = "Admin")]
     public class KategoriController : MizanBaseController
     {
+        public static readonly Dictionary<string, string> Turler = new()
+        {
+            ["Harcama"] = "Gider", ["Gelir"] = "Gelir", ["Gorev"] = "Görev", ["Not"] = "Not"
+        };
+
         private readonly MizanDbContext _context;
 
         public KategoriController(MizanDbContext context)
@@ -17,30 +22,19 @@ namespace Mizan.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? tur)
+        public async Task<IActionResult> Index()
         {
-            var sorgu = _context.Kategoriler
+            return View(await _context.Kategoriler
                 .AsNoTracking()
-                .Where(k => k.KullaniciId == null);
-
-            if (!string.IsNullOrWhiteSpace(tur))
-            {
-                sorgu = sorgu.Where(k => k.Tur == tur);
-            }
-
-            var kategoriler = await sorgu
-                .OrderBy(k => k.Tur)
-                .ThenBy(k => k.KategoriAdi)
-                .ToListAsync();
-
-            ViewBag.Tur = tur;
-            return View(kategoriler);
+                .Where(k => k.KullaniciId == null)
+                .OrderBy(k => k.KategoriAdi)
+                .ToListAsync());
         }
 
         [HttpGet]
-        public IActionResult Olustur()
+        public IActionResult Olustur(string? tur)
         {
-            return View(new Kategori { Tur = "Not", Durum = 1 });
+            return View(new Kategori { Tur = Turler.ContainsKey(tur ?? "") ? tur! : "Not", Durum = 1 });
         }
 
         [HttpPost]
@@ -56,6 +50,7 @@ namespace Mizan.Controllers
             model.KategoriAdi = model.KategoriAdi.Trim();
             model.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? "🏷️" : model.Ikon.Trim();
             model.Renk = string.IsNullOrWhiteSpace(model.Renk) ? "#71717a" : model.Renk.Trim();
+            model.AylikButceLimiti = model.Tur == "Harcama" ? model.AylikButceLimiti : null;
             model.Durum = 1;
 
             _context.Kategoriler.Add(model);
@@ -68,13 +63,8 @@ namespace Mizan.Controllers
         [HttpGet]
         public async Task<IActionResult> Duzenle(int id)
         {
-            var kategori = await _context.Kategoriler.FindAsync(id);
-            if (kategori == null)
-            {
-                return NotFound();
-            }
-
-            return View(kategori);
+            var kategori = await GenelKategoriAsync(id);
+            return kategori == null ? NotFound() : View(kategori);
         }
 
         [HttpPost]
@@ -93,7 +83,7 @@ namespace Mizan.Controllers
                 return View(model);
             }
 
-            var mevcut = await _context.Kategoriler.FindAsync(id);
+            var mevcut = await GenelKategoriAsync(id);
             if (mevcut == null)
             {
                 return NotFound();
@@ -108,14 +98,14 @@ namespace Mizan.Controllers
 
             await _context.SaveChangesAsync();
 
-            TempData["Mesaj"] = "Kategori güncellendi.";
+            TempData["Mesaj"] = "Kategori kaydedildi.";
             return RedirectToAction(nameof(Index));
         }
 
         [HttpPost]
         public async Task<JsonResult> DurumGuncelle(int id)
         {
-            var kategori = await _context.Kategoriler.FindAsync(id);
+            var kategori = await GenelKategoriAsync(id);
             if (kategori == null)
             {
                 return Json(new { success = false, message = "Kategori bulunamadı." });
@@ -126,5 +116,9 @@ namespace Mizan.Controllers
 
             return Json(new { success = true, durum = kategori.Durum });
         }
+
+        /// <summary>Kullanıcıların kendi açtığı kategoriler buradan görülmez ve değiştirilmez.</summary>
+        private Task<Kategori?> GenelKategoriAsync(int id) =>
+            _context.Kategoriler.FirstOrDefaultAsync(k => k.Id == id && k.KullaniciId == null);
     }
 }

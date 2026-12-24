@@ -24,6 +24,12 @@
             ("Haberler", "/Radar/Index", aksiyon == "Index"),
             ("İlgi dalları", "/Radar/IlgiDallari", aksiyon == "IlgiDallari"),
             ("Bülten", "/Radar/Bulten", aksiyon == "Bulten")],
+        "Account" or "CopKutusu" or "Kategori" => [
+            ("Hesap", "/Account/Profil", aksiyon == "Profil"),
+            ("Çöp kutusu", "/CopKutusu/Index", denetleyici == "CopKutusu"),
+            .. User.IsInRole("Admin")
+                ? new[] { ("Kategoriler", "/Kategori/Index", denetleyici == "Kategori"), ("Kullanıcılar", "/Account/Kullanicilar", aksiyon == "Kullanicilar") }
+                : []],
         _ => []
     };
 }

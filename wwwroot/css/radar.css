@@ -49,4 +49,3 @@
 .acilir:has(> :first-child .anahtar:not(:checked)) > :not(:first-child) { display: none; }
 .alan input[type="time"] { flex: 0 1 auto; }
 .alan input[type="time"] + .anahtar { margin-left: 0; }
-.alan input[type="number"] { max-width: 90px; appearance: textfield; }

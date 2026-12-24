@@ -29,7 +29,7 @@
                                 <b>@i.Ad</b>
                                 <small>@(i.AnahtarKelimeler ?? "Yalnız adıyla aranır")</small>
                                 <small>@(i.DilTercihi == "TR" ? "Türkçe" : "Türkçe ve İngilizce")</small>
-                                <input type="checkbox" class="anahtar" checked="@(i.Durum == 1)" data-dal="@i.Id" />
+                                <input type="checkbox" class="anahtar" checked="@(i.Durum == 1)" data-durum-url="/Radar/IlgiAlaniToggle?id=@i.Id" />
                             </label>
                             <button type="button" class="yuvarlak" data-dal-sil="@i.Id" data-ad="@i.Ad" aria-label="@i.Ad, sil" title="Sil"><svg class="simge"><use href="#s-cop" /></svg></button>
                         </li>

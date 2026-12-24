@@ -237,23 +237,30 @@
     const koyuMu = () => document.documentElement.getAttribute('data-theme') === 'dark';
 
     if (themeToggleBtn) {
-        const yaz = () => { themeToggleBtn.textContent = koyuMu() ? 'Gündüz görünümü' : 'Gece görünümü'; };
+        const secimler = [...document.querySelectorAll('[data-gorunum]')];
+        const yaz = () => {
+            themeToggleBtn.textContent = koyuMu() ? 'Gündüz görünümü' : 'Gece görünümü';
+            secimler.forEach(s => { s.checked = (s.value === 'dark') === koyuMu(); });
+        };
         yaz();
-        Mizan.gorunumSec = function (koyu) {
+        const sec = (koyu) => {
             document.documentElement.setAttribute('data-theme', koyu ? 'dark' : 'light');
             localStorage.setItem('mizan_gorunum', koyu ? 'dark' : 'light');
             yaz();
         };
-        themeToggleBtn.addEventListener('click', () => Mizan.gorunumSec(!koyuMu()));
+        themeToggleBtn.addEventListener('click', () => sec(!koyuMu()));
+        secimler.forEach(s => s.addEventListener('change', () => sec(s.value === 'dark')));
     }
 
     // Bakiye Gizle / Göster (Göz İkonu)
     const PRIVACY_KEY = 'mizan_hide_money';
     const privacyToggleBtn = document.getElementById('privacyToggleBtn');
+    const tutarAnahtari = document.querySelector('[data-tutar-gizle]');
 
     function applyMoneyPrivacy() {
         const hidden = localStorage.getItem(PRIVACY_KEY) === '1';
         if (privacyToggleBtn) privacyToggleBtn.textContent = hidden ? 'Tutarları göster' : 'Tutarları gizle';
+        if (tutarAnahtari) tutarAnahtari.checked = hidden;
         const defaultCur = Mizan.paraBirimi();
 
         document.querySelectorAll('.mizan-money').forEach(el => {
@@ -274,9 +281,8 @@
 
     Mizan.tutarlariYaz = applyMoneyPrivacy;
 
-    if (privacyToggleBtn) {
-        privacyToggleBtn.addEventListener('click', window.mizanTogglePrivacy);
-    }
+    privacyToggleBtn?.addEventListener('click', window.mizanTogglePrivacy);
+    tutarAnahtari?.addEventListener('change', window.mizanTogglePrivacy);
     applyMoneyPrivacy();
 
     // Uygulama İçi Bildirim Zili & Masaüstü Bildirimi
@@ -400,18 +406,6 @@
         }
     });
 
-    // Kategori sayfalarındaki sembol seçici
-    document.addEventListener('click', (e) => {
-        const pick = e.target.closest('[data-pick-icon]');
-        if (!pick) return;
-        const grid = pick.closest('[data-icon-picker]');
-        const targetId = grid?.getAttribute('data-icon-picker');
-        const input = targetId ? document.getElementById(targetId) : null;
-        if (input) input.value = pick.getAttribute('data-pick-icon');
-        grid?.querySelectorAll('.icon-pick-btn').forEach(b => b.classList.remove('selected'));
-        pick.classList.add('selected');
-    });
-
     // Pencereler
     document.addEventListener('click', (e) => {
         const ac = e.target.closest('[data-pencere]');
@@ -419,107 +413,18 @@
         if (e.target.closest('[data-pencere-kapat]') || e.target.matches('dialog.pencere')) e.target.closest('dialog').close();
     });
 
-    // Admin AJAX: Kategori & Kullanıcı Aktif/Pasif
-    document.addEventListener('click', async (e) => {
-        const katBtn = e.target.closest('[data-toggle-kategori]');
-        if (katBtn) {
-            const id = katBtn.getAttribute('data-toggle-kategori');
-            katBtn.disabled = true;
-            try {
-                const res = await window.mizanFetch(`/Kategori/DurumGuncelle?id=${encodeURIComponent(id)}`, { method: 'POST' });
-                const data = await res.json();
-                if (data.success) {
-                    const aktif = data.durum === 1;
-                    katBtn.textContent = aktif ? 'Aktif' : 'Pasif';
-                    katBtn.className = aktif ? 'mizan-badge badge-emerald' : 'mizan-badge badge-muted';
-                }
-            } catch (err) {
-                console.error('Kategori durumu güncellenemedi:', err);
-            } finally {
-                katBtn.disabled = false;
-            }
-            return;
-        }
-
-        const userBtn = e.target.closest('[data-toggle-kullanici]');
-        if (userBtn) {
-            const id = userBtn.getAttribute('data-toggle-kullanici');
-            userBtn.disabled = true;
-            try {
-                const res = await window.mizanFetch(`/Account/DurumGuncelle?id=${encodeURIComponent(id)}`, { method: 'POST' });
-                const data = await res.json();
-                if (data.success) {
-                    const aktif = data.durum === 1;
-                    userBtn.textContent = aktif ? 'Aktif' : 'Pasif';
-                    userBtn.className = aktif ? 'mizan-badge badge-emerald' : 'mizan-badge badge-muted';
-                } else if (data.message) {
-                    window.mizanToast(data.message, 'warning');
-                }
-            } catch (err) {
-                console.error('Kullanıcı durumu güncellenemedi:', err);
-            } finally {
-                userBtn.disabled = false;
-            }
-        }
+    // Satırdaki aç/kapa anahtarı: adres yeni durumu döner, dönmezse anahtar eski yerine gelir
+    document.addEventListener('change', async (e) => {
+        const anahtar = e.target.closest('[data-durum-url]');
+        if (!anahtar) return;
+        const data = await Mizan.gonder(anahtar.dataset.durumUrl).catch(console.error);
+        anahtar.checked = data?.success ? data.durum === 1 : !anahtar.checked;
+        if (!data?.success) window.mizanToast(data?.message || 'Değişmedi, tekrar dene.', 'error');
     });
 
-    // Profil: Canlı Avatar Önizleme, Şifre Gözü & Güç Göstergesi
-    const avatarInput = document.getElementById('profilResmiInput');
-    const avatarPreviewWrap = document.getElementById('profilAvatarPreview');
-    if (avatarInput && avatarPreviewWrap) {
-        avatarInput.addEventListener('change', () => {
-            const file = avatarInput.files && avatarInput.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = (ev) => {
-                avatarPreviewWrap.innerHTML = `<img src="${ev.target.result}" alt="Önizleme" />`;
-            };
-            reader.readAsDataURL(file);
-        });
-    }
-
-    document.addEventListener('click', (e) => {
-        const eye = e.target.closest('[data-toggle-pw]');
-        if (!eye) return;
-        const target = document.getElementById(eye.getAttribute('data-toggle-pw'));
-        if (!target) return;
-        const isPw = target.type === 'password';
-        target.type = isPw ? 'text' : 'password';
-        eye.textContent = isPw ? '🙈' : '👁️';
+    // Parola kutularını aynı formdaki anahtar açar
+    document.addEventListener('change', (e) => {
+        if (!e.target.matches('[data-parola-goster]')) return;
+        e.target.closest('form').querySelectorAll('[data-parola]').forEach(kutu => { kutu.type = e.target.checked ? 'text' : 'password'; });
     });
-
-    const newPwInput = document.getElementById('yeniParolaInput');
-    const strengthFill = document.getElementById('pwStrengthFill');
-    const strengthText = document.getElementById('pwStrengthText');
-    if (newPwInput && strengthFill && strengthText) {
-        newPwInput.addEventListener('input', () => {
-            const v = newPwInput.value || '';
-            let score = 0;
-            if (v.length >= 6) score++;
-            if (v.length >= 10) score++;
-            if (/[a-z]/.test(v) && /[A-Z]/.test(v)) score++;
-            if (/\d/.test(v)) score++;
-            if (/[^A-Za-z0-9]/.test(v)) score++;
-
-            if (!v) {
-                strengthFill.style.width = '0%';
-                strengthText.textContent = '';
-            } else if (score <= 2) {
-                strengthFill.style.width = '33%';
-                strengthFill.style.background = 'var(--accent-danger)';
-                strengthText.textContent = 'Güç: Zayıf';
-                strengthText.style.color = 'var(--accent-danger)';
-            } else if (score <= 3) {
-                strengthFill.style.width = '66%';
-                strengthFill.style.background = 'var(--accent-amber)';
-                strengthText.textContent = 'Güç: Orta';
-                strengthText.style.color = 'var(--accent-amber)';
-            } else {
-                strengthFill.style.width = '100%';
-                strengthFill.style.background = 'var(--accent-emerald)';
-                strengthText.textContent = 'Güç: Güçlü';
-                strengthText.style.color = 'var(--accent-emerald)';
-            }
-        });
-    }
 })();

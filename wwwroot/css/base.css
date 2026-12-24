@@ -334,7 +334,10 @@ button, input, select, textarea {
     color: #fff;
     font-weight: 600;
     font-size: 15px;
+    overflow: hidden;
 }
+
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
 
 .panel {
     position: fixed;
@@ -484,10 +487,6 @@ button, input, select, textarea {
 
 .section-heading a {
     color: var(--bag);
-}
-
-.mizan-brand-mark {
-    display: none;
 }
 
 /* ==================== TELEFON ==================== */

@@ -80,44 +80,34 @@ namespace Mizan.Models.ViewModels
 
     public class ProfilViewModel
     {
-        [Required(ErrorMessage = "Ad soyad zorunludur.")]
+        [Required(ErrorMessage = "Adını yaz.")]
         [StringLength(100)]
-        [Display(Name = "Ad Soyad")]
         public string AdSoyad { get; set; } = string.Empty;
 
-        [Display(Name = "Kullanıcı Adı")]
         public string KullaniciAdi { get; set; } = string.Empty;
 
-        [EmailAddress(ErrorMessage = "Geçerli bir e-posta adresi giriniz.")]
+        [EmailAddress(ErrorMessage = "E-posta adresi eksik görünüyor.")]
         [StringLength(150)]
-        [Display(Name = "E-Posta Adresi")]
         public string? Email { get; set; }
 
         [StringLength(120)]
-        [Display(Name = "Ünvan / Kısa Biyografi")]
         public string? Unvan { get; set; }
 
         [StringLength(30)]
-        [Display(Name = "Telefon (Opsiyonel)")]
         public string? Telefon { get; set; }
 
         [Required]
-        [Display(Name = "Varsayılan Para Birimi")]
         public string ParaBirimi { get; set; } = "₺";
 
-        [Display(Name = "Aylık Tasarruf Hedefi")]
         public decimal? AylikTasarrufHedefi { get; set; }
 
-        [Display(Name = "E-Posta Hatırlatıcıları")]
         public bool EmailHatirlatmaAktif { get; set; } = true;
 
-        [Display(Name = "Tarayıcı Bildirimleri")]
         public bool TarayiciBildirimAktif { get; set; } = true;
 
         public string? ProfilResmiYolu { get; set; }
         public string Rol { get; set; } = "User";
 
-        // Hesap İstatistikleri
         public DateTime KayitTarihi { get; set; }
         public int ToplamTamamlananGorev { get; set; }
         public int ToplamNotSayisi { get; set; }

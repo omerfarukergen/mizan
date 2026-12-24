@@ -120,19 +120,6 @@
         }
     });
 
-    document.addEventListener('change', async (e) => {
-        const anahtar = e.target.closest('[data-dal]');
-        if (!anahtar) return;
-        try {
-            const data = await gonder(`/Radar/IlgiAlaniToggle?id=${anahtar.dataset.dal}`);
-            if (data.success) anahtar.checked = data.durum === 1;
-            else toast(data.message, 'error');
-        } catch (err) {
-            console.error(err);
-            anahtar.checked = !anahtar.checked;
-        }
-    });
-
     const dalForm = document.getElementById('dalForm');
     dalForm?.addEventListener('submit', async (e) => {
         e.preventDefault();

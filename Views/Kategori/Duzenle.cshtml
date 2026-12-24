@@ -1,76 +1,8 @@
-@model Mizan.Models.Kategori
+@model Kategori
 @{
-    ViewData["Title"] = "Kategori Düzenle";
+    ViewData["Title"] = "Kategoriyi düzenle";
 }
-
-<div class="mizan-container" style="max-width:540px;">
-    <div class="page-header">
-        <div>
-            <div class="page-eyebrow">Yönetim</div>
-            <h1 class="page-title">Kategori Düzenle</h1>
-        </div>
-        <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Listeye Dön</a>
-    </div>
-
-    <div class="mizan-card">
-        <form asp-action="Duzenle" asp-route-id="@Model.Id" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="Id" />
-            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-            <div class="mizan-form-group">
-                <label asp-for="KategoriAdi" class="mizan-label"></label>
-                <input asp-for="KategoriAdi" class="mizan-input" />
-                <span asp-validation-for="KategoriAdi" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Tur" class="mizan-label"></label>
-                <select asp-for="Tur" class="mizan-select">
-                    <option value="Not">Not</option>
-                    <option value="Gorev">Görev</option>
-                    <option value="Harcama">Gider (Harcama)</option>
-                    <option value="Gelir">Gelir</option>
-                </select>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
-                <div class="mizan-form-group">
-                    <label asp-for="Ikon" class="mizan-label">Sembol</label>
-                    <input asp-for="Ikon" id="katIconInput" class="mizan-input" />
-                </div>
-                <div class="mizan-form-group">
-                    <label asp-for="Renk" class="mizan-label">Pastel Renk</label>
-                    <input asp-for="Renk" type="color" class="mizan-input" value="@(string.IsNullOrWhiteSpace(Model.Renk) ? "#60a5fa" : Model.Renk)" style="height:40px;padding:4px;" />
-                </div>
-            </div>
-
-            <div class="mizan-form-group">
-                <div class="icon-picker-grid" data-icon-picker="katIconInput">
-                    @foreach (var ic in new[] { "☕", "🍔", "🚌", "🏠", "📚", "💻", "🎬", "🛒", "💊", "⚡", "🎮", "✈️", "🎓", "💼", "💰", "🎁", "🏷️" })
-                    {
-                        <button type="button" class="icon-pick-btn @(Model.Ikon == ic ? "selected" : "")" data-pick-icon="@ic">@ic</button>
-                    }
-                </div>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="AylikButceLimiti" class="mizan-label">Aylık Bütçe Limiti (Sadece Gider için opsiyonel)</label>
-                <input asp-for="AylikButceLimiti" type="number" step="50" min="0" class="mizan-input" placeholder="Örn: 2500" />
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Durum" class="mizan-label"></label>
-                <select asp-for="Durum" class="mizan-select">
-                    <option value="1">Aktif</option>
-                    <option value="0">Pasif</option>
-                </select>
-            </div>
-
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
-                <a asp-action="Index" class="btn-mizan btn-mizan-secondary">İptal</a>
-                <button type="submit" class="btn-mizan btn-mizan-primary">Değişiklikleri Kaydet</button>
-            </div>
-        </form>
-    </div>
-</div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/hesap.css" asp-append-version="true" />
+}
+<partial name="_Form" />
