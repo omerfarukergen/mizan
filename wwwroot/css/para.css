@@ -84,7 +84,6 @@ summary .ok { transition: rotate .15s; }
 li + li > details > summary::before { content: ""; position: absolute; top: 0; left: var(--g); right: 0; border-top: 1px solid var(--cizgi); }
 .aralik summary { --g: 16px; }
 .aralik .ayak { padding: 8px 16px 14px; }
-.ters { rotate: 180deg; }
 
 form:has(option[value="Aylik"]:checked) :is([data-haftalik], [data-yillik]),
 form:has(option[value="Haftalik"]:checked) :is([data-gun], [data-yillik]),

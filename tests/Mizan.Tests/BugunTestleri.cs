@@ -165,8 +165,38 @@ public sealed class BugunTestleri : IDisposable
             return d.SaveChanges();
         });
 
-        Assert.DoesNotContain("Haftalık kurs", Regex.Unescape(await t.MetinAsync($"/Takvim/GunDetay?tarih={DateTime.Today:yyyy-MM-dd}")));
-        Assert.Contains("Haftalık kurs", Regex.Unescape(await t.MetinAsync($"/Takvim/GunDetay?tarih={DateTime.Today.AddDays(7):yyyy-MM-dd}")));
+        Assert.DoesNotContain("Haftalık kurs", GunPaneli(await t.MetinAsync("/Takvim")));
+        Assert.Contains("Haftalık kurs", GunPaneli(await t.MetinAsync("/Takvim?gun=" + Iso(7))));
+    }
+
+    private static string GunPaneli(string html) =>
+        WebUtility.HtmlDecode(Regex.Match(html, "<section[^>]*data-parca=\"gun\".*?</section>", RegexOptions.Singleline).Value);
+
+    [Fact]
+    public async Task Takvim_secilen_gunun_kendi_kayitlarini_gosterir()
+    {
+        var (t, id) = await _app.KullaniciAcAsync("ali");
+        var (_, veli) = await _app.KullaniciAcAsync("veli");
+        var gun = new DateTime(2025, 3, 14);
+        _app.Db(d =>
+        {
+            foreach (var (kisi, ad) in new[] { (id, "Alinin"), (veli, "Velinin") })
+            {
+                d.Gorevler.Add(new Gorev { Baslik = ad + " işi", SonTarih = gun.AddHours(15), KullaniciId = kisi });
+                d.Notlar.Add(new NotKaydi { Baslik = ad + " notu", GuncellemeTarihi = gun.AddHours(9), KullaniciId = kisi });
+                d.Harcamalar.Add(new Harcama { Baslik = ad + " kahvesi", Tutar = 90, Tarih = gun, IslemTuru = "Gider", KullaniciId = kisi });
+                d.OdakOturumlari.Add(new OdakOturumu { SureDakika = 25, BaslangicZamani = gun.AddHours(10), KullaniciId = kisi });
+            }
+            return d.SaveChanges();
+        });
+
+        var html = await t.MetinAsync("/Takvim?gun=2025-03-14");
+        Assert.Contains("<h1>Mart</h1>", html);
+        var panel = GunPaneli(html);
+        Assert.All(new[] { "14 Mart Cuma", "Alinin işi", "Alinin notu", "Alinin kahvesi", "25 dk" }, m => Assert.Contains(m, panel));
+        Assert.DoesNotContain("Velinin", WebUtility.HtmlDecode(html));
+        Assert.DoesNotContain("Alinin", GunPaneli(await t.MetinAsync("/Takvim?gun=2025-03-15")));
+        Assert.Contains($"<h1>{DateTime.Today.ToString("MMMM", BicimHelper.Tr)}</h1>", WebUtility.HtmlDecode(await t.MetinAsync("/Takvim?gun=9999-12-31")));
     }
 
     [Fact]

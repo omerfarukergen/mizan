@@ -28,7 +28,7 @@ namespace Mizan.Services
 
             var bugun = DateTime.Today;
             var yarin = bugun.AddDays(1);
-            var ilkGun = bugun.AddDays(-(((int)bugun.DayOfWeek + 6) % 7));
+            var ilkGun = HaftaBasi(bugun);
             var sonrasi = ilkGun.AddDays(GunSayisi);
             // Yaklaşanlar gelecek ayın sonuna kadar bakar
             var ufuk = new DateTime(bugun.Year, bugun.Month, 1).AddMonths(2).AddDays(-1);
@@ -96,6 +96,57 @@ namespace Mizan.Services
             };
         }
 
+        /// <summary>Takvim: verilen günün ayı, tam haftalar halinde.</summary>
+        public async Task<AyViewModel> AyGetirAsync(int kullaniciId, DateTime gun, CancellationToken cancellationToken = default)
+        {
+            var bugun = DateTime.Today;
+            var ayBasi = new DateTime(gun.Year, gun.Month, 1);
+            var aySonu = ayBasi.AddMonths(1).AddDays(-1);
+            var ilkGun = HaftaBasi(ayBasi);
+            var sonGun = HaftaBasi(aySonu).AddDays(6);
+            var bitis = sonGun.AddDays(1);
+
+            var gorevler = await _context.Gorevler.AsNoTracking()
+                .Include(g => g.AltGorevler)
+                .Include(g => g.Kategori)
+                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && g.SonTarih >= ilkGun && g.SonTarih < bitis)
+                .OrderBy(g => g.TamamlandiMi).ThenByDescending(g => g.Oncelik == "Yuksek").ThenBy(g => g.Id)
+                .ToListAsync(cancellationToken);
+
+            var notlar = await _context.Notlar.AsNoTracking()
+                .Where(n => n.KullaniciId == kullaniciId && n.Durum == 1 && n.GuncellemeTarihi >= ilkGun && n.GuncellemeTarihi < bitis)
+                .OrderByDescending(n => n.GuncellemeTarihi)
+                .Select(n => new GunNotu(n.Id, n.Baslik, n.GuncellemeTarihi))
+                .ToListAsync(cancellationToken);
+
+            var kurallar = await _context.TekrarEdenIslemler.AsNoTracking()
+                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi)
+                .ToListAsync(cancellationToken);
+
+            var kayitlar = await KayitlariGetirAsync(kullaniciId, kurallar, ilkGun, bugun, sonGun, cancellationToken);
+
+            return new AyViewModel
+            {
+                Bugun = bugun,
+                AyBasi = ayBasi,
+                Gun = gun.Date,
+                Gunler = Enumerable.Range(0, (bitis - ilkGun).Days).Select(i => ilkGun.AddDays(i)).Select(t => new HaftaGunu
+                {
+                    Tarih = t,
+                    Isler = gorevler.Where(g => g.SonTarih!.Value.Date == t).ToList(),
+                    Kayitlar = kayitlar.Where(k => k.Tarih == t).ToList(),
+                    Notlar = notlar.Where(n => n.Tarih.Date == t).ToList()
+                }).ToList(),
+                Yaklasanlar = kayitlar.Where(k => k.Tarih > bugun && k.Tarih >= ayBasi && k.Tarih <= aySonu).ToList(),
+                OdakDakika = await _context.OdakOturumlari.AsNoTracking()
+                    .Where(o => o.KullaniciId == kullaniciId && o.BaslangicZamani >= gun.Date && o.BaslangicZamani < gun.Date.AddDays(1))
+                    .SumAsync(o => (int?)o.SureDakika, cancellationToken) ?? 0
+            };
+        }
+
+        /// <summary>Haftalar pazartesi başlar.</summary>
+        internal static DateTime HaftaBasi(DateTime gun) => gun.Date.AddDays(-(((int)gun.DayOfWeek + 6) % 7));
+
         public async Task<MenuSayilari> MenuSayilariAsync(int kullaniciId, CancellationToken cancellationToken = default)
         {
             var yarin = DateTime.Today.AddDays(1);
@@ -142,7 +193,7 @@ namespace Mizan.Services
                 })
                 .ToListAsync(cancellationToken);
 
-            var odemeler = kurallar.SelectMany(t => TekrarEdenIslemService.GelecekVadeler(t, bugun, ufuk).Select(vade => new HaftaOgesi
+            var odemeler = kurallar.SelectMany(t => TekrarEdenIslemService.GelecekVadeler(t, bugun, ufuk).Where(vade => vade >= ilkGun).Select(vade => new HaftaOgesi
             {
                 Tur = t.IslemTuru == "Gelir" ? OgeTuru.Gelir : OgeTuru.SabitOdeme,
                 Tarih = vade,

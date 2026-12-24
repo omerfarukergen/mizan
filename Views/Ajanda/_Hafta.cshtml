@@ -19,14 +19,8 @@
     };
     string Tarih(DateTime gun) => gun.ToString((gun - Model.Bugun).Days is >= -1 and <= 1 ? "d MMMM dddd" : "d MMMM yyyy", tr);
 
-    // Günün altındaki noktalar: açık işler, sonra kayıtlar
-    IEnumerable<string> Noktalar(HaftaGunu gun)
-    {
-        if (gun.Tarih == Model.Bugun && Model.Gecikenler.Count > 0) yield return "kirmizi";
-        if (gun.Isler.Any(g => !g.TamamlandiMi)) yield return gun.Tarih < Model.Bugun ? "kirmizi" : "turuncu";
-        foreach (var k in gun.Kayitlar)
-            yield return k.Tur switch { OgeTuru.Gelir => "yesil", OgeTuru.SabitOdeme or OgeTuru.Gider => "lacivert", _ => "turkuaz" };
-    }
+    IEnumerable<string> Noktalar(HaftaGunu gun) =>
+        gun.Tarih == Model.Bugun && Model.Gecikenler.Count > 0 ? gun.Noktalar(Model.Bugun).Prepend("kirmizi") : gun.Noktalar(Model.Bugun);
 
     ViewDataDictionary Yer(DateTime gun, string ek = "") => new(ViewData) { ["Yer"] = ek + gun.ToString("MMdd") };
 }
@@ -36,7 +30,7 @@
         <h1 id="gunAdi">@Baslik(Model.AcikGun)</h1>
     </header>
 
-    <div class="gunler" id="gunler" data-parca="gunler" role="group" aria-label="Günler">
+    <div class="gunler serit" id="gunler" data-parca="gunler" role="group" aria-label="Günler">
         @foreach (var gun in Model.Gunler)
         {
             var sinif = gun.Tarih == Model.Bugun ? "bu" : gun.Tarih.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "hs" : null;
@@ -133,7 +127,7 @@
                             }
                             @if (Model.OdakDakika > 0)
                             {
-                                <li><a class="sat" href="/Rapor/Index"><span class="sim" style="--r:var(--turkuaz)"><svg class="simge"><use href="#s-saat" /></svg></span><span class="m">Bugünkü odak</span><span class="son sayi">@Model.OdakDakika dk</span><svg class="simge ok"><use href="#s-ok" /></svg></a></li>
+                                <li><a class="sat" href="/Rapor/Index"><span class="sim" style="--r:var(--turkuaz)"><svg class="simge"><use href="#s-saat" /></svg></span><span class="m">Bugünkü odak</span><span class="son sayi">@BicimHelper.Sure(Model.OdakDakika)</span><svg class="simge ok"><use href="#s-ok" /></svg></a></li>
                             }
                             <li><button type="button" class="sat" id="kapatAc" data-kapat-ac><span class="sim" style="--r:var(--lacivert)"><svg class="simge"><use href="#s-ay" /></svg></span><span class="m">Günü kapat</span><span class="son">@(Model.Kapanis != null ? "Kapandı" : "")</span><svg class="simge ok"><use href="#s-ok" /></svg></button></li>
                         </ul>

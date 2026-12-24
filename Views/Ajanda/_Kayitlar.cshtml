@@ -11,10 +11,10 @@
     {
         OgeTuru.Gelir => ("gelir", "yesil", "Gelir"),
         OgeTuru.SabitOdeme => ("yinele", "lacivert", "Sabit ödeme"),
-        OgeTuru.OnemliGun => ("yildiz", "turuncu", "Önemli gün"),
+        OgeTuru.OnemliGun => ("yildiz", "turkuaz", "Önemli gün"),
         OgeTuru.SonBasvuru => ("radar", "turkuaz", "Son başvuru"),
-        OgeTuru.Is => ("gorev", "mavi", "İş"),
-        _ => ("para", "kirmizi", "Gider")
+        OgeTuru.Is => ("gorev", "turuncu", "İş"),
+        _ => ("para", "lacivert", "Gider")
     };
     var alt = tarihli ? Zaman(k.Tarih) : string.IsNullOrWhiteSpace(k.Aciklama) ? ad : k.Aciklama;
     <li class="sat @(tarihli ? "tarihli" : "")">
@@ -40,7 +40,7 @@
         }
         @if (k.OnemliGunId is { } gunId)
         {
-            <button type="button" class="kaldir" data-onemli-sil="@gunId" aria-label="@k.Baslik gününü kaldır">Kaldır</button>
+            <button type="button" class="kaldir" data-onemli-sil="@gunId" aria-label="@k.Baslik, kaldır">Kaldır</button>
         }
     </li>
 }

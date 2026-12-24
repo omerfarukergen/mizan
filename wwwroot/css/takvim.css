@@ -1,0 +1,30 @@
+/* Takvim, Alışkanlıklar ve Haftalık özet */
+
+/* ---------- Takvim ---------- */
+.gez { width: 44px; padding: 0; }
+
+/* Dar ekranda sıra: ay, seçilen gün, ayın kalanı */
+.takvim { grid-template-rows: auto 1fr; }
+.gun-paneli { grid-column: 2; grid-row: 1 / span 2; }
+.gun-paneli h3 { margin: 0; font-size: 16px; font-weight: 600; }
+.gun-paneli .grup { margin-top: 18px; }
+.gun-paneli .yaz { margin-bottom: 0; }
+.gun-paneli > .bos { margin-top: 18px; }
+
+.ay { padding: 12px 10px 14px; }
+.ay .gunler { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ay .gunler > span { padding-bottom: 8px; text-align: center; font-size: 13px; color: var(--soluk); }
+.ay .gunler a { min-height: 70px; padding-top: 7px; border-top: 1px solid var(--cizgi); border-radius: 0; }
+.ay .komsu { opacity: .38; }
+.ay .ack { justify-content: center; padding: 12px 6px 0; border-top: 1px solid var(--cizgi); }
+
+@media (max-width: 1100px) {
+    .takvim { grid-template-rows: none; }
+    .gun-paneli { grid-area: auto; }
+    .ay-sonra:empty { display: none; }
+}
+
+@media (max-width: 620px) {
+    .ay { padding-inline: 4px; }
+    .ay .gunler a { min-height: 58px; padding-top: 4px; }
+}

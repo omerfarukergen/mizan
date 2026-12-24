@@ -5,8 +5,7 @@
 .gun-bas h1::first-letter { text-transform: uppercase; }
 
 /* ---------- Gün şeridi ---------- */
-.gunler {
-    display: grid;
+.serit {
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     margin-bottom: 14px;
@@ -18,51 +17,7 @@
     scrollbar-width: none;
 }
 
-.gunler button {
-    display: grid;
-    justify-items: center;
-    gap: 3px;
-    padding: 4px 0;
-    border: 0;
-    border-radius: 12px;
-    background: none;
-    scroll-snap-align: start;
-    font-size: 13px;
-    color: var(--soluk);
-    cursor: pointer;
-}
-
-.gunler button:focus-visible { outline-offset: -3px; }
-
-.gunler b {
-    display: grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    font-size: 19px;
-    font-weight: 500;
-    color: var(--yazi);
-}
-
-.gunler .hs b { color: var(--soluk); }
-.gunler button:hover b { background: var(--dolgu); }
-.gunler .bu b { color: light-dark(#d92a20, #ff7d74); font-weight: 700; }
-
-.gunler [aria-pressed="true"] b,
-.gunler [aria-pressed="true"]:hover b {
-    background: var(--yazi);
-    color: var(--kutu);
-    font-weight: 600;
-}
-
-.gunler .bu[aria-pressed="true"] b {
-    background: var(--gun);
-    color: #fff;
-}
-
-.noktalar { display: flex; gap: 3px; height: 6px; }
-.noktalar i { width: 6px; height: 6px; border-radius: 50%; background: var(--r); }
+.serit button { scroll-snap-align: start; }
 
 /* ---------- Alışkanlık halkaları ---------- */
 .halkalar {
@@ -182,7 +137,7 @@
 
 /* ---------- Dar ekran ---------- */
 @media (max-width: 1100px) {
-    .gunler { grid-auto-columns: calc(100% / 7); }
+    .serit { grid-auto-columns: calc(100% / 7); }
 }
 
 @media (max-width: 860px) {

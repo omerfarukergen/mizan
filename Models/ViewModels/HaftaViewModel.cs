@@ -25,6 +25,32 @@ namespace Mizan.Models.ViewModels
         public DateTime Tarih { get; set; }
         public List<Gorev> Isler { get; set; } = new();
         public List<HaftaOgesi> Kayitlar { get; set; } = new();
+        /// <summary>O gün yazılan ya da değişen notlar; yalnız Takvim doldurur.</summary>
+        public List<GunNotu> Notlar { get; set; } = new();
+
+        /// <summary>Günün altındaki noktalar: açık işler, sonra kayıtlar ve notlar.</summary>
+        public IEnumerable<string> Noktalar(DateTime bugun)
+        {
+            if (Isler.Any(g => !g.TamamlandiMi)) yield return Tarih < bugun ? "kirmizi" : "turuncu";
+            foreach (var k in Kayitlar)
+                yield return k.Tur switch { OgeTuru.Gelir => "yesil", OgeTuru.SabitOdeme or OgeTuru.Gider => "lacivert", _ => "turkuaz" };
+            if (Notlar.Count > 0) yield return "mor";
+        }
+    }
+
+    public record GunNotu(int Id, string Baslik, DateTime Tarih);
+
+    /// <summary>Takvim: bir ay ve o aydan seçilen gün.</summary>
+    public class AyViewModel
+    {
+        public DateTime Bugun { get; set; }
+        public DateTime AyBasi { get; set; }
+        public DateTime Gun { get; set; }
+        /// <summary>Ayın ilk ve son haftasını tamamlayan komşu günlerle birlikte.</summary>
+        public List<HaftaGunu> Gunler { get; set; } = new();
+        /// <summary>Ayın bugünden sonraki ödemeleri, önemli günleri ve son başvuruları.</summary>
+        public List<HaftaOgesi> Yaklasanlar { get; set; } = new();
+        public int OdakDakika { get; set; }
     }
 
     public enum OgeTuru { Gider, Gelir, SabitOdeme, OnemliGun, SonBasvuru, Is }

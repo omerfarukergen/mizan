@@ -222,7 +222,7 @@
         dugme.disabled = true;
         try {
             if (acik > bugun) {
-                const d = await gonder('/Takvim/HizliGorevEkle', { baslik: mesaj, tarih: acik, oncelik: 'Orta' });
+                const d = await gonder('/Takvim/HizliGorevEkle', { baslik: mesaj, tarih: acik });
                 if (!d.success) return window.mizanToast(d.message, 'error');
                 yaz.value = '';
                 return await yenile();

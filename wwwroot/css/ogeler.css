@@ -150,6 +150,7 @@ a.m:hover b { color: var(--bag); }
 .sat .kaldir:hover,
 [data-hedef] .kaldir:hover { color: var(--hata); }
 .son.arti { color: var(--arti); font-weight: 500; }
+.ters { rotate: 180deg; }
 .sat .ok { width: 18px; margin: 0 -4px 0 -6px; color: var(--gri); }
 
 .bos {
@@ -253,6 +254,56 @@ a.m:hover b { color: var(--bag); }
 
 .sayfalar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
 .sayfalar a:not([href]) { visibility: hidden; }
+
+/* ---------- Günler: Bugün şeridi ve Takvim ---------- */
+.gunler { display: grid; }
+
+.gunler :is(a, button) {
+    display: grid;
+    align-content: start;
+    justify-items: center;
+    gap: 3px;
+    padding: 4px 0;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    font-size: 13px;
+    color: var(--soluk);
+    cursor: pointer;
+}
+
+.gunler :focus-visible { outline-offset: -3px; }
+
+.gunler b {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    font-size: 19px;
+    font-weight: 500;
+    color: var(--yazi);
+}
+
+.gunler .hs b { color: var(--soluk); }
+.gunler :is(a, button):hover b { background: var(--dolgu); }
+.gunler .bu b { color: light-dark(#d92a20, #ff7d74); font-weight: 700; }
+
+.gunler :is([aria-pressed="true"], [aria-current]) b,
+.gunler :is([aria-pressed="true"], [aria-current]):hover b {
+    background: var(--yazi);
+    color: var(--kutu);
+    font-weight: 600;
+}
+
+.gunler .bu:is([aria-pressed="true"], [aria-current]) b,
+.gunler .bu:is([aria-pressed="true"], [aria-current]):hover b {
+    background: var(--gun);
+    color: #fff;
+}
+
+.noktalar { display: flex; gap: 3px; height: 6px; }
+.noktalar i { width: 6px; height: 6px; border-radius: 50%; background: var(--r); }
 
 /* ---------- Tarih karesi ---------- */
 .tarihli { --g: 70px; }
