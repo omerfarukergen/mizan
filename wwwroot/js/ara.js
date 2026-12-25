@@ -101,8 +101,7 @@
 
             if (flatItems.length === 0) {
                 const empty = document.createElement('div');
-                empty.className = 'empty-state';
-                empty.style.padding = '22px';
+                empty.className = 'bos';
                 empty.textContent = 'Sonuç bulunamadı.';
                 cmdResults.appendChild(empty);
             } else {

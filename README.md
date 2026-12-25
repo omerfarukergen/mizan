@@ -76,9 +76,9 @@ Görev, not, finans, alışkanlık, takvim ve odak takibini tek yerde toplayan, 
 
 - **Görevler:** Liste veya Eisenhower matrisi görünümü, alt görevler, öncelik ve e-posta hatırlatması.
 - **Notlar:** Canlı Markdown önizleme, otomatik kayıt, şablonlar, kapak ve görsel galerisi, `.md` olarak indirme.
-- **Alışkanlıklar:** 14 günlük zincir görünümü ve seri takibi.
-- **Takvim:** Görevler, harcamalar, notlar, odak süresi, sabit ödemeler ve önemli günler aynı ekranda.
-- **Haftalık rapor:** Son 7 günün görev, odak, alışkanlık ve harcama özeti.
+- **Alışkanlıklar:** Son dört haftanın takvimi, arka arkaya yapılan günlerin zinciri, seri ve hedef takibi.
+- **Takvim:** Ay görünümü ve seçtiğin günün işleri, harcamaları, notları, odak süresi, sabit ödemeleri ve önemli günleri yan yana.
+- **Haftalık özet:** Son 7 günün işleri, odağı, alışkanlıkları ve harcaması; odak ve harcama önceki 7 günle karşılaştırılır.
 - **Çöp kutusu:** Silinen kayıtları geri yükleme veya kalıcı olarak silme.
 
 ### Para

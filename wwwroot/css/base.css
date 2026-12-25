@@ -28,29 +28,6 @@
 
     --font: -apple-system, "SF Pro Text", Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     --menu: 264px;
-    --radius-sm: 10px;
-    --radius-md: 16px;
-    --radius-lg: 16px;
-
-    /* Yeni ekranlarına geçmemiş sayfaların kullandığı adlar */
-    --bg: var(--kutu);
-    --soft: var(--soluk);
-    --line: var(--cizgi);
-    --tint: var(--dolgu);
-    --bg-main: var(--zemin);
-    --bg-surface: var(--kutu);
-    --bg-input: var(--kutu);
-    --bg-input-focus: var(--kutu);
-    --border-hairline: var(--cizgi);
-    --border-strong: light-dark(#c6c6cf, #4a4a52);
-    --text-primary: var(--yazi);
-    --text-secondary: var(--soluk);
-    --text-muted: var(--soluk);
-    --accent-emerald: var(--arti);
-    --accent-emerald-bg: light-dark(#e6f5ea, #1b3324);
-    --accent-amber: light-dark(#9a5200, #ffb454);
-    --accent-amber-bg: light-dark(#fff1dc, #3a2a14);
-    --accent-danger: var(--hata);
 }
 
 :root[data-theme="dark"] { color-scheme: dark; }

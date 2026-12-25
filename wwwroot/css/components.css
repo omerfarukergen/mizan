@@ -1,127 +1,74 @@
-/* ==================== BUTTONS ==================== */
-.btn-mizan {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    min-height: 44px;
-    padding: 8px 16px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--dolgu);
-    color: var(--bag);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 1.2;
-    cursor: pointer;
-}
+/* Her sayfada açılabilen parçalar: pencereler, odak, arama, bildirimler ve kısa mesajlar */
 
-.btn-mizan:hover {
-    background: var(--cizgi);
-}
-
-.btn-mizan-primary,
-.btn-mizan-primary:hover {
-    background: var(--mavi);
-    color: #fff;
-}
-
-.btn-mizan-ghost {
-    background: none;
-}
-
-.btn-mizan-danger {
-    color: var(--hata);
-}
-
-.btn-sm {
-    min-height: 38px;
-    padding: 5px 11px;
-    font-size: 14px;
-}
-
-/* ==================== FORMS & INPUTS ==================== */
-.mizan-input,
-.mizan-select {
-    width: 100%;
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    padding: 9px 12px;
-    color: var(--text-primary);
-    font-family: inherit;
-    font-size: 14px;
-    outline: none;
-    transition: border-color 0.15s ease, background 0.15s ease;
-    border-radius: var(--radius-sm);
-}
-
-.mizan-input:focus,
-.mizan-select:focus {
-    border-color: var(--border-strong);
-    background: var(--bg-input-focus);
-}
-
-.field-validation-error,
-.validation-summary-errors {
-    color: var(--accent-danger);
-    font-size: 12.5px;
-    margin-top: 5px;
-}
-
-.validation-summary-errors ul {
-    margin: 0;
-    padding-left: 18px;
-}
-
-/* ==================== MODAL (RECEIPT PREVIEW) ==================== */
+/* ==================== ONAY VE KISAYOL PENCERESİ ==================== */
 .mizan-modal-backdrop {
     position: fixed;
     inset: 0;
-    background: var(--perde);
+    z-index: 100;
     display: none;
     align-items: center;
     justify-content: center;
-    z-index: 100;
     padding: 24px;
+    background: var(--perde);
 }
 
 .mizan-modal-backdrop.open {
     display: flex;
 }
 
+#mizanConfirmModal {
+    z-index: 250;
+}
+
 .mizan-modal-content {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    padding: 16px;
-    max-width: 560px;
     width: 100%;
-    text-align: center;
-    border-radius: var(--radius-lg);
+    max-width: 420px;
+    padding: 22px;
+    border-radius: 20px;
+    background: var(--kutu);
+    box-shadow: var(--golge);
 }
 
-.mizan-modal-content img {
-    max-width: 100%;
-    max-height: 70vh;
-    display: block;
-    margin: 0 auto 12px;
-    border-radius: var(--radius-sm);
+.mizan-modal-content h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -.018em;
 }
 
-.empty-state {
-    text-align: center;
-    padding: 38px 20px;
-    color: var(--text-muted);
-    font-size: 13.5px;
+.mizan-modal-content p {
+    margin: 0;
+    color: var(--soluk);
 }
 
-.cmd-input-row kbd {
-    font-family: inherit;
-    font-size: 11px;
-    padding: 1px 6px;
-    background: var(--tint);
-    border: 1px solid var(--border-hairline);
-    color: var(--text-muted);
-    border-radius: 5px;
+.modal-dugmeler {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.shortcut-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 44px;
+    border-top: 1px solid var(--cizgi);
+}
+
+.shortcut-row:first-of-type {
+    border-top: 0;
+}
+
+kbd {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--dolgu);
+    font: inherit;
+    font-size: 14px;
+    color: var(--soluk);
 }
 
 /* ==================== ODAK PANELİ ==================== */
@@ -190,8 +137,13 @@
     margin-bottom: 6px;
 }
 
-.focus-sub-controls .mizan-input {
+.focus-sub-controls input {
     width: 96px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--cizgi);
+    border-radius: 10px;
+    background: var(--zemin);
 }
 
 .focus-actions .dugme,
@@ -291,9 +243,9 @@
 
 .cmd-footer {
     padding: 10px 16px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--cizgi);
     font-size: 14px;
-    color: var(--soft);
+    color: var(--soluk);
 }
 
 /* ==================== BİLDİRİMLER ==================== */
@@ -319,14 +271,14 @@
 
 .notif-item small {
     font-size: 14px;
-    color: var(--soft);
+    color: var(--soluk);
 }
 
-/* ==================== V4: ZEN FULLSCREEN FOCUS OVERLAY ==================== */
+/* ==================== TAM EKRAN ODAK ==================== */
 .zen-overlay {
     position: fixed;
     inset: 0;
-    background: var(--bg-main);
+    background: var(--zemin);
     z-index: 200;
     display: none;
     align-items: center;
@@ -352,7 +304,6 @@
 .zen-task-title {
     font-size: 20px;
     font-weight: 500;
-    color: var(--text-primary);
     margin-bottom: 18px;
 }
 
@@ -414,37 +365,6 @@
     font-weight: 600;
     opacity: .8;
     cursor: pointer;
-}
-
-.shortcuts-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.shortcut-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 13.5px;
-    color: var(--text-secondary);
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--border-hairline);
-}
-
-.shortcut-row:last-child {
-    border-bottom: none;
-    padding-bottom: 0;
-}
-
-.shortcut-row kbd {
-    font-family: inherit;
-    font-size: 11.5px;
-    padding: 2px 8px;
-    background: var(--bg-input);
-    border: 1px solid var(--border-strong);
-    color: var(--text-primary);
-    border-radius: 6px;
 }
 
 .mizan-spinner {
