@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
 using Mizan.Services;
 
 namespace Mizan.Tests;
@@ -30,6 +31,25 @@ public class YerelAsistanTestleri
     {
         var islem = Assert.Single(await OkuAsync(mesaj));
         Assert.Equal(((decimal)tutar, baslik, "Harcama"), (islem.Tutar, islem.Baslik, islem.Tur));
+    }
+
+    [Theory]
+    [InlineData("bugün ne işim var", "GorevListe")]
+    [InlineData("yarın toplantı var mı", "GorevListe")]
+    [InlineData("alışkanlıklarım nasıl", "AliskanlikDurum")]
+    [InlineData("Bu ay ne kadar harcadım?", "HarcamaToplam")]
+    [InlineData("yarın annemi ara", null)]
+    [InlineData("bugün nane al", null)]
+    [InlineData("yarın ne alacağımı yazmamı hatırlat", null)]
+    public async Task Soru_yeni_is_sanilmaz(string mesaj, string? sorguTipi)
+    {
+        CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+        using var app = new MizanUygulamasi();
+        var (_, id) = await app.KullaniciAcAsync("ali");
+        using var kapsam = app.Services.CreateScope();
+        var yanit = await kapsam.ServiceProvider.GetRequiredService<YerelAsistanService>().MesajAnalizEtAsync(mesaj, id);
+        Assert.Equal(sorguTipi, yanit.SorguParam?.SorguTipi);
+        Assert.Equal(sorguTipi == null ? 1 : 0, yanit.Islemler.Count);
     }
 
     [Fact]

@@ -29,6 +29,21 @@ public sealed class GorevTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Adim_eklenince_sayi_dogru_doner()
+    {
+        var (t, id) = await _app.KullaniciAcAsync("ali");
+        var gorev = Is("Rapor", 0, id);
+        _app.Db(d => { d.Gorevler.Add(gorev); return d.SaveChanges(); });
+        var jeton = await t.JetonAsync("/Gorev");
+
+        for (var i = 1; i <= 2; i++)
+        {
+            var yanit = await t.AjaxAsync("/Gorev/AltGorevEkle", jeton, new { gorevId = gorev.Id, baslik = "Adım" });
+            Assert.Contains($"\"tamamlanan\":0,\"toplam\":{i}}}", await yanit.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
     public async Task Liste_acik_isleri_gosterir_bitenler_ayri_durur_arama_ikisini_de_bulur()
     {
         var (t, id) = await _app.KullaniciAcAsync("ali");

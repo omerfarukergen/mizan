@@ -280,7 +280,7 @@ namespace Mizan.Controllers
             _context.AltGorevler.Add(alt);
             await _context.SaveChangesAsync();
 
-            var toplam = gorev.AltGorevler.Count + 1;
+            var toplam = gorev.AltGorevler.Count; // yeni adım kaydedilirken listeye girdi
             var tamamlanan = gorev.AltGorevler.Count(a => a.TamamlandiMi);
 
             return Json(new { success = true, id = alt.Id, baslik = alt.Baslik, tamamlanan, toplam });

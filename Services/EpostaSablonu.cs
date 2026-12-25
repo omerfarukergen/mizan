@@ -59,7 +59,6 @@ namespace Mizan.Services
         {
             var sb = new StringBuilder($"<a href=\"{Kacis(h.Link)}\" style=\"color:#111;font-weight:600;text-decoration:none;\">{Kacis(h.Baslik)}</a>");
             if (RadarMetni.Ozet(h.Baslik, h.Ozet, h.Kaynak) is { } ozet) sb.Append($"<br>{Kacis(ozet)}");
-            if (!string.IsNullOrWhiteSpace(h.NedenOnemli)) sb.Append($"<br>{Kacis(h.NedenOnemli)}");
 
             var kunye = string.Join(", ", new[] { RadarMetni.Kaynak(h.Kaynak), h.YayinTarihi.ToString("d MMMM", Tr) }.Where(p => p != null));
             sb.Append($"<br><span style=\"font-size:13px;{Soluk}\">{Kacis(kunye)}</span>");
@@ -70,10 +69,8 @@ namespace Mizan.Services
 
         private static string Kutu(IEnumerable<string> satirlar)
         {
-            var sb = new StringBuilder();
-            foreach (var satir in satirlar)
-                sb.Append($"<div style=\"padding:13px 16px;{(sb.Length > 0 ? "border-top:1px solid #e2e2e8;" : "")}\">{satir}</div>\n");
-            return sb.Length == 0 ? "" : $"<div style=\"background:#fff;border-radius:14px;\">\n{sb}</div>\n";
+            var ic = string.Join("", satirlar.Select((s, i) => $"<div style=\"padding:13px 16px;{(i > 0 ? "border-top:1px solid #e2e2e8;" : "")}\">{s}</div>\n"));
+            return ic.Length == 0 ? "" : $"<div style=\"background:#fff;border-radius:14px;\">\n{ic}</div>\n";
         }
 
         private static string Kacis(string? metin) => WebUtility.HtmlEncode(metin ?? "");

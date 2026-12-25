@@ -269,18 +269,19 @@ namespace Mizan.Services
             return yanit;
         }
 
+        private static readonly Regex SoruRegex = new(@"\?|(?<!\p{L})(?:ne|nasıl|hangi|var\s+mı)(?!\p{L})", RegexOptions.Compiled);
+
         private static AsistanSorguParamDto? SorguNiyetiCozumle(string orijinal, string kucuk)
         {
             // Yeni tutar girişi varsa ("150 TL", "200 lira") kayıt ekleme niyetidir
             if (HarcamaRegex.IsMatch(orijinal)) return null;
 
-            bool soruIsareti = orijinal.Contains('?');
+            bool soruMu = SoruRegex.IsMatch(kucuk);
             bool sorguKalibi =
-                soruIsareti ||
+                soruMu ||
                 kucuk.Contains("ne kadar") ||
                 kucuk.Contains("kaç ") || kucuk.Contains("kac ") ||
-                kucuk.Contains("neler") || kucuk.Contains("ne var") ||
-                kucuk.Contains("nedir") || kucuk.Contains(" ne") && (kucuk.EndsWith(" ne") || kucuk.Contains(" ne?")) ||
+                kucuk.Contains("neler") || kucuk.Contains("nedir") ||
                 kucuk.Contains("göster") || kucuk.Contains("goster") ||
                 kucuk.Contains("listele") || kucuk.Contains("özeti") || kucuk.Contains("ozeti") ||
                 kucuk.Contains("durumum") || kucuk.Contains("bakiyem") ||
@@ -376,6 +377,11 @@ namespace Mizan.Services
                     anahtar = "market";
                 else if (kucuk.Contains("kira"))
                     anahtar = "kira";
+            }
+            else if (soruMu && (bas != null || Regex.IsMatch(kucuk, @"(?<!\p{L})iş(?:im|ler|lerim)?(?!\p{L})")))
+            {
+                // "bugün ne işim var", "yarın toplantı var mı"
+                tip = "GorevListe";
             }
             else
             {

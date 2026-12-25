@@ -152,6 +152,7 @@ public sealed class RadarTestleri : IDisposable
         Assert.Contains("Sertifika ve eğitim</h2>", html);
         Assert.Contains(">ornek.com", html);
         Assert.Contains("Son başvuru", html);
+        Assert.DoesNotContain("border-top", html); // tek haberli kutuda ayraç olmaz
     }
 
     [Fact]

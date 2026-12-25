@@ -150,11 +150,12 @@ public partial class Tarayici(HttpClient istemci)
         return await istemci.PostAsync(aksiyon, icerik);
     }
 
-    public async Task<HttpResponseMessage> AjaxAsync(string yol, string? jeton = null)
+    public async Task<HttpResponseMessage> AjaxAsync(string yol, string? jeton = null, object? govde = null)
     {
         var istek = new HttpRequestMessage(HttpMethod.Post, yol);
         istek.Headers.Add("Accept", "application/json");
         if (jeton != null) istek.Headers.Add("RequestVerificationToken", jeton);
+        if (govde != null) istek.Content = System.Net.Http.Json.JsonContent.Create(govde);
         return await istemci.SendAsync(istek);
     }
 
