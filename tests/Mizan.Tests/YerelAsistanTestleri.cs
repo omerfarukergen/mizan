@@ -52,6 +52,25 @@ public class YerelAsistanTestleri
         Assert.Equal(sorguTipi == null ? 1 : 0, yanit.Islemler.Count);
     }
 
+    [Theory]
+    [InlineData("bugün ne işim var", "Geciken,Bugünkü,Biten")]
+    [InlineData("yarın ne işim var", "Yarınki")]
+    public async Task Gecikmis_acik_is_bugunun_isleri_arasinda_sayilir(string mesaj, string beklenen)
+    {
+        CultureInfo.CurrentCulture = new CultureInfo("tr-TR");
+        using var app = new MizanUygulamasi();
+        var (_, id) = await app.KullaniciAcAsync("ali");
+        app.Db(d =>
+        {
+            Models.Gorev Is(string ad, int gun, bool bitti = false) => new() { Baslik = ad, SonTarih = DateTime.Today.AddDays(gun), TamamlandiMi = bitti, KullaniciId = id };
+            d.Gorevler.AddRange(Is("Geciken", -3), Is("Eski biten", -3, true), Is("Bugünkü", 0), Is("Biten", 0, true), Is("Yarınki", 1));
+            return d.SaveChanges();
+        });
+        using var kapsam = app.Services.CreateScope();
+        var yanit = await kapsam.ServiceProvider.GetRequiredService<YerelAsistanService>().MesajAnalizEtAsync(mesaj, id);
+        Assert.Equal(beklenen, string.Join(",", yanit.SorguYanit!.Ogeler.Select(o => o.Baslik)));
+    }
+
     [Fact]
     public async Task Virgulle_ayrilan_kayitlar_ayri_okunur()
     {

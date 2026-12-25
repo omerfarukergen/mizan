@@ -193,14 +193,18 @@ namespace Mizan.Services
                 .Include(g => g.Kategori)
                 .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1);
 
-            string donemEtiket = "Bekleyen Görevler";
+            var bugun = DateTime.Today;
+            string donemEtiket = "Açık işler";
             bool tarihFiltresiVar = !string.IsNullOrWhiteSpace(param.TarihBaslangic) || !string.IsNullOrWhiteSpace(param.TarihBitis);
 
             if (tarihFiltresiVar)
             {
                 var (baslangic, bitis, etiket) = TarihAraligiCozumle(param, varsayilanAyBasi: false);
                 var bitisExclusive = bitis.AddDays(1);
-                sorgu = sorgu.Where(g => g.SonTarih != null && g.SonTarih >= baslangic && g.SonTarih < bitisExclusive);
+                // Gecikmiş açık işler bugünün de işidir
+                var gecikenler = baslangic <= bugun && bitis >= bugun;
+                sorgu = sorgu.Where(g => g.SonTarih != null && g.SonTarih < bitisExclusive &&
+                    (g.SonTarih >= baslangic || (gecikenler && !g.TamamlandiMi)));
                 donemEtiket = etiket;
             }
             else
@@ -226,17 +230,17 @@ namespace Mizan.Services
                 .Take(8)
                 .ToListAsync(cancellationToken);
 
-            var bekleyenSayisi = gorevler.Count(g => !g.TamamlandiMi);
+            var geciken = gorevler.Count(g => !g.TamamlandiMi && g.SonTarih < bugun);
             var ozet = gorevler.Count > 0
-                ? $"{donemEtiket} kapsamında {gorevler.Count} görev bulundu ({bekleyenSayisi} aktif)."
-                : $"{donemEtiket} için kayıtlı görevin bulunmuyor.";
+                ? $"{donemEtiket}: {gorevler.Count} iş{(geciken > 0 ? $", {geciken} tanesi gecikti" : "")}."
+                : $"{donemEtiket}: iş yok.";
 
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "GorevListe",
                 Baslik = $"Görevler, {donemEtiket}",
                 OzetMetin = ozet,
-                AnaDeger = $"{gorevler.Count} görev",
+                AnaDeger = $"{gorevler.Count} iş",
                 IlgiliSayfaUrl = "/Gorev/Index",
                 IlgiliSayfaMetni = "Görevlere git",
                 Ogeler = gorevler.Select(g =>
