@@ -1,0 +1,46 @@
+@model IEnumerable<HaftaOgesi>
+@using Mizan.Services
+@{
+    var pb = ViewData["ParaBirimi"] as string ?? "₺";
+    var tarihli = ViewData["Tarihli"] is true;
+    string Zaman(DateTime gun) => (gun - DateTime.Today).Days is var n && n == 1 ? "Yarın" : $"{n} gün kaldı";
+}
+@foreach (var k in Model)
+{
+    var (simge, renk, ad) = k.Tur switch
+    {
+        OgeTuru.Gelir => ("gelir", "yesil", "Gelir"),
+        OgeTuru.SabitOdeme => ("yinele", "lacivert", "Sabit ödeme"),
+        OgeTuru.OnemliGun => ("yildiz", "turkuaz", "Önemli gün"),
+        OgeTuru.SonBasvuru => ("radar", "turkuaz", "Son başvuru"),
+        OgeTuru.Is => ("gorev", "turuncu", "İş"),
+        _ => ("para", "lacivert", "Gider")
+    };
+    var alt = tarihli ? Zaman(k.Tarih) : string.IsNullOrWhiteSpace(k.Aciklama) ? ad : k.Aciklama;
+    <li class="sat @(tarihli ? "tarihli" : "")">
+        @if (tarihli)
+        {
+            <span class="tar" title="@k.Tarih.ToString("d MMMM dddd", BicimHelper.Tr)"><i>@k.Tarih.ToString("MMM", BicimHelper.Tr)</i><b>@k.Tarih.Day</b></span>
+        }
+        else
+        {
+            <span class="sim" style="--r:var(--@renk)"><svg class="simge"><use href="#s-@simge" /></svg></span>
+        }
+        @if (k.Url != null)
+        {
+            <a class="m" href="@k.Url" target="@(k.Tur == OgeTuru.SonBasvuru ? "_blank" : null)" rel="@(k.Tur == OgeTuru.SonBasvuru ? "noopener noreferrer" : null)"><b>@k.Baslik</b><small>@alt</small></a>
+        }
+        else
+        {
+            <span class="m"><b>@k.Baslik</b><small>@alt</small></span>
+        }
+        @if (k.Tutar is { } tutar)
+        {
+            <span class="mizan-money son @(tutar > 0 ? "arti" : "")">@BicimHelper.IsaretliPara(tutar, pb)</span>
+        }
+        @if (k.OnemliGunId is { } gunId)
+        {
+            <button type="button" class="kaldir" data-onemli-sil="@gunId" aria-label="@k.Baslik, kaldır">Kaldır</button>
+        }
+    </li>
+}

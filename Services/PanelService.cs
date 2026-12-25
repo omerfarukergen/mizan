@@ -11,210 +11,28 @@ namespace Mizan.Services
     {
         private readonly MizanDbContext _context;
         private readonly IAsistanService _asistanService;
-        private readonly ITekrarEdenIslemService _tekrarService;
 
-        public PanelService(
-            MizanDbContext context,
-            IAsistanService asistanService,
-            ITekrarEdenIslemService tekrarService)
+        public PanelService(MizanDbContext context, IAsistanService asistanService)
         {
             _context = context;
             _asistanService = asistanService;
-            _tekrarService = tekrarService;
-        }
-
-        public async Task<AjandaIndexViewModel> PanelVerisiGetirAsync(
-            int kullaniciId,
-            string? fallbackAdSoyad,
-            CancellationToken cancellationToken = default)
-        {
-            await _tekrarService.GünüGelenleriIsleAsync(kullaniciId, cancellationToken);
-
-            var kullanici = await _context.Kullanicilar
-                .AsNoTracking()
-                .FirstOrDefaultAsync(k => k.Id == kullaniciId, cancellationToken);
-            var paraBirimi = string.IsNullOrWhiteSpace(kullanici?.ParaBirimi) ? "₺" : kullanici!.ParaBirimi;
-
-            var simdi = DateTime.Now;
-            var bugun = DateTime.Today;
-            var yarin = bugun.AddDays(1);
-            var ayBasi = new DateTime(simdi.Year, simdi.Month, 1);
-            var sonrakiAyBasi = ayBasi.AddMonths(1);
-
-            var selamlama = simdi.Hour switch
-            {
-                >= 5 and < 12 => "Günaydın",
-                >= 12 and < 18 => "İyi günler",
-                _ => "İyi akşamlar"
-            };
-
-            var onemliGunler = await _context.OnemliGunler
-                .AsNoTracking()
-                .Where(o => o.KullaniciId == kullaniciId && o.Durum == 1 && o.HedefTarih >= bugun)
-                .OrderByDescending(o => o.SabitlendiMi)
-                .ThenBy(o => o.HedefTarih)
-                .Take(6)
-                .ToListAsync(cancellationToken);
-
-            var bugununKapanisi = await _context.GunSonuOzetleri
-                .AsNoTracking()
-                .FirstOrDefaultAsync(g => g.KullaniciId == kullaniciId && g.Tarih == bugun, cancellationToken);
-
-            var yerImleri = await _context.YerImleri
-                .AsNoTracking()
-                .Where(y => y.KullaniciId == kullaniciId && y.Durum == 1)
-                .OrderBy(y => y.Sira)
-                .ThenBy(y => y.Id)
-                .ToListAsync(cancellationToken);
-
-            var aliskanliklar = await _context.Aliskanliklar
-                .AsNoTracking()
-                .Include(a => a.Kayitlar)
-                .Where(a => a.KullaniciId == kullaniciId && a.Durum == 1)
-                .OrderBy(a => a.Id)
-                .ToListAsync(cancellationToken);
-
-            var bugununAliskanliklari = aliskanliklar.Select(a =>
-            {
-                var tamamlananGunler = a.Kayitlar
-                    .Where(k => k.TamamlandiMi)
-                    .Select(k => k.Tarih.Date)
-                    .ToHashSet();
-
-                return new AliskanlikBugunDto
-                {
-                    Id = a.Id,
-                    Ad = a.Ad,
-                    Ikon = a.Ikon,
-                    BugunTamamlandi = tamamlananGunler.Contains(bugun),
-                    GuncelSeri = AliskanlikController.SeriHesapla(tamamlananGunler, bugun)
-                };
-            }).ToList();
-
-            var sabitNotlar = await _context.Notlar
-                .AsNoTracking()
-                .Include(n => n.Kategori)
-                .Where(n => n.KullaniciId == kullaniciId && n.Durum == 1)
-                .OrderByDescending(n => n.SabitlendiMi)
-                .ThenByDescending(n => n.GuncellemeTarihi)
-                .Take(3)
-                .ToListAsync(cancellationToken);
-
-            var bugunkuGorevler = await _context.Gorevler
-                .AsNoTracking()
-                .Include(g => g.Kategori)
-                .Include(g => g.NotKaydi)
-                .Include(g => g.AltGorevler)
-                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1)
-                .OrderBy(g => g.TamamlandiMi)
-                .ThenBy(g => g.SonTarih ?? DateTime.MaxValue)
-                .Take(8)
-                .ToListAsync(cancellationToken);
-
-            var bugunTumGorevler = await _context.Gorevler
-                .AsNoTracking()
-                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && (g.SonTarih == null || g.SonTarih <= yarin))
-                .Select(g => g.TamamlandiMi)
-                .ToListAsync(cancellationToken);
-
-            var bekleyenGorevSayisi = await _context.Gorevler
-                .AsNoTracking()
-                .CountAsync(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi, cancellationToken);
-
-            var sonHarcamalar = await _context.Harcamalar
-                .AsNoTracking()
-                .Include(h => h.Kategori)
-                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1)
-                .OrderByDescending(h => h.Tarih)
-                .ThenByDescending(h => h.Id)
-                .Take(5)
-                .ToListAsync(cancellationToken);
-
-            var buAyFinans = await _context.Harcamalar
-                .AsNoTracking()
-                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.Tarih >= ayBasi && h.Tarih < sonrakiAyBasi)
-                .Select(h => new { h.IslemTuru, h.Tutar })
-                .ToListAsync(cancellationToken);
-
-            var buAyGelir = buAyFinans.Where(x => x.IslemTuru == "Gelir").Sum(x => x.Tutar);
-            var buAyGider = buAyFinans.Where(x => x.IslemTuru != "Gelir").Sum(x => x.Tutar);
-
-            var tekrarEdenler = await _context.TekrarEdenIslemler
-                .AsNoTracking()
-                .Include(t => t.Kategori)
-                .Where(t => t.KullaniciId == kullaniciId && t.Durum == 1 && t.AktifMi)
-                .ToListAsync(cancellationToken);
-
-            var yaklasanSabitler = tekrarEdenler
-                .Select(t =>
-                {
-                    var sonraki = _tekrarService.SonrakiTarihiHesapla(t, bugun);
-                    return new TekrarEdenIslemKartDto
-                    {
-                        Islem = t,
-                        SonrakiTarih = sonraki,
-                        KalanGun = Math.Max(0, (sonraki - bugun).Days)
-                    };
-                })
-                .OrderBy(x => x.KalanGun)
-                .Take(4)
-                .ToList();
-
-            decimal sabitGelir = tekrarEdenler
-                .Where(t => t.IslemTuru == "Gelir")
-                .Sum(t => t.Periyot == "Haftalik" ? t.Tutar * 4m : t.Periyot == "Yillik" ? t.Tutar / 12m : t.Tutar);
-            decimal sabitGider = tekrarEdenler
-                .Where(t => t.IslemTuru != "Gelir")
-                .Sum(t => t.Periyot == "Haftalik" ? t.Tutar * 4m : t.Periyot == "Yillik" ? t.Tutar / 12m : t.Tutar);
-
-            var bugunkuOdakDakika = await _context.OdakOturumlari
-                .AsNoTracking()
-                .Where(o => o.KullaniciId == kullaniciId && o.BaslangicZamani >= bugun && o.BaslangicZamani < yarin)
-                .SumAsync(o => (int?)o.SureDakika, cancellationToken) ?? 0;
-
-            var radarOneCikanlar = await _context.RadarOgeleri
-                .AsNoTracking()
-                .Where(r => r.KullaniciId == kullaniciId && !r.OkunduMu)
-                .OrderByDescending(r => r.OnemPuani)
-                .ThenByDescending(r => r.YayinTarihi)
-                .Take(3)
-                .ToListAsync(cancellationToken);
-
-            return new AjandaIndexViewModel
-            {
-                Bugun = bugun,
-                Selamlama = selamlama,
-                KullaniciAdSoyad = kullanici?.AdSoyad ?? fallbackAdSoyad ?? "Kullanıcı",
-                ParaBirimi = paraBirimi,
-                BekleyenGorevSayisi = bekleyenGorevSayisi,
-                BugunToplamGorev = bugunTumGorevler.Count,
-                BugunTamamlananGorev = bugunTumGorevler.Count(t => t),
-                BuAyGelir = buAyGelir,
-                BuAyGider = buAyGider,
-                AylikToplamHarcama = buAyGider,
-                SabitKalanButce = sabitGelir - sabitGider,
-                BugunkuOdakDakika = bugunkuOdakDakika,
-                EnYuksekAliskanlikSerisi = bugununAliskanliklari.Any() ? bugununAliskanliklari.Max(a => a.GuncelSeri) : 0,
-                BugunTamamlananAliskanlik = bugununAliskanliklari.Count(a => a.BugunTamamlandi),
-                ToplamAliskanlik = bugununAliskanliklari.Count,
-                BugununAliskanliklari = bugununAliskanliklari,
-                OnemliGunler = onemliGunler,
-                YerImleri = yerImleri,
-                YaklasanSabitler = yaklasanSabitler,
-                BugununKapanisi = bugununKapanisi,
-                SabitNotlar = sabitNotlar,
-                BugunkuGorevler = bugunkuGorevler,
-                SonHarcamalar = sonHarcamalar,
-                RadarOneCikanlar = radarOneCikanlar
-            };
         }
 
         public async Task<object> HizliAraAsync(int kullaniciId, string? q, CancellationToken cancellationToken = default)
         {
             var aranan = (q ?? string.Empty).Trim();
-            if (string.IsNullOrWhiteSpace(aranan))
+
+            var linkler = await _context.YerImleri
+                .AsNoTracking()
+                .Where(y => y.KullaniciId == kullaniciId && y.Durum == 1 && (aranan == "" || y.Baslik.Contains(aranan) || y.Url.Contains(aranan)))
+                .OrderBy(y => y.Sira)
+                .Take(8)
+                .Select(y => new { id = y.Id, baslik = y.Baslik, url = y.Url, altBilgi = "" })
+                .ToListAsync(cancellationToken);
+
+            if (aranan.Length == 0)
             {
-                return new { notlar = Array.Empty<object>(), gorevler = Array.Empty<object>(), harcamalar = Array.Empty<object>() };
+                return new { notlar = Array.Empty<object>(), gorevler = Array.Empty<object>(), harcamalar = Array.Empty<object>(), linkler };
             }
 
             var notlar = await _context.Notlar
@@ -232,7 +50,7 @@ namespace Mizan.Services
                     (g.Baslik.Contains(aranan) || (g.Aciklama != null && g.Aciklama.Contains(aranan))))
                 .OrderBy(g => g.TamamlandiMi)
                 .Take(5)
-                .Select(g => new { id = g.Id, baslik = g.Baslik, url = $"/Gorev/Duzenle/{g.Id}", altBilgi = g.TamamlandiMi ? "Görev · Tamamlandı" : "Görev · Aktif" })
+                .Select(g => new { id = g.Id, baslik = g.Baslik, url = $"/Gorev/Duzenle/{g.Id}", altBilgi = g.TamamlandiMi ? "Bitti" : "Görev" })
                 .ToListAsync(cancellationToken);
 
             var harcamalar = await _context.Harcamalar
@@ -243,32 +61,12 @@ namespace Mizan.Services
                 .Select(h => new { id = h.Id, baslik = h.Baslik, url = $"/Harcama/Duzenle/{h.Id}", altBilgi = $"{h.Tutar:N2}" })
                 .ToListAsync(cancellationToken);
 
-            return new { notlar, gorevler, harcamalar };
+            return new { notlar, gorevler, harcamalar, linkler };
         }
 
         public async Task<object> AsistanaSorAsync(int kullaniciId, string mesaj, CancellationToken cancellationToken = default)
         {
-            var mesajMetni = mesaj.Trim();
-
-            _context.AjandaMesajlari.Add(new AjandaMesaji
-            {
-                Icerik = mesajMetni,
-                Gonderen = "Kullanici",
-                Tarih = DateTime.Now,
-                KullaniciId = kullaniciId
-            });
-
-            var yanit = await _asistanService.MesajAnalizEtAsync(mesajMetni, kullaniciId, cancellationToken);
-
-            _context.AjandaMesajlari.Add(new AjandaMesaji
-            {
-                Icerik = yanit.YanitMetni,
-                Gonderen = "Asistan",
-                Tarih = DateTime.Now.AddMilliseconds(50),
-                KullaniciId = kullaniciId
-            });
-
-            await _context.SaveChangesAsync(cancellationToken);
+            var yanit = await _asistanService.MesajAnalizEtAsync(mesaj.Trim(), kullaniciId, cancellationToken);
 
             return new
             {
@@ -278,9 +76,7 @@ namespace Mizan.Services
                 kaynak = yanit.Kaynak,
                 fallbackNedeni = yanit.FallbackNedeni,
                 sorguYanit = yanit.SorguYanit,
-                islemler = yanit.Islemler,
-                onerilenHarcamalar = yanit.OnerilenHarcamalar,
-                onerilenGorevler = yanit.OnerilenGorevler
+                islemler = yanit.Islemler
             };
         }
 
@@ -365,8 +161,6 @@ namespace Mizan.Services
                         _context.Harcamalar.Add(harcama);
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        var netBakiye = await BuAyNetBakiyeHesaplaAsync(kullaniciId, cancellationToken);
-
                         return new
                         {
                             success = true,
@@ -378,7 +172,6 @@ namespace Mizan.Services
                             ikon,
                             tarih = harcama.Tarih.ToString("dd MMM"),
                             kategoriAdi = kategori?.KategoriAdi ?? islemTuru,
-                            netBakiye,
                             message = request.TekrarEdenMi == true
                                 ? $"Tekrar eden {(islemTuru == "Gelir" ? "gelir" : "gider")} eklendi."
                                 : $"{(islemTuru == "Gelir" ? "Gelir" : "Gider")} kaydedildi."
@@ -447,9 +240,6 @@ namespace Mizan.Services
                         _context.Gorevler.Add(gorev);
                         await _context.SaveChangesAsync(cancellationToken);
 
-                        var bekleyenSayisi = await _context.Gorevler.AsNoTracking()
-                            .CountAsync(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi, cancellationToken);
-
                         var kullaniciEmail = await _context.Kullanicilar.AsNoTracking()
                             .Where(k => k.Id == kullaniciId)
                             .Select(k => k.Email)
@@ -480,7 +270,6 @@ namespace Mizan.Services
                             oncelik = gorev.Oncelik,
                             sonTarih = gorev.SonTarih?.ToString("dd MMM", trCulture) ?? "",
                             hatirlatmaMetni = gorev.HatirlatmaZamani?.ToString("dd MMM HH:mm", trCulture) ?? "",
-                            bekleyenSayisi,
                             warning,
                             message = mesaj
                         };
@@ -517,9 +306,6 @@ namespace Mizan.Services
                         var aliskanlik = new Aliskanlik
                         {
                             Ad = baslik,
-                            Ikon = string.IsNullOrWhiteSpace(request.Ikon) ? "✦" : request.Ikon.Trim(),
-                            HedefGunSayisi = 21,
-                            Durum = 1,
                             KullaniciId = kullaniciId
                         };
                         _context.Aliskanliklar.Add(aliskanlik);
@@ -549,112 +335,13 @@ namespace Mizan.Services
             }
         }
 
-        public async Task<object> HizliHarcamaKaydetAsync(
-            int kullaniciId,
-            HizliHarcamaRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            var islemTuru = request.IslemTuru == "Gelir" ? "Gelir" : "Gider";
-            var kategoriTuru = islemTuru == "Gelir" ? "Gelir" : "Harcama";
-
-            Kategori? secilenKategori = null;
-            if (!string.IsNullOrWhiteSpace(request.TahminiKategori))
-            {
-                secilenKategori = await _context.Kategoriler
-                    .FirstOrDefaultAsync(k => k.Tur == kategoriTuru && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId) && k.KategoriAdi == request.TahminiKategori, cancellationToken);
-            }
-            secilenKategori ??= await _context.Kategoriler
-                .FirstOrDefaultAsync(k => k.Tur == kategoriTuru && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId), cancellationToken);
-
-            var harcama = new Harcama
-            {
-                Baslik = request.Baslik.Trim(),
-                Tutar = request.Tutar,
-                IslemTuru = islemTuru,
-                Ikon = IkonEslestirmeHelper.EslestirVeyaVarsayilan(null, request.Baslik, secilenKategori?.Ikon),
-                Tarih = request.Tarih ?? DateTime.Today,
-                KategoriId = secilenKategori?.Id,
-                KullaniciId = kullaniciId,
-                Durum = 1
-            };
-
-            _context.Harcamalar.Add(harcama);
-            await _context.SaveChangesAsync(cancellationToken);
-
-            var netBakiye = await BuAyNetBakiyeHesaplaAsync(kullaniciId, cancellationToken);
-
-            return new
-            {
-                success = true,
-                id = harcama.Id,
-                baslik = harcama.Baslik,
-                tutar = harcama.Tutar,
-                islemTuru = harcama.IslemTuru,
-                ikon = harcama.Ikon,
-                tarih = harcama.Tarih.ToString("dd MMM"),
-                kategoriAdi = secilenKategori?.KategoriAdi ?? "Genel",
-                netBakiye
-            };
-        }
-
-        public async Task<object> HizliGorevKaydetAsync(
-            int kullaniciId,
-            HizliGorevRequest request,
-            CancellationToken cancellationToken = default)
-        {
-            var varsayilanKategori = await _context.Kategoriler
-                .FirstOrDefaultAsync(k => k.Tur == "Gorev" && k.Durum == 1 && (k.KullaniciId == null || k.KullaniciId == kullaniciId), cancellationToken);
-
-            var gorev = new Gorev
-            {
-                Baslik = request.Baslik.Trim(),
-                SonTarih = request.TahminiSonTarih ?? DateTime.Today,
-                Oncelik = string.IsNullOrWhiteSpace(request.Oncelik) ? "Orta" : request.Oncelik,
-                TamamlandiMi = false,
-                Durum = 1,
-                KategoriId = varsayilanKategori?.Id,
-                KullaniciId = kullaniciId
-            };
-
-            _context.Gorevler.Add(gorev);
-            await _context.SaveChangesAsync(cancellationToken);
-
-            var bekleyenSayisi = await _context.Gorevler
-                .AsNoTracking()
-                .CountAsync(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi, cancellationToken);
-
-            return new
-            {
-                success = true,
-                id = gorev.Id,
-                baslik = gorev.Baslik,
-                oncelik = gorev.Oncelik,
-                sonTarih = gorev.SonTarih?.ToString("dd MMM") ?? "",
-                bekleyenSayisi
-            };
-        }
-
         public async Task<object> GunuKapatAsync(
             int kullaniciId,
             GunuKapatRequest request,
             CancellationToken cancellationToken = default)
         {
             var bugun = DateTime.Today;
-            var yarin = bugun.AddDays(1);
-            int ertelenenSayi = 0;
-
-            if (request.YarinaAktar)
-            {
-                var tamamlanmayanlar = await _context.Gorevler
-                    .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi && g.SonTarih != null && g.SonTarih.Value.Date <= bugun)
-                    .ToListAsync(cancellationToken);
-
-                foreach (var g in tamamlanmayanlar)
-                {
-                    g.SonTarih = yarin;
-                    ertelenenSayi++;
-                }
-            }
+            var ertelenenSayi = request.YarinaAktar ? await YarinaTasiAsync(kullaniciId, bugun.AddDays(1), cancellationToken) : 0;
 
             var mod = request.Mod is "Verimli" or "Sakin" or "Yorgun" or "Daginik" ? request.Mod : "Sakin";
             var mevcut = await _context.GunSonuOzetleri
@@ -681,10 +368,28 @@ namespace Mizan.Services
             await _context.SaveChangesAsync(cancellationToken);
 
             var kapanisMesaji = ertelenenSayi > 0
-                ? $"Günü kapattın. {ertelenenSayi} görev yarına aktarıldı — şimdi zihnini dinlendirebilirsin."
-                : "Günü kapattın. Bugün elinden geleni yaptın — şimdi dinlenme zamanı.";
+                ? $"Gün kapandı, {ertelenenSayi} iş yarına taşındı."
+                : "Gün kapandı.";
 
             return new { success = true, mesaj = kapanisMesaji, ertelenenSayi, mod };
+        }
+
+        public async Task<int> GecikenleriTasiAsync(int kullaniciId, CancellationToken cancellationToken = default)
+        {
+            var sayi = await YarinaTasiAsync(kullaniciId, DateTime.Today, cancellationToken);
+            await _context.SaveChangesAsync(cancellationToken);
+            return sayi;
+        }
+
+        /// <summary>Son tarihi verilen günden önce olan açık işleri yarına alır; kaydetmek çağırana kalır.</summary>
+        private async Task<int> YarinaTasiAsync(int kullaniciId, DateTime once, CancellationToken cancellationToken)
+        {
+            var isler = await _context.Gorevler
+                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 && !g.TamamlandiMi && g.SonTarih < once)
+                .ToListAsync(cancellationToken);
+
+            isler.ForEach(g => g.SonTarih = DateTime.Today.AddDays(1));
+            return isler.Count;
         }
 
         public async Task<object> OnemliGunEkleAsync(
@@ -726,21 +431,6 @@ namespace Mizan.Services
             gun.Durum = 0;
             await _context.SaveChangesAsync(cancellationToken);
             return true;
-        }
-
-        private async Task<decimal> BuAyNetBakiyeHesaplaAsync(int kullaniciId, CancellationToken cancellationToken)
-        {
-            var simdi = DateTime.Now;
-            var ayBasi = new DateTime(simdi.Year, simdi.Month, 1);
-            var sonrakiAy = ayBasi.AddMonths(1);
-
-            var buAy = await _context.Harcamalar.AsNoTracking()
-                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.Tarih >= ayBasi && h.Tarih < sonrakiAy)
-                .Select(h => new { h.IslemTuru, h.Tutar })
-                .ToListAsync(cancellationToken);
-
-            return buAy.Where(x => x.IslemTuru == "Gelir").Sum(x => x.Tutar)
-                 - buAy.Where(x => x.IslemTuru != "Gelir").Sum(x => x.Tutar);
         }
     }
 }

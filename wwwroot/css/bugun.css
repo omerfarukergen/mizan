@@ -1,0 +1,153 @@
+/* Bugün: gün şeridi, ekleme satırı, solda seçilen gün, sağda para ve yaklaşanlar */
+
+.gun-bas { margin-bottom: 16px; }
+
+.gun-bas h1::first-letter { text-transform: uppercase; }
+
+/* ---------- Gün şeridi ---------- */
+.serit {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    margin-bottom: 14px;
+    padding: 10px 8px 8px;
+    border-radius: 16px;
+    background: var(--kutu);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+
+.serit button { scroll-snap-align: start; }
+
+/* ---------- Alışkanlık halkaları ---------- */
+.halkalar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 14px 0;
+    padding: 16px 8px 14px;
+}
+
+.halkalar button {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 2px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    text-align: center;
+    cursor: pointer;
+}
+
+.halkalar b { font-weight: 500; font-size: 15px; line-height: 1.25; }
+.halkalar small { font-size: 14px; color: var(--soluk); }
+
+.halka { position: relative; width: 74px; margin-bottom: 5px; }
+.halka svg { display: block; transform: rotate(-90deg); }
+.halka circle { fill: none; stroke: var(--dolgu); stroke-width: 8; }
+
+.halka circle + circle {
+    stroke: var(--r);
+    stroke-linecap: round;
+    stroke-dasharray: var(--n) 7;
+}
+
+[style*="--n:0"] .halka circle + circle { stroke: none; }
+.halkalar button:hover .halka circle:first-child { stroke: var(--cizgi); }
+
+.halka span {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+/* ---------- Asistanın yanıtı ---------- */
+.yanit {
+    display: grid;
+    gap: 12px;
+    margin: -8px 0 22px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--kutu);
+}
+
+.yanit-bas { display: flex; gap: 16px; align-items: baseline; justify-content: space-between; }
+.yanit-bas p { font-weight: 500; }
+.yanit > small { color: var(--soluk); font-size: 14px; }
+.yanit > .dugme { justify-self: start; }
+.yanit > .bag { justify-self: start; padding: 4px 0; }
+.oneriler:empty { display: none; }
+
+.oneri {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 10px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--cizgi);
+}
+
+.oneri:last-child { padding-bottom: 0; }
+
+/* Birden çok öneri varken dolu düğme yalnız "hepsini ekle" olur */
+.oneriler:has(.oneri + .oneri) .dugme { background: var(--dolgu); color: var(--bag); }
+
+.oneri > p {
+    flex: 1 1 16ch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    font-weight: 500;
+}
+
+.oneri small,
+.liste small { display: block; font-size: 14px; font-weight: 400; color: var(--soluk); }
+.oneri label.genis { flex: 1 1 100%; }
+
+.liste li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 14px;
+    padding: 10px 0;
+    border-top: 1px solid var(--cizgi);
+}
+
+.liste a { color: var(--bag); }
+.liste b { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Önemli gün ekleme ---------- */
+.onemli-ekle { border-top: 1px solid var(--cizgi); }
+
+.onemli-ekle summary {
+    padding: 14px 16px;
+    color: var(--bag);
+    list-style: none;
+    cursor: pointer;
+}
+
+.onemli-ekle summary::-webkit-details-marker { display: none; }
+.onemli-ekle summary:focus-visible { outline-offset: -3px; }
+.onemli-ekle form { display: grid; gap: 12px; padding: 0 16px 16px; }
+
+/* ---------- Dar ekran ---------- */
+@media (max-width: 1100px) {
+    .serit { grid-auto-columns: calc(100% / 7); }
+}
+
+@media (max-width: 860px) {
+    /* Başlık sağ üstteki düğmelerle aynı satırda durur */
+    .gun-bas { margin-top: -54px; padding-right: 168px; }
+
+    /* Sayaç çalışırken düğmeler genişler, başlık altlarına iner */
+    body:has(.menu .calisiyor) .gun-bas { margin-top: 0; }
+}
+
+@media (max-width: 350px) {
+    .gun-bas { margin-top: 0; }
+}

@@ -144,8 +144,8 @@ public sealed class FinansTestleri : IDisposable
     {
         using var kapsam = _app.Services.CreateScope();
         var panel = await kapsam.ServiceProvider.GetRequiredService<IFinansService>()
-            .FinansPaneliGetirAsync(kullaniciId, "butce", null, null, null, null, null, 1);
-        return panel.KategoriButceleri.Single(k => k.KategoriId == kategoriId).AylikLimit;
+            .ButceAsync(kullaniciId);
+        return panel.Kategoriler.Single(k => k.Kategori.Id == kategoriId).Limit;
     }
 
     private static TekrarEdenIslem Kural(string periyot, int gun, DateTime? son, int kullaniciId, string baslik) => new()

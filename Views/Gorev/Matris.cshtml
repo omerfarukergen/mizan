@@ -1,0 +1,43 @@
+@model EisenhowerMatrisViewModel
+@{
+    ViewData["Title"] = "Önem tablosu";
+    var kutular = new[]
+    {
+        ("Hemen yap", "Önemli ve günü yakın, ya da günü gelmiş", Model.HemenYap),
+        ("Planla", "Önemli ama vakti var", Model.Planla),
+        ("Hızlıca hallet", "Önemi düşük, günü yakın", Model.HizlicaHallet),
+        ("Sonraya bırak", "Önemi düşük, acelesi yok", Model.Ertele)
+    };
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <h1>Önem tablosu</h1>
+        <a class="dugme dolu" asp-action="Olustur">Yeni görev</a>
+    </header>
+
+    <div class="dortlu">
+        @foreach (var (ad, aciklama, isler) in kutular)
+        {
+            <section>
+                <header><h2>@ad</h2><p class="soluk">@aciklama</p></header>
+                @if (isler.Count > 0)
+                {
+                    <ul class="kutu">
+                        @foreach (var g in isler)
+                        {
+                            @await Html.PartialAsync("_Is", g, new ViewDataDictionary(ViewData) { ["TarihYaz"] = true })
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="kutu bos">Burada iş yok.</p>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

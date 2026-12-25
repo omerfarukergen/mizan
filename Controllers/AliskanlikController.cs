@@ -1,10 +1,9 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
 using Mizan.Models;
 using Mizan.Models.ViewModels;
+using Mizan.Services;
 
 namespace Mizan.Controllers
 {
@@ -20,71 +19,38 @@ namespace Mizan.Controllers
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            var kullaniciId = AktifKullaniciId;
             var bugun = DateTime.Today;
-            var baslangic = bugun.AddDays(-13);
-
             var aliskanliklar = await _context.Aliskanliklar
-                .AsNoTracking()
-                .Include(a => a.Kayitlar)
-                .Where(a => a.KullaniciId == kullaniciId && a.Durum == 1)
+                .Where(a => a.KullaniciId == AktifKullaniciId && a.Durum == 1)
                 .OrderBy(a => a.Id)
+                .Select(a => new { a.Id, a.Ad, a.HedefGunSayisi, Gunler = a.Kayitlar.Where(k => k.TamamlandiMi).Select(k => k.Tarih).ToList() })
                 .ToListAsync();
 
-            var kartlar = aliskanliklar.Select(a =>
+            return View(new AliskanliklarViewModel
             {
-                var tamamlananGunler = a.Kayitlar
-                    .Where(k => k.TamamlandiMi)
-                    .Select(k => k.Tarih.Date)
-                    .ToHashSet();
-
-                var son14 = Enumerable.Range(0, 14)
-                    .Select(i =>
-                    {
-                        var gun = baslangic.AddDays(i);
-                        return new AliskanlikGunDurum
-                        {
-                            Tarih = gun,
-                            TamamlandiMi = tamamlananGunler.Contains(gun)
-                        };
-                    })
-                    .ToList();
-
-                return new AliskanlikKartViewModel
+                Bugun = bugun,
+                Kartlar = aliskanliklar.Select(a =>
                 {
-                    Aliskanlik = a,
-                    BugunTamamlandi = tamamlananGunler.Contains(bugun),
-                    GuncelSeri = SeriHesapla(tamamlananGunler, bugun),
-                    Son14Gun = son14
-                };
-            }).ToList();
-
-            return View(kartlar);
+                    var gunler = a.Gunler.Select(g => g.Date).ToHashSet();
+                    return new AliskanlikKarti(a.Id, a.Ad, a.HedefGunSayisi, SeriHelper.Guncel(gunler, bugun), SeriHelper.EnUzun(gunler), gunler);
+                }).ToList()
+            });
         }
 
         [HttpGet]
         public IActionResult Olustur()
         {
-            return View(new Aliskanlik { HedefGunSayisi = 21, Ikon = "✦" });
+            return View(new Aliskanlik());
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Olustur([Bind("Ad,Ikon,HedefGunSayisi")] Aliskanlik model)
+        public async Task<IActionResult> Olustur([Bind("Ad,HedefGunSayisi")] Aliskanlik model)
         {
-            ModelState.Remove(nameof(model.Kullanici));
-            ModelState.Remove(nameof(model.Kayitlar));
-
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
+            if (!ModelState.IsValid) return View(model);
 
             model.Ad = model.Ad.Trim();
-            model.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? "✦" : model.Ikon.Trim();
             model.KullaniciId = AktifKullaniciId;
-            model.Durum = 1;
-
             _context.Aliskanliklar.Add(model);
             await _context.SaveChangesAsync();
 
@@ -95,41 +61,25 @@ namespace Mizan.Controllers
         [HttpGet]
         public async Task<IActionResult> Duzenle(int id)
         {
-            var aliskanlik = await _context.Aliskanliklar
-                .FirstOrDefaultAsync(a => a.Id == id && a.KullaniciId == AktifKullaniciId && a.Durum == 1);
-
-            if (aliskanlik == null)
-                return NotFound();
-
-            return View(aliskanlik);
+            var aliskanlik = await BulAsync(id);
+            return aliskanlik == null ? NotFound() : View(aliskanlik);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Duzenle(int id, [Bind("Id,Ad,Ikon,HedefGunSayisi")] Aliskanlik model)
+        public async Task<IActionResult> Duzenle(int id, [Bind("Id,Ad,HedefGunSayisi")] Aliskanlik model)
         {
-            if (id != model.Id)
-                return BadRequest();
+            if (id != model.Id) return BadRequest();
 
-            ModelState.Remove(nameof(model.Kullanici));
-            ModelState.Remove(nameof(model.Kayitlar));
-
-            var mevcut = await _context.Aliskanliklar
-                .FirstOrDefaultAsync(a => a.Id == id && a.KullaniciId == AktifKullaniciId && a.Durum == 1);
-
-            if (mevcut == null)
-                return NotFound();
-
-            if (!ModelState.IsValid)
-                return View(model);
+            var mevcut = await BulAsync(id);
+            if (mevcut == null) return NotFound();
+            if (!ModelState.IsValid) return View(model);
 
             mevcut.Ad = model.Ad.Trim();
-            mevcut.Ikon = string.IsNullOrWhiteSpace(model.Ikon) ? "✦" : model.Ikon.Trim();
             mevcut.HedefGunSayisi = model.HedefGunSayisi;
-
             await _context.SaveChangesAsync();
 
-            TempData["Mesaj"] = "Alışkanlık güncellendi.";
+            TempData["Mesaj"] = "Alışkanlık kaydedildi.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -137,91 +87,38 @@ namespace Mizan.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Sil(int id)
         {
-            var mevcut = await _context.Aliskanliklar
-                .FirstOrDefaultAsync(a => a.Id == id && a.KullaniciId == AktifKullaniciId && a.Durum == 1);
-
+            var mevcut = await BulAsync(id);
             if (mevcut != null)
             {
                 mevcut.Durum = 0;
                 await _context.SaveChangesAsync();
-                TempData["Mesaj"] = "Alışkanlık pasife alındı.";
+                TempData["Mesaj"] = "Alışkanlık kaldırıldı.";
             }
 
             return RedirectToAction(nameof(Index));
         }
 
+        /// <summary>Verilen günü, gün verilmezse bugünü işaretler ya da işaretini kaldırır.</summary>
         [HttpPost]
-        public async Task<JsonResult> BugunToggle(int id)
+        public async Task<JsonResult> GunToggle(int id, DateTime? tarih)
         {
-            return await TarihToggleInternalAsync(id, DateTime.Today);
-        }
+            var gun = (tarih ?? DateTime.Today).Date;
+            if (gun > DateTime.Today) return AjaxHata("Gelecek bir gün işaretlenemez.");
+            if (await BulAsync(id) == null) return AjaxHata("Alışkanlık bulunamadı.");
 
-        [HttpPost]
-        public async Task<JsonResult> GunToggle(int id, DateTime tarih)
-        {
-            return await TarihToggleInternalAsync(id, tarih.Date);
-        }
-
-        private async Task<JsonResult> TarihToggleInternalAsync(int id, DateTime tarih)
-        {
-            var kullaniciId = AktifKullaniciId;
-            var aliskanlik = await _context.Aliskanliklar
-                .Include(a => a.Kayitlar)
-                .FirstOrDefaultAsync(a => a.Id == id && a.KullaniciId == kullaniciId && a.Durum == 1);
-
-            if (aliskanlik == null)
-            {
-                return Json(new { success = false, message = "Alışkanlık bulunamadı." });
-            }
-
-            var kayit = aliskanlik.Kayitlar.FirstOrDefault(k => k.Tarih.Date == tarih.Date);
+            var kayit = await _context.AliskanlikKayitlari.FirstOrDefaultAsync(k => k.AliskanlikId == id && k.Tarih == gun);
             if (kayit == null)
             {
-                kayit = new AliskanlikKayit
-                {
-                    AliskanlikId = aliskanlik.Id,
-                    Tarih = tarih.Date,
-                    TamamlandiMi = true
-                };
+                kayit = new AliskanlikKayit { AliskanlikId = id, Tarih = gun };
                 _context.AliskanlikKayitlari.Add(kayit);
-                aliskanlik.Kayitlar.Add(kayit);
             }
-            else
-            {
-                kayit.TamamlandiMi = !kayit.TamamlandiMi;
-            }
-
+            kayit.TamamlandiMi = !kayit.TamamlandiMi;
             await _context.SaveChangesAsync();
 
-            var tamamlananGunler = aliskanlik.Kayitlar
-                .Where(k => k.TamamlandiMi)
-                .Select(k => k.Tarih.Date)
-                .ToHashSet();
-
-            var seri = SeriHesapla(tamamlananGunler, DateTime.Today);
-
-            return Json(new
-            {
-                success = true,
-                tamamlandiMi = kayit.TamamlandiMi,
-                guncelSeri = seri
-            });
+            return Json(new { success = true, tamamlandiMi = kayit.TamamlandiMi });
         }
 
-        public static int SeriHesapla(HashSet<DateTime> tamamlananGunler, DateTime bugun)
-        {
-            int seri = 0;
-            var kontrolGunu = tamamlananGunler.Contains(bugun.Date)
-                ? bugun.Date
-                : bugun.Date.AddDays(-1);
-
-            while (tamamlananGunler.Contains(kontrolGunu))
-            {
-                seri++;
-                kontrolGunu = kontrolGunu.AddDays(-1);
-            }
-
-            return seri;
-        }
+        private Task<Aliskanlik?> BulAsync(int id) =>
+            _context.Aliskanliklar.FirstOrDefaultAsync(a => a.Id == id && a.KullaniciId == AktifKullaniciId && a.Durum == 1);
     }
 }

@@ -81,6 +81,42 @@ public sealed class HatirlatmaTestleri : IDisposable
     }
 
     [Fact]
+    public async Task Eposta_ayari_yoksa_yalniz_bildirim_olusur()
+    {
+        var id = await GorevAcAsync();
+        var ayarsiz = new SahteEposta { AyarliMi = false };
+        using var kapsam = _app.Services.CreateScope();
+        await _servis.GorevHatirlatmalariniIsleAsync(kapsam.ServiceProvider.GetRequiredService<MizanDbContext>(), ayarsiz, Zaman, default);
+
+        Assert.Equal((0, 1), (ayarsiz.Deneme, BildirimSayisi()));
+        Assert.True(Gonderildi(id));
+    }
+
+    [Fact]
+    public async Task Odeme_ve_butce_bildirimleri_kullanicinin_para_birimiyle_yazilir()
+    {
+        var (_, id) = await _app.KullaniciAcAsync("veli");
+        _app.Db(d =>
+        {
+            d.Kullanicilar.Single(k => k.Id == id).ParaBirimi = "€";
+            var kategori = d.Kategoriler.First(k => k.Tur == "Harcama" && k.Durum == 1);
+            d.KullaniciButceLimitleri.Add(new KullaniciButceLimiti { KullaniciId = id, KategoriId = kategori.Id, AylikLimit = 100 });
+            d.Harcamalar.Add(new Harcama { Baslik = "Market", Tutar = 90, IslemTuru = "Gider", Tarih = DateTime.Today, KategoriId = kategori.Id, KullaniciId = id });
+            d.TekrarEdenIslemler.Add(new TekrarEdenIslem { Baslik = "Kira", Tutar = 500, IslemTuru = "Gider", Periyot = "Aylik", IslemGunu = DateTime.Today.AddDays(1).Day, SonIslenmeTarihi = DateTime.Today.AddMonths(-1), KullaniciId = id });
+            return d.SaveChanges();
+        });
+
+        using (var kapsam = _app.Services.CreateScope())
+            await HatirlatmaBackgroundService.FinansBildirimleriniKontrolEtAsync(
+                kapsam.ServiceProvider.GetRequiredService<MizanDbContext>(),
+                kapsam.ServiceProvider.GetRequiredService<ITekrarEdenIslemService>(), default);
+
+        var mesajlar = _app.Db(d => d.Bildirimler.Where(b => b.KullaniciId == id).Select(b => b.Mesaj).ToList());
+        Assert.Equal(2, mesajlar.Count);
+        Assert.All(mesajlar, m => { Assert.Contains("€", m); Assert.DoesNotContain("₺", m); });
+    }
+
+    [Fact]
     public async Task Uygulama_kapaliyken_gecen_hatirlatma_acilinca_yine_gider()
     {
         var id = await GorevAcAsync();

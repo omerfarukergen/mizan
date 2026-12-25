@@ -28,20 +28,8 @@ namespace Mizan.Controllers
                     HttpContext.TraceIdentifier);
             }
 
-            Response.StatusCode = StatusCodes.Status500InternalServerError;
-
-            if (JsonIstegiMi())
-            {
-                return Json(new
-                {
-                    success = false,
-                    statusCode = 500,
-                    message = "Beklenmeyen bir sunucu hatası oluştu. Lütfen biraz sonra tekrar deneyin."
-                });
-            }
-
             ViewData["TraceId"] = HttpContext.TraceIdentifier;
-            return View();
+            return DurumKodu(StatusCodes.Status500InternalServerError);
         }
 
         // POST isteklerinde de gerçek durum kodu dönsün diye fiil kısıtı yok (core.js 400/401'i ayrı ele alır)
@@ -51,13 +39,13 @@ namespace Mizan.Controllers
         {
             Response.StatusCode = kod;
 
-            var (baslik, aciklama, ikon) = kod switch
+            var (baslik, aciklama) = kod switch
             {
-                400 => ("Geçersiz İstek", "Gönderilen istek doğrulanamadı veya güvenlik anahtarı süresi doldu. Sayfayı yenileyip tekrar deneyebilirsin.", "⚠️"),
-                403 => ("Erişim İzni Yok", "Bu sayfayı veya işlemi görüntülemek için yetkin bulunmuyor.", "🔒"),
-                404 => ("Sayfa Bulunamadı", "Aradığın sayfa taşınmış, silinmiş ya da adres hatalı yazılmış olabilir.", "🧭"),
-                500 => ("Sunucu Hatası", "İşlem sırasında beklenmeyen bir sorun oluştu. Birkaç saniye sonra tekrar deneyebilirsin.", "🛠️"),
-                _ => ($"Durum Kodu: {kod}", "İsteğin şu anda tamamlanamadı. Panele dönerek devam edebilirsin.", "ℹ️")
+                400 => ("İstek doğrulanamadı", "Sayfa uzun süre açık kalmış olabilir. Yenileyip tekrar dene."),
+                403 => ("Bu sayfaya iznin yok", "Bu bölümü yalnız yönetici açabilir."),
+                404 => ("Sayfa bulunamadı", "Silinmiş, taşınmış ya da adresi yanlış yazılmış olabilir."),
+                500 => ("Bir şeyler ters gitti", "Sorun uygulamada, kayıtlı bilgilerin duruyor. Biraz sonra tekrar dene."),
+                _ => ("İstek tamamlanamadı", $"Sunucu {kod} koduyla yanıt verdi.")
             };
 
             if (JsonIstegiMi())
@@ -70,11 +58,9 @@ namespace Mizan.Controllers
                 });
             }
 
-            ViewData["Kod"] = kod;
             ViewData["Baslik"] = baslik;
             ViewData["Aciklama"] = aciklama;
-            ViewData["Ikon"] = ikon;
-            return View();
+            return View(nameof(DurumKodu));
         }
 
         private bool JsonIstegiMi()

@@ -10,6 +10,7 @@ namespace Mizan.Services
     {
         public const int HesapSiniri = 5;
         public const int AdresSiniri = 20;
+        public const int TestEpostasiSiniri = 3;
         public static readonly TimeSpan Pencere = TimeSpan.FromMinutes(5);
 
         private readonly IMemoryCache _cache;
@@ -40,6 +41,15 @@ namespace Mizan.Services
             lock (_kilit)
             {
                 _cache.Remove(HesapAnahtari(adres, kullaniciAdi));
+            }
+        }
+
+        /// <summary>Adres doğrulanmadığı için test e-postasıyla başkasının kutusu doldurulamasın.</summary>
+        public bool TestEpostasinaIzinVar(int kullaniciId)
+        {
+            lock (_kilit)
+            {
+                return Artir($"testeposta:{kullaniciId}") <= TestEpostasiSiniri;
             }
         }
 

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Mizan.Models;
+using Mizan.Models.ViewModels;
 using Mizan.Services;
 
 namespace Mizan.Controllers
@@ -19,41 +19,26 @@ namespace Mizan.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(
-            string? tab,
-            string? islemTuru,
-            string? arama,
-            int? kategoriId,
-            DateTime? baslangic,
-            DateTime? bitis,
-            int sayfa = 1,
-            CancellationToken cancellationToken = default)
+        public async Task<IActionResult> Index(string? tab, DateTime? ay, string? tur, HareketFiltresi filtre, int sayfa = 1, CancellationToken cancellationToken = default)
         {
-            var model = await _finansService.FinansPaneliGetirAsync(
-                AktifKullaniciId, tab, islemTuru, arama, kategoriId, baslangic, bitis, sayfa, cancellationToken);
+            switch (tab)
+            {
+                case "tekrar":
+                    return View("Sabitler", await _finansService.SabitlerAsync(AktifKullaniciId, cancellationToken));
+                case "butce":
+                    return View("Butce", await _finansService.ButceAsync(AktifKullaniciId, cancellationToken));
+            }
 
-            ViewBag.IslemTuru = islemTuru;
-            ViewBag.Arama = arama;
-            ViewBag.KategoriId = kategoriId;
-            ViewBag.Baslangic = baslangic?.ToString("yyyy-MM-dd");
-            ViewBag.Bitis = bitis?.ToString("yyyy-MM-dd");
-            ViewBag.Kategoriler = new SelectList(model.TumFinansKategorileri, "Id", "KategoriAdi", kategoriId);
-
-            return View(model);
+            ViewBag.Kategoriler = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId, cancellationToken);
+            return tab == "hareketler" || !filtre.Bos
+                ? View("Hareketler", await _finansService.HareketlerAsync(AktifKullaniciId, filtre, sayfa, cancellationToken))
+                : View(await _finansService.OzetAsync(AktifKullaniciId, ay, tur == "gelir", cancellationToken));
         }
 
         [HttpGet]
-        public async Task<IActionResult> CsvIndir(
-            string? islemTuru,
-            string? arama,
-            int? kategoriId,
-            DateTime? baslangic,
-            DateTime? bitis,
-            CancellationToken cancellationToken = default)
+        public async Task<IActionResult> CsvIndir(HareketFiltresi filtre, CancellationToken cancellationToken = default)
         {
-            var (icerik, dosyaAdi) = await _finansService.CsvOlusturAsync(
-                AktifKullaniciId, islemTuru, arama, kategoriId, baslangic, bitis, cancellationToken);
-
+            var (icerik, dosyaAdi) = await _finansService.CsvOlusturAsync(AktifKullaniciId, filtre, cancellationToken);
             return File(icerik, "text/csv; charset=utf-8", dosyaAdi);
         }
 
@@ -61,7 +46,7 @@ namespace Mizan.Controllers
         public async Task<IActionResult> Olustur(string? islemTuru, decimal? tutar, string? hesaplamaNotu)
         {
             var tur = islemTuru == "Gelir" ? "Gelir" : "Gider";
-            ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
+            ViewBag.Kategoriler = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
             return View(new Harcama
             {
                 Tarih = DateTime.Today,
@@ -79,7 +64,8 @@ namespace Mizan.Controllers
             bool tekrarEdenOlsun = false,
             string? periyot = "Aylik",
             int? islemGunu = null,
-            bool buDonemIsle = false)
+            bool buDonemIsle = false,
+            string? tab = null)
         {
             ModelState.Remove(nameof(model.Kullanici));
             ModelState.Remove(nameof(model.Kategori));
@@ -94,14 +80,16 @@ namespace Mizan.Controllers
 
             if (!ModelState.IsValid)
             {
-                ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
+                FisSil(model.FisResmiYolu);
+                model.FisResmiYolu = null;
+                ViewBag.Kategoriler = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
                 return View(model);
             }
 
             TempData["Mesaj"] = await _finansService.IslemOlusturAsync(
                 AktifKullaniciId, model, tekrarEdenOlsun, periyot, islemGunu, buDonemIsle);
 
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Index), new { tab });
         }
 
         [HttpGet]
@@ -110,7 +98,7 @@ namespace Mizan.Controllers
             var harcama = await _finansService.IslemGetirAsync(AktifKullaniciId, id);
             if (harcama == null) return NotFound();
 
-            ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
+            ViewBag.Kategoriler = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
             return View(harcama);
         }
 
@@ -138,16 +126,19 @@ namespace Mizan.Controllers
                 else yeniFisYolu = yolVeyaHata;
             }
 
+            var eskiFisYolu = mevcut.FisResmiYolu;
             if (!ModelState.IsValid)
             {
-                model.FisResmiYolu = mevcut.FisResmiYolu;
-                ViewBag.TumFinansKategorileri = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
+                FisSil(yeniFisYolu);
+                model.FisResmiYolu = eskiFisYolu;
+                ViewBag.Kategoriler = await _finansService.FinansKategorileriniGetirAsync(AktifKullaniciId);
                 return View(model);
             }
 
             await _finansService.IslemGuncelleAsync(AktifKullaniciId, id, model, yeniFisYolu);
-            TempData["Mesaj"] = "Finans kaydı güncellendi.";
-            return RedirectToAction(nameof(Index));
+            if (yeniFisYolu != null) FisSil(eskiFisYolu);
+            TempData["Mesaj"] = "Kayıt güncellendi.";
+            return RedirectToAction(nameof(Index), new { tab = "hareketler" });
         }
 
         [HttpPost]
@@ -159,16 +150,7 @@ namespace Mizan.Controllers
                 TempData["Mesaj"] = "Kayıt çöp kutusuna taşındı.";
             }
 
-            return RedirectToAction(nameof(Index));
-        }
-
-        // ==================== HIZLI İŞLEM & KOPYALA ====================
-
-        [HttpPost]
-        public async Task<JsonResult> HizliIslemEkle([FromBody] HizliFinansIslemRequest request)
-        {
-            var (basarili, mesaj) = await _finansService.HizliIslemEkleAsync(AktifKullaniciId, request);
-            return basarili ? Json(new { success = true, message = mesaj }) : AjaxHata(mesaj);
+            return RedirectToAction(nameof(Index), new { tab = "hareketler" });
         }
 
         [HttpPost]
@@ -178,15 +160,6 @@ namespace Mizan.Controllers
             return basarili
                 ? Json(new { success = true, id = yeniId, baslik })
                 : AjaxHata(hata ?? "Kayıt bulunamadı.");
-        }
-
-        [HttpPost]
-        public async Task<JsonResult> HizliTekrarEkle([FromBody] HizliTekrarHarcamaRequest request)
-        {
-            var (basarili, id, baslik, tutar, hata) = await _finansService.HizliTekrarEkleAsync(AktifKullaniciId, request);
-            return basarili
-                ? Json(new { success = true, id, baslik, tutar })
-                : AjaxHata(hata ?? "Geçersiz harcama.");
         }
 
         // ==================== ÖZEL KULLANICI KATEGORİLERİ ====================
@@ -305,6 +278,8 @@ namespace Mizan.Controllers
             return RedirectToAction(nameof(Index), new { tab = "butce" });
         }
 
+        private void FisSil(string? yol) => DosyaDogrulamaHelper.GuvenliGorselSil(_env.WebRootPath, yol);
+
         private Task<(bool Basarili, string YolVeyaHata)> FisGorseliKaydetAsync(IFormFile dosya)
         {
             return DosyaDogrulamaHelper.GuvenliGorselKaydetAsync(
@@ -320,29 +295,6 @@ namespace Mizan.Controllers
     {
         public int Id { get; set; }
         public decimal Tutar { get; set; }
-    }
-
-    public class HizliTekrarHarcamaRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public int? KategoriId { get; set; }
-        public string? Ikon { get; set; }
-    }
-
-    public class HizliFinansIslemRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public string IslemTuru { get; set; } = "Gider";
-        public int? KategoriId { get; set; }
-        public string? Ikon { get; set; }
-        public string? HesaplamaNotu { get; set; }
-        public DateTime? Tarih { get; set; }
-        public bool TekrarEdenOlsun { get; set; }
-        public string? Periyot { get; set; }
-        public int? IslemGunu { get; set; }
-        public bool BuDonemIsle { get; set; } = true;
     }
 
     public class OzelKategoriEkleRequest

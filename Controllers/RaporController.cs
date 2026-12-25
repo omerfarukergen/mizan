@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
@@ -16,162 +14,88 @@ namespace Mizan.Controllers
             _context = context;
         }
 
+        /// <summary>Haftalık özet: bugün dahil son yedi gün.</summary>
         [HttpGet]
         public async Task<IActionResult> Index()
         {
-            var kullaniciId = AktifKullaniciId;
-            var bitis = DateTime.Today;
-            var baslangic = bitis.AddDays(-6); // Son 7 gün (bugün dahil)
-            var aralikSonu = bitis.AddDays(1);
+            var bugun = DateTime.Today;
+            var ilkGun = bugun.AddDays(-6);
+            var onceki = ilkGun.AddDays(-7);
+            var bitis = bugun.AddDays(1);
 
-            // Görevler (son 7 güne denk gelen veya aktif olanlar)
-            var haftalikGorevler = await _context.Gorevler
-                .AsNoTracking()
-                .Where(g => g.KullaniciId == kullaniciId && g.Durum == 1 &&
-                    (g.SonTarih == null || (g.SonTarih >= baslangic && g.SonTarih < aralikSonu)))
+            var odaklar = _context.OdakOturumlari.AsNoTracking().Where(o => o.KullaniciId == AktifKullaniciId);
+            var giderler = _context.Harcamalar.AsNoTracking().Where(h => h.KullaniciId == AktifKullaniciId && h.Durum == 1 && h.IslemTuru != "Gelir");
+
+            var oturumlar = await odaklar
+                .Where(o => o.BaslangicZamani >= onceki && o.BaslangicZamani < bitis)
+                .Select(o => new { o.BaslangicZamani, o.SureDakika, o.GorevId, Is = o.Gorev != null ? o.Gorev.Baslik : null })
                 .ToListAsync();
+            var buHafta = oturumlar.Where(o => o.BaslangicZamani >= ilkGun).ToList();
 
-            var toplamGorev = haftalikGorevler.Count;
-            var tamamlananGorev = haftalikGorevler.Count(g => g.TamamlandiMi);
-
-            // Odak oturumları (son 7 gün)
-            var odakOturumlari = await _context.OdakOturumlari
-                .AsNoTracking()
-                .Include(o => o.Gorev)
-                .Where(o => o.KullaniciId == kullaniciId && o.BaslangicZamani >= baslangic && o.BaslangicZamani < aralikSonu)
-                .ToListAsync();
-
-            var toplamOdak = odakOturumlari.Sum(o => o.SureDakika);
-            var enCokOdaklanilanlar = odakOturumlari
-                .GroupBy(o => o.Gorev != null ? o.Gorev.Baslik : "Serbest Odak")
-                .Select(g => new GorevOdakOzet
-                {
-                    GorevBaslik = g.Key,
-                    ToplamDakika = g.Sum(x => x.SureDakika),
-                    OturumSayisi = g.Count()
-                })
-                .OrderByDescending(x => x.ToplamDakika)
-                .Take(5)
-                .ToList();
-
-            // Alışkanlık uyumu (son 7 gün)
-            var aktifAliskanliklar = await _context.Aliskanliklar
-                .AsNoTracking()
-                .Include(a => a.Kayitlar)
-                .Where(a => a.KullaniciId == kullaniciId && a.Durum == 1)
-                .ToListAsync();
-
-            int hedefTamamlama = aktifAliskanliklar.Count * 7;
-            int gerceklesenTamamlama = aktifAliskanliklar
-                .SelectMany(a => a.Kayitlar)
-                .Count(k => k.TamamlandiMi && k.Tarih.Date >= baslangic && k.Tarih.Date <= bitis);
-
-            int aliskanlikYuzde = hedefTamamlama > 0
-                ? (int)Math.Round((double)gerceklesenTamamlama * 100 / hedefTamamlama)
-                : 0;
-
-            // Harcamalar (son 7 gün — sadece giderler)
-            var harcamalar = await _context.Harcamalar
-                .AsNoTracking()
+            var harcamalar = await giderler
                 .Include(h => h.Kategori)
-                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.IslemTuru != "Gelir" && h.Tarih >= baslangic && h.Tarih < aralikSonu)
+                .Where(h => h.Tarih >= ilkGun && h.Tarih < bitis)
                 .ToListAsync();
 
-            var toplamHarcama = harcamalar.Sum(h => h.Tutar);
-            var kategoriDagilimi = harcamalar
-                .GroupBy(h => h.Kategori?.KategoriAdi ?? "Genel")
-                .Select(g =>
-                {
-                    var tutar = g.Sum(x => x.Tutar);
-                    return new KategoriHarcamaOzet
-                    {
-                        KategoriAdi = g.Key,
-                        Tutar = tutar,
-                        Yuzde = toplamHarcama > 0 ? (int)Math.Round(tutar * 100m / toplamHarcama) : 0
-                    };
-                })
-                .OrderByDescending(x => x.Tutar)
-                .ToList();
-
-            // V4: Gerçek SQL verilerinden kişisel Mizan İçgörüleri
-            var icgoruler = new List<string>();
-            var tr = new System.Globalization.CultureInfo("tr-TR");
-
-            var tumOdaklar = await _context.OdakOturumlari
-                .AsNoTracking()
-                .Where(o => o.KullaniciId == kullaniciId)
+            var isler = await _context.Gorevler.AsNoTracking()
+                .Include(g => g.AltGorevler)
+                .Include(g => g.Kategori)
+                .Where(g => g.KullaniciId == AktifKullaniciId && g.Durum == 1 && g.SonTarih >= ilkGun && g.SonTarih < bitis)
+                .OrderBy(g => g.SonTarih).ThenBy(g => g.Id)
                 .ToListAsync();
 
-            if (tumOdaklar.Count > 0)
+            var aliskanliklar = await _context.Aliskanliklar
+                .Where(a => a.KullaniciId == AktifKullaniciId && a.Durum == 1)
+                .OrderBy(a => a.Id)
+                .Select(a => new { a.Ad, Gunler = a.Kayitlar.Where(k => k.TamamlandiMi && k.Tarih >= ilkGun && k.Tarih < bitis).Select(k => k.Tarih).ToList() })
+                .ToListAsync();
+
+            var gunlukGider = await giderler
+                .GroupBy(h => h.Tarih.Date)
+                .Select(g => new { Gun = g.Key, Tutar = g.Sum(h => h.Tutar) })
+                .ToListAsync();
+
+            var gunler = Enumerable.Range(0, 7).Select(i => ilkGun.AddDays(i)).ToList();
+
+            return View(new HaftalikOzetViewModel
             {
-                var enVerimliBlok = tumOdaklar
-                    .GroupBy(o => (o.BaslangicZamani.Hour / 3) * 3)
-                    .OrderByDescending(g => g.Sum(x => x.SureDakika))
-                    .First();
-                int basSaat = enVerimliBlok.Key;
-                int bitSaat = (basSaat + 3) % 24;
-                icgoruler.Add($"En verimli odak aralığın: {basSaat:00}:00 – {bitSaat:00}:00 ({enVerimliBlok.Sum(x => x.SureDakika)} dk toplam odak).");
-            }
-
-            var tumGiderler = await _context.Harcamalar
-                .AsNoTracking()
-                .Where(h => h.KullaniciId == kullaniciId && h.Durum == 1 && h.IslemTuru != "Gelir")
-                .Select(h => new { h.Tarih, h.Tutar })
-                .ToListAsync();
-
-            if (tumGiderler.Count > 0)
-            {
-                var enCokHarcananGun = tumGiderler
-                    .GroupBy(h => h.Tarih.DayOfWeek)
+                Bugun = bugun,
+                Odak = gunler.Select(g => new GunOdagi(g, buHafta.Where(o => o.BaslangicZamani.Date == g).Sum(o => o.SureDakika))).ToList(),
+                OncekiOdak = oturumlar.Sum(o => o.SureDakika) - buHafta.Sum(o => o.SureDakika),
+                OturumSayisi = buHafta.Count,
+                EnUzunOturum = buHafta.Select(o => o.SureDakika).DefaultIfEmpty().Max(),
+                OdakIsleri = buHafta
+                    .GroupBy(o => o.GorevId)
+                    .Select(g => new IsOdagi(g.First().Is ?? "Serbest odak", g.Sum(o => o.SureDakika), g.Count()))
+                    .OrderByDescending(o => o.Dakika)
+                    .Take(5)
+                    .ToList(),
+                Kategoriler = harcamalar
+                    .GroupBy(h => h.KategoriId)
+                    .Select(g => new HaftaKategorisi(g.First().Kategori, g.Sum(h => h.Tutar)))
+                    .OrderByDescending(k => k.Tutar)
+                    .ToList(),
+                OncekiHarcama = gunlukGider.Where(g => g.Gun >= onceki && g.Gun < ilkGun).Sum(g => g.Tutar),
+                IsSayisi = isler.Count,
+                AcikIsler = isler.Where(g => !g.TamamlandiMi).ToList(),
+                Aliskanliklar = aliskanliklar.Select(a => new AliskanlikHaftasi(a.Ad, gunler.Select(g => a.Gunler.Any(t => t.Date == g)).ToList())).ToList(),
+                OdakSaati = await odaklar
+                    .GroupBy(o => o.BaslangicZamani.Hour / 3)
+                    .OrderByDescending(g => g.Sum(o => o.SureDakika))
+                    .Select(g => (int?)g.Key * 3)
+                    .FirstOrDefaultAsync(),
+                HarcamaGunu = gunlukGider
+                    .GroupBy(g => g.Gun.DayOfWeek)
                     .OrderByDescending(g => g.Sum(x => x.Tutar))
-                    .First();
-                var gunAdi = tr.DateTimeFormat.GetDayName(enCokHarcananGun.Key);
-                gunAdi = char.ToUpper(gunAdi[0], tr) + gunAdi[1..];
-                icgoruler.Add($"En fazla harcamayı genellikle {gunAdi} günleri yapıyorsun.");
-            }
-
-            var kapanislar = await _context.GunSonuOzetleri
-                .AsNoTracking()
-                .Where(g => g.KullaniciId == kullaniciId)
-                .ToListAsync();
-
-            int gunlukOrtalamaOdak = (int)Math.Round(toplamOdak / 7.0);
-            if (kapanislar.Count > 0)
-            {
-                var baskinMod = kapanislar
-                    .GroupBy(k => k.Mod)
+                    .Select(g => (DayOfWeek?)g.Key)
+                    .FirstOrDefault(),
+                GunSonuModu = await _context.GunSonuOzetleri
+                    .Where(g => g.KullaniciId == AktifKullaniciId)
+                    .GroupBy(g => g.Mod)
                     .OrderByDescending(g => g.Count())
-                    .First().Key;
-                icgoruler.Add($"En sık seçtiğin gün sonu modu: \"{baskinMod}\" · Son 7 günde günlük ortalama {gunlukOrtalamaOdak} dk odaklandın.");
-            }
-            else if (toplamOdak > 0)
-            {
-                icgoruler.Add($"Son 7 günde günlük ortalama {gunlukOrtalamaOdak} dk derin odak süresi yakaladın.");
-            }
-
-            if (icgoruler.Count == 0)
-            {
-                icgoruler.Add("Odak oturumları, harcamalar ve gün sonu kapanışları biriktikçe Mizan burada sana özel kişisel desenler çıkaracak.");
-            }
-
-            var model = new HaftalikOzetViewModel
-            {
-                BaslangicTarihi = baslangic,
-                BitisTarihi = bitis,
-                ToplamGorevSayisi = toplamGorev,
-                TamamlananGorevSayisi = tamamlananGorev,
-                ToplamOdakDakika = toplamOdak,
-                OdakOturumSayisi = odakOturumlari.Count,
-                EnCokOdaklanilanGorevler = enCokOdaklanilanlar,
-                AliskanlikUyumYuzdesi = aliskanlikYuzde,
-                ToplamAliskanlikTamamlama = gerceklesenTamamlama,
-                HedefAliskanlikTamamlama = hedefTamamlama,
-                HaftalikToplamHarcama = toplamHarcama,
-                HarcamaKategoriDagilimi = kategoriDagilimi,
-                MizanIcgoruleri = icgoruler
-            };
-
-            return View(model);
+                    .Select(g => g.Key)
+                    .FirstOrDefaultAsync()
+            });
         }
     }
 }

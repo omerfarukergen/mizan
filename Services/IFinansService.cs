@@ -6,25 +6,15 @@ namespace Mizan.Services
 {
     public interface IFinansService
     {
-        Task<FinansIndexViewModel> FinansPaneliGetirAsync(
-            int kullaniciId,
-            string? tab,
-            string? islemTuru,
-            string? arama,
-            int? kategoriId,
-            DateTime? baslangic,
-            DateTime? bitis,
-            int sayfa,
-            CancellationToken cancellationToken = default);
+        Task<ParaOzetViewModel> OzetAsync(int kullaniciId, DateTime? ay, bool gelirMi, CancellationToken cancellationToken = default);
 
-        Task<(byte[] Icerik, string DosyaAdi)> CsvOlusturAsync(
-            int kullaniciId,
-            string? islemTuru,
-            string? arama,
-            int? kategoriId,
-            DateTime? baslangic,
-            DateTime? bitis,
-            CancellationToken cancellationToken = default);
+        Task<HareketlerViewModel> HareketlerAsync(int kullaniciId, HareketFiltresi filtre, int sayfa, CancellationToken cancellationToken = default);
+
+        Task<SabitOdemelerViewModel> SabitlerAsync(int kullaniciId, CancellationToken cancellationToken = default);
+
+        Task<ButceViewModel> ButceAsync(int kullaniciId, CancellationToken cancellationToken = default);
+
+        Task<(byte[] Icerik, string DosyaAdi)> CsvOlusturAsync(int kullaniciId, HareketFiltresi filtre, CancellationToken cancellationToken = default);
 
         Task<List<Kategori>> FinansKategorileriniGetirAsync(int kullaniciId, CancellationToken cancellationToken = default);
 
@@ -48,19 +38,9 @@ namespace Mizan.Services
 
         Task<bool> IslemSilAsync(int kullaniciId, int id, CancellationToken cancellationToken = default);
 
-        Task<(bool Basarili, string Mesaj)> HizliIslemEkleAsync(
-            int kullaniciId,
-            HizliFinansIslemRequest request,
-            CancellationToken cancellationToken = default);
-
         Task<(bool Basarili, int Id, string Baslik, string? Hata)> IslemKopyalaAsync(
             int kullaniciId,
             int id,
-            CancellationToken cancellationToken = default);
-
-        Task<(bool Basarili, int Id, string Baslik, decimal Tutar, string? Hata)> HizliTekrarEkleAsync(
-            int kullaniciId,
-            HizliTekrarHarcamaRequest request,
             CancellationToken cancellationToken = default);
 
         Task<(bool Basarili, Kategori? Kategori, string? Hata)> OzelKategoriEkleAsync(

@@ -4,16 +4,13 @@ namespace Mizan.Models.ViewModels
 {
     public class LoginViewModel
     {
-        [Required(ErrorMessage = "Kullanıcı adı zorunludur.")]
-        [Display(Name = "Kullanıcı Adı")]
+        [Required(ErrorMessage = "Kullanıcı adını yaz.")]
         public string KullaniciAdi { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Parola zorunludur.")]
+        [Required(ErrorMessage = "Parolanı yaz.")]
         [DataType(DataType.Password)]
-        [Display(Name = "Parola")]
         public string Parola { get; set; } = string.Empty;
 
-        [Display(Name = "Beni Hatırla")]
         public bool BeniHatirla { get; set; } = true;
 
         public string? ReturnUrl { get; set; }
@@ -21,26 +18,22 @@ namespace Mizan.Models.ViewModels
 
     public class RegisterViewModel
     {
-        [Required(ErrorMessage = "Ad soyad zorunludur.")]
+        [Required(ErrorMessage = "Adını yaz.")]
         [StringLength(100)]
-        [Display(Name = "Ad Soyad")]
         public string AdSoyad { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Kullanıcı adı zorunludur.")]
-        [StringLength(50, MinimumLength = 3, ErrorMessage = "Kullanıcı adı en az 3 karakter olmalıdır.")]
-        [Display(Name = "Kullanıcı Adı")]
+        [Required(ErrorMessage = "Kullanıcı adını yaz.")]
+        [StringLength(50, MinimumLength = 3, ErrorMessage = "Kullanıcı adı en az 3 karakter olmalı.")]
         public string KullaniciAdi { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Parola zorunludur.")]
-        [StringLength(100, MinimumLength = 8, ErrorMessage = "Parola en az 8 karakter olmalıdır.")]
+        [Required(ErrorMessage = "Parolanı yaz.")]
+        [StringLength(100, MinimumLength = 8, ErrorMessage = "Parola en az 8 karakter olmalı.")]
         [DataType(DataType.Password)]
-        [Display(Name = "Parola")]
         public string Parola { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "Parola tekrarı zorunludur.")]
+        [Required(ErrorMessage = "Parolayı bir daha yaz.")]
         [DataType(DataType.Password)]
-        [Compare("Parola", ErrorMessage = "Parolalar eşleşmiyor.")]
-        [Display(Name = "Parola Tekrar")]
+        [Compare("Parola", ErrorMessage = "İki parola aynı değil.")]
         public string ParolaTekrar { get; set; } = string.Empty;
     }
 }

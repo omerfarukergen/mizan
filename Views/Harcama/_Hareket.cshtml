@@ -1,0 +1,17 @@
+@model Harcama
+@{
+    var (simge, renk) = ParaSimgesi.Bul(Model);
+    var tutar = Model.IslemTuru == "Gelir" ? Model.Tutar : -Model.Tutar;
+    var ayrinti = string.Join(", ", new[] { Model.Tarih.ToString("d MMMM", BicimHelper.Tr), Model.Kategori?.KategoriAdi }.Where(x => x != null));
+}
+<li>
+    <a class="sat" asp-action="Duzenle" asp-route-id="@Model.Id">
+        <span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span>
+        <span class="m"><b>@Model.Baslik</b><small>@ayrinti</small></span>
+        @if (Model.FisResmiYolu != null)
+        {
+            <svg class="simge fis" role="img" aria-label="Fişi var"><use href="#s-atac" /></svg>
+        }
+        <span class="mizan-money son @(tutar > 0 ? "arti" : "")">@BicimHelper.IsaretliPara(tutar, User.ParaBirimi())</span>
+    </a>
+</li>

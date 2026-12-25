@@ -1,795 +1,189 @@
-@model Mizan.Models.ViewModels.FinansIndexViewModel
-@using System.Globalization
+@model ParaOzetViewModel
 @{
     ViewData["Title"] = "Finans";
-    var tr = new CultureInfo("tr-TR");
-    var pb = Model.ParaBirimi;
-    var gelirStr = $"+{Model.BuAyGelir.ToString("N2", tr)} {pb}";
-    var giderStr = $"-{Model.BuAyGider.ToString("N2", tr)} {pb}";
-    var netStr = $"{(Model.NetBakiye >= 0 ? "+" : "")}{Model.NetBakiye.ToString("N2", tr)} {pb}";
-    var sabitKalanStr = $"{Model.NetHarcanabilir.ToString("N0", tr)} {pb}";
-    var sixMonthJson = System.Text.Json.JsonSerializer.Serialize(Model.Son6AyVerisi.Select(x => new
+    ViewData["ParaSekmesi"] = "ozet";
+    ViewData["YeniTur"] = Model.GelirMi ? "Gelir" : "Gider";
+    var pb = User.ParaBirimi();
+    var ay = Model.Secili;
+    var tur = Model.GelirMi ? "gelir" : "gider";
+    var ayAdi = ay.Ay.ToString("MMMM", BicimHelper.Tr);
+
+    decimal Tutar(AyToplami a) => Model.GelirMi ? a.Gelir : a.Gider;
+    var enYuksek = Math.Max(1, Model.Aylar.Max(Tutar));
+    var enBuyukKategori = Model.Kategoriler.Count > 0 ? Model.Kategoriler[0].Tutar : 1;
+    string AyYolu(DateTime a, string t) => Url.Action("Index", new { ay = a.ToString("yyyy-MM"), tur = t })!;
+    string Hareketler(int? kategoriId) => Url.Action("Index", new
     {
-        ay = x.AyEtiketi,
-        gelir = x.Gelir,
-        gider = x.Gider
-    }));
+        tab = "hareketler",
+        islemTuru = Model.GelirMi ? "Gelir" : "Gider",
+        kategoriId,
+        baslangic = ay.Ay.ToString("yyyy-MM-dd"),
+        bitis = ay.Ay.AddMonths(1).AddDays(-1).ToString("yyyy-MM-dd")
+    })!;
 }
-
-<div class="mizan-container-xl">
-    <div class="page-header" style="margin-bottom:20px;">
+@section Styles {
+    <link rel="stylesheet" href="~/css/para.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
         <div>
-            <div class="page-eyebrow">Fintech Paneli</div>
-            <h1 class="page-title">Finans</h1>
-            <p class="page-subtitle">Nakit akışını, sabit ödemelerini, bütçe limitlerini ve hedeflerini tek merkezden yönet.</p>
+            <p class="soluk">@ay.Ay.ToString("MMMM yyyy", BicimHelper.Tr)</p>
+            <h1>Finans</h1>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a asp-action="CsvIndir"
-               asp-route-islemTuru="@ViewBag.IslemTuru"
-               asp-route-arama="@ViewBag.Arama"
-               asp-route-kategoriId="@ViewBag.KategoriId"
-               asp-route-baslangic="@ViewBag.Baslangic"
-               asp-route-bitis="@ViewBag.Bitis"
-               class="btn-mizan btn-mizan-secondary btn-sm">CSV İndir</a>
-            <a asp-action="Olustur" asp-route-islemTuru="Gelir" class="btn-mizan btn-mizan-secondary btn-sm" style="color:var(--accent-emerald);">+ Gelir</a>
-            <a asp-action="Olustur" asp-route-islemTuru="Gider" class="btn-mizan btn-mizan-primary btn-sm">+ Gider</a>
+        <div>
+            <nav class="secenekler tur" aria-label="Tür">
+                <a class="secenek" href="@AyYolu(ay.Ay, "gider")" aria-current="@(Model.GelirMi ? null : "true")"><span>Gider</span></a>
+                <a class="secenek" href="@AyYolu(ay.Ay, "gelir")" aria-current="@(Model.GelirMi ? "true" : null)"><span>Gelir</span></a>
+            </nav>
+            <button type="button" class="dugme dolu" data-pencere="kayitPenceresi">Kayıt ekle</button>
         </div>
-    </div>
+    </header>
 
-    <div class="finance-layout-with-calc">
-        <!-- SOL ANA FİNANS ALANI -->
-        <div style="min-width:0;">
-            <!-- Fintech Net Bakiye Kartı -->
-            <div class="fintech-hero">
-                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;">
-                    <div>
-                        <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Bu Ay Net Bakiye</div>
-                        <div class="mizan-money" data-real="@netStr" data-currency="@pb"
-                             style="font-size:34px;font-weight:650;letter-spacing:-0.03em;margin-top:4px;color:@(Model.NetBakiye >= 0 ? "var(--accent-emerald)" : "#fca5a5");">
-                            @netStr
-                        </div>
-                    </div>
-                    <div style="display:flex;gap:8px;align-items:center;">
-                        <span class="mizan-badge badge-emerald">Tasarruf Oranı: %@Model.TasarrufOraniYuzde</span>
-                    </div>
+    <div class="iki" data-parca="ozet">
+        <div>
+            <section class="kutu">
+                <div class="para">
+                    <h2 class="soluk ince">@ayAdi @(Model.GelirMi ? "geliri" : "gideri")</h2>
+                    <p class="dev mizan-money">@BicimHelper.Para(Tutar(ay), pb)</p>
+                    <nav class="cubuklar @tur" aria-label="Aylar">
+                        @foreach (var a in Model.Aylar)
+                        {
+                            <a href="@AyYolu(a.Ay, tur)" aria-current="@(a == ay ? "true" : null)" aria-label="@a.Ay.ToString("MMMM", BicimHelper.Tr), @BicimHelper.Para(Tutar(a), pb)"><i style="height:@(Math.Max(4, (int)(Tutar(a) / enYuksek * 150)))px"></i>@a.Ay.ToString("MMM", BicimHelper.Tr)</a>
+                        }
+                    </nav>
                 </div>
+                <dl class="uc">
+                    <div><dt>Gelir</dt><dd class="mizan-money">@BicimHelper.Para(ay.Gelir, pb)</dd></div>
+                    <div><dt>Gider</dt><dd class="mizan-money">@BicimHelper.Para(ay.Gider, pb)</dd></div>
+                    <div><dt>Kalan</dt><dd class="mizan-money">@((ay.Kalan < 0 ? "−" : "") + BicimHelper.Para(ay.Kalan, pb))</dd></div>
+                </dl>
+            </section>
 
-                <div class="fintech-metrics">
-                    <div>
-                        <div style="font-size:11.5px;color:var(--text-muted);">Bu Ay Gelir (+)</div>
-                        <div class="mizan-money" data-real="@gelirStr" data-currency="@pb" style="font-size:16px;font-weight:600;color:var(--accent-emerald);margin-top:2px;">@gelirStr</div>
-                    </div>
-                    <div>
-                        <div style="font-size:11.5px;color:var(--text-muted);">Bu Ay Gider (-)</div>
-                        <div class="mizan-money" data-real="@giderStr" data-currency="@pb" style="font-size:16px;font-weight:600;color:#fca5a5;margin-top:2px;">@giderStr</div>
-                    </div>
-                    <div>
-                        <div style="font-size:11.5px;color:var(--text-muted);">Sabitler Sonrası Tahmini</div>
-                        <div class="mizan-money" data-real="@sabitKalanStr" data-currency="@pb" style="font-size:16px;font-weight:600;margin-top:2px;">@sabitKalanStr</div>
-                    </div>
-                    @if (Model.AylikTasarrufHedefi.HasValue)
-                    {
-                        var hedefStr = $"{Model.AylikTasarrufHedefi.Value.ToString("N0", tr)} {pb}";
-                        <div>
-                            <div style="font-size:11.5px;color:var(--text-muted);">Aylık Tasarruf Hedefi</div>
-                            <div class="mizan-money" data-real="@hedefStr" data-currency="@pb" style="font-size:16px;font-weight:600;margin-top:2px;">@hedefStr</div>
-                        </div>
-                    }
-                </div>
-            </div>
+            <section class="grup">
+                <header><h2>@BicimHelper.AyIcinde(ay.Ay) @(Model.GelirMi ? "nereden geldi" : "nereye gitti")</h2></header>
+                @if (Model.Kategoriler.Count == 0)
+                {
+                    <p class="kutu bos">@ayAdi ayında @tur kaydı yok.</p>
+                }
+                else
+                {
+                    <ul class="kutu">
+                        @foreach (var k in Model.Kategoriler)
+                        {
+                            var (simge, renk) = ParaSimgesi.Bul(Model.GelirMi, k.Kategori);
+                            <li>
+                                <a class="sat" href="@Hareketler(k.Kategori?.Id)">
+                                    <span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                                    <span class="m"><b>@(k.Kategori?.KategoriAdi ?? "Kategorisiz")</b><span class="yol"><i style="--r:@renk;width:@((int)(k.Tutar / enBuyukKategori * 100))%"></i></span></span>
+                                    <span class="son tut"><b class="mizan-money">@BicimHelper.Para(k.Tutar, pb)</b>@if (k.GecenAy > 0) {<small>geçen ay <span class="mizan-money">@BicimHelper.Para(k.GecenAy, pb)</span></small>}</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+                }
+            </section>
 
-            <!-- Tek Tıkla Sık Harcamalar Şeridi -->
-            @if (Model.SikHarcamalar.Any())
+            @if (Model.SonHareketler.Count > 0)
             {
-                <div class="freq-strip">
-                    <span style="font-size:12px;color:var(--text-muted);margin-right:2px;">Hızlı Tekrar:</span>
-                    @foreach (var sik in Model.SikHarcamalar)
-                    {
-                        var sikTutarStr = $"{sik.SonTutar.ToString("N0", tr)} {pb}";
-                        <button type="button"
-                                class="freq-pill"
-                                data-freq-add
-                                data-baslik="@sik.Baslik"
-                                data-tutar="@sik.SonTutar.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                data-kategori-id="@(sik.KategoriId?.ToString() ?? "")"
-                                data-ikon="@sik.Ikon"
-                                title="Bugün için tek tıkla ekle">
-                            <span>@sik.Ikon</span>
-                            <span>@sik.Baslik</span>
-                            <span class="mizan-money" data-real="· @sikTutarStr" data-currency="@pb" style="color:var(--text-muted);">· @sikTutarStr</span>
-                        </button>
-                    }
-                </div>
+                <section class="grup">
+                    <header><h2>Son hareketler</h2><a class="kaldir" asp-action="Index" asp-route-tab="hareketler">Tümünü göster</a></header>
+                    <ul class="kutu">
+                        @foreach (var h in Model.SonHareketler)
+                        {
+                            <partial name="_Hareket" model="h" />
+                        }
+                    </ul>
+                </section>
             }
 
-            <!-- Sekmeler -->
-            <div class="mizan-tabs">
-                <a asp-action="Index" asp-route-tab="islemler" class="mizan-tab @(Model.AktifSekme == "islemler" ? "active" : "")">İşlemler & Analiz</a>
-                <a asp-action="Index" asp-route-tab="tekrar" class="mizan-tab @(Model.AktifSekme == "tekrar" ? "active" : "")">Aktif Sabitler (@Model.TekrarEdenler.Count)</a>
-                <a asp-action="Index" asp-route-tab="butce" class="mizan-tab @(Model.AktifSekme == "butce" ? "active" : "")">Bütçe & Hedefler</a>
-            </div>
-
-            @if (Model.AktifSekme == "islemler")
+            @if (!Model.GelirMi && Model.EnBuyuk is { } enBuyuk)
             {
-                <!-- Donut Grafik + Kıyaslamalı Kategori Tablosu -->
-                @if (Model.KategoriDagilimTablosu.Any())
-                {
-                    var chartDataJson = System.Text.Json.JsonSerializer.Serialize(Model.KategoriDagilimTablosu.Select(k => new
-                    {
-                        label = $"{k.Ikon} {k.KategoriAdi}",
-                        value = k.BuAyTutar,
-                        color = k.Renk,
-                        pay = k.PayYuzde
-                    }));
-                    var giderKisaStr = $"{Model.BuAyGider.ToString("N0", tr)} {pb}";
-
-                    <div class="finance-analytics-grid">
-                        <div class="mizan-card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
-                            <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px;">
-                                Gider Dağılımı
-                            </div>
-                            <div class="donut-wrap">
-                                <canvas id="mizanDonutChart" data-chart='@Html.Raw(chartDataJson)'></canvas>
-                                <div class="donut-center-label">
-                                    <span style="font-size:11px;color:var(--text-muted);">Bu Ay Gider</span>
-                                    <strong class="mizan-money" data-real="@giderKisaStr" data-currency="@pb" style="font-size:16px;font-weight:600;">@giderKisaStr</strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="mizan-card" style="overflow-x:auto;">
-                            <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px;">
-                                Kategori Dağılım Tablosu (Geçen Aya Göre)
-                            </div>
-                            <table class="mizan-table" style="font-size:13px;">
-                                <thead>
-                                    <tr>
-                                        <th>Kategori</th>
-                                        <th>Adet</th>
-                                        <th style="text-align:right;">Bu Ay</th>
-                                        <th style="text-align:right;">Pay</th>
-                                        <th style="text-align:right;">Değişim</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var row in Model.KategoriDagilimTablosu)
-                                    {
-                                        var rowTutar = $"{row.BuAyTutar.ToString("N2", tr)} {pb}";
-                                        <tr>
-                                            <td style="font-weight:500;">@row.Ikon @row.KategoriAdi</td>
-                                            <td style="color:var(--text-secondary);">@row.IslemAdedi</td>
-                                            <td style="text-align:right;font-weight:500;" class="mizan-money" data-real="@rowTutar" data-currency="@pb">@rowTutar</td>
-                                            <td style="text-align:right;color:var(--text-secondary);">%@row.PayYuzde</td>
-                                            <td style="text-align:right;">
-                                                @if (!row.DegisimYuzde.HasValue)
-                                                {
-                                                    <span class="mizan-badge badge-muted">Yeni</span>
-                                                }
-                                                else if (row.DegisimYuzde.Value > 0)
-                                                {
-                                                    <span style="color:#fca5a5;font-weight:500;">▲ %@row.DegisimYuzde.Value</span>
-                                                }
-                                                else if (row.DegisimYuzde.Value < 0)
-                                                {
-                                                    <span style="color:var(--accent-emerald);font-weight:500;">▼ %@Math.Abs(row.DegisimYuzde.Value)</span>
-                                                }
-                                                else
-                                                {
-                                                    <span style="color:var(--text-muted);">%0</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                }
-
-                <!-- Son 6 Ay Gelir vs Gider + Bu Ayın En Büyük 3 Harcaması -->
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin-bottom:20px;">
-                    <div class="mizan-card">
-                        <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;">
-                            Son 6 Ay Gelir vs Gider
-                        </div>
-                        <div style="height:190px;position:relative;">
-                            <canvas id="mizanSixMonthChart" data-chart='@Html.Raw(sixMonthJson)'></canvas>
-                        </div>
-                    </div>
-
-                    <div class="mizan-card">
-                        <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:12px;">
-                            Bu Ayın En Büyük 3 Harcaması
-                        </div>
-                        @if (Model.EnBuyuk3Harcama.Any())
-                        {
-                            <div style="display:flex;flex-direction:column;gap:12px;">
-                                @foreach (var buyuk in Model.EnBuyuk3Harcama)
-                                {
-                                    var bIkon = !string.IsNullOrWhiteSpace(buyuk.Ikon) ? buyuk.Ikon : (buyuk.Kategori?.Ikon ?? "🏷️");
-                                    var bTutar = $"{buyuk.Tutar.ToString("N2", tr)} {pb}";
-                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);">
-                                        <div style="min-width:0;">
-                                            <div style="font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">@bIkon @buyuk.Baslik</div>
-                                            <div style="font-size:11.5px;color:var(--text-muted);">@buyuk.Tarih.ToString("dd MMM yyyy", tr) · @(buyuk.Kategori?.KategoriAdi ?? "Genel")</div>
-                                        </div>
-                                        <strong class="mizan-money" data-real="@bTutar" data-currency="@pb" style="color:#fca5a5;flex-shrink:0;">@bTutar</strong>
-                                    </div>
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <div style="font-size:13px;color:var(--text-muted);padding:20px 0;">Bu ay henüz gider kaydı yok.</div>
-                        }
-                    </div>
-                </div>
-
-                <!-- Sıfır Harcama Günü Isı Haritası -->
-                @if (Model.SifirHarcamaHaritasi.Any())
-                {
-                    <div class="mizan-card-compact" style="margin-bottom:20px;">
-                        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                            <div style="font-size:13px;font-weight:500;">
-                                Bu ay <strong style="color:var(--accent-emerald);">@Model.SifirHarcamaGunSayisi sıfır harcama günün</strong> var
-                            </div>
-                            <div style="display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--text-muted);">
-                                <span><span style="color:var(--accent-emerald);">■</span> 0 @pb</span>
-                                <span><span style="color:#94a3b8;">■</span> Ortalama altı</span>
-                                <span><span style="color:var(--accent-amber);">■</span> Yoğun</span>
-                            </div>
-                        </div>
-                        <div class="heatmap-grid">
-                            @foreach (var gun in Model.SifirHarcamaHaritasi)
-                            {
-                                var tooltip = gun.Seviye == "future"
-                                    ? $"{gun.Tarih:dd MMM} · Gelecek"
-                                    : $"{gun.Tarih:dd MMM yyyy} · {gun.ToplamGider:N2} {pb} gider";
-                                <div class="heat-cell @gun.Seviye" title="@tooltip">@gun.Tarih.Day</div>
-                            }
-                        </div>
-                    </div>
-                }
-
-                <!-- Filtre Çubuğu -->
-                <form method="get" asp-action="Index" class="mizan-filter-bar">
-                    <input type="hidden" name="tab" value="islemler" />
-                    <input type="text" name="arama" value="@ViewBag.Arama" class="mizan-input filter-search" placeholder="İşlem ara..." />
-
-                    <select name="islemTuru" class="mizan-select">
-                        <option value="">Tümü</option>
-                        <option value="Gelir" selected="@(ViewBag.IslemTuru as string == "Gelir")">Gelir</option>
-                        <option value="Gider" selected="@(ViewBag.IslemTuru as string == "Gider")">Gider</option>
-                    </select>
-
-                    <select name="kategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select">
-                        <option value="">Tüm Kategoriler</option>
-                    </select>
-
-                    <input type="date" name="baslangic" value="@ViewBag.Baslangic" class="mizan-input" title="Başlangıç Tarihi" />
-                    <input type="date" name="bitis" value="@ViewBag.Bitis" class="mizan-input" title="Bitiş Tarihi" />
-
-                    <button type="submit" class="btn-mizan btn-mizan-secondary">Filtrele</button>
-                    <a asp-action="Index" class="btn-mizan btn-mizan-ghost">Sıfırla</a>
-                </form>
-
-                <!-- İşlemler Tablosu -->
-                <div class="mizan-table-wrap">
-                    @if (Model.Islemler.Items.Any())
-                    {
-                        <table class="mizan-table">
-                            <thead>
-                                <tr>
-                                    <th>Başlık</th>
-                                    <th>Kategori</th>
-                                    <th>Tarih</th>
-                                    <th>Fiş</th>
-                                    <th style="text-align:right;">Tutar</th>
-                                    <th style="text-align:right;">İşlem</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var h in Model.Islemler.Items)
-                                {
-                                    var gelirMi = h.IslemTuru == "Gelir";
-                                    var ikon = !string.IsNullOrWhiteSpace(h.Ikon) ? h.Ikon : (h.Kategori?.Ikon ?? "🏷️");
-                                    var tStr = $"{(gelirMi ? "+" : "-")}{h.Tutar.ToString("N2", tr)} {pb}";
-                                    <tr>
-                                        <td>
-                                            <div style="font-weight:500;">@ikon @h.Baslik</div>
-                                            @if (!string.IsNullOrWhiteSpace(h.HesaplamaNotu))
-                                            {
-                                                <div style="font-size:11.5px;color:var(--text-muted);">🧮 @h.HesaplamaNotu</div>
-                                            }
-                                        </td>
-                                        <td>
-                                            <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")"
-                                                  style="@(!string.IsNullOrWhiteSpace(h.Kategori?.Renk) ? $"border-left:3px solid {h.Kategori.Renk};" : "")">
-                                                @(h.Kategori?.KategoriAdi ?? h.IslemTuru)
-                                            </span>
-                                        </td>
-                                        <td style="color:var(--text-secondary);white-space:nowrap;">@h.Tarih.ToString("dd MMM yyyy", tr)</td>
-                                        <td>
-                                            @if (!string.IsNullOrWhiteSpace(h.FisResmiYolu))
-                                            {
-                                                <button type="button"
-                                                        class="btn-mizan btn-mizan-secondary btn-sm"
-                                                        data-preview-receipt="@h.FisResmiYolu"
-                                                        data-preview-title="@h.Baslik — Fiş Görseli">
-                                                    Fiş
-                                                </button>
-                                            }
-                                            else
-                                            {
-                                                <span style="color:var(--text-muted);font-size:12.5px;">—</span>
-                                            }
-                                        </td>
-                                        <td style="text-align:right;font-weight:500;white-space:nowrap;color:@(gelirMi ? "var(--accent-emerald)" : "var(--text-primary)");"
-                                            class="mizan-money" data-real="@tStr" data-currency="@pb">
-                                            @tStr
-                                        </td>
-                                        <td style="text-align:right;white-space:nowrap;">
-                                            <div style="display:inline-flex;gap:4px;">
-                                                <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-copy-finans="@h.Id" title="Bugüne Kopyala">Tekrarla</button>
-                                                <a asp-action="Duzenle" asp-route-id="@h.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
-                                                <form asp-action="Sil" asp-route-id="@h.Id" method="post" style="margin:0;"
-                                                      data-confirm="Bu finans kaydını çöp kutusuna taşımak istiyor musunuz?"
-                                                      data-confirm-title="Kaydı Sil" data-confirm-ok="Çöp Kutusuna Taşı">
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Sil</button>
-                                                </form>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    }
-                    else
-                    {
-                        <div class="empty-state-rich">
-                            <div class="empty-state-icon">💳</div>
-                            <div>Henüz eşleşen bir finans kaydı bulunmuyor.</div>
-                            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk kaydı ekle</a>
-                        </div>
-                    }
-                </div>
-
-                @if (Model.Islemler.TotalPages > 1)
-                {
-                    <div class="mizan-pagination">
-                        <span>Toplam @Model.Islemler.TotalCount kayıt · Sayfa @Model.Islemler.CurrentPage / @Model.Islemler.TotalPages</span>
-                        <div style="display:flex;gap:8px;">
-                            @if (Model.Islemler.HasPreviousPage)
-                            {
-                                <a class="btn-mizan btn-mizan-secondary btn-sm"
-                                   asp-action="Index" asp-route-tab="islemler" asp-route-sayfa="@(Model.Islemler.CurrentPage - 1)"
-                                   asp-route-islemTuru="@ViewBag.IslemTuru" asp-route-arama="@ViewBag.Arama"
-                                   asp-route-kategoriId="@ViewBag.KategoriId" asp-route-baslangic="@ViewBag.Baslangic" asp-route-bitis="@ViewBag.Bitis">← Önceki</a>
-                            }
-                            @if (Model.Islemler.HasNextPage)
-                            {
-                                <a class="btn-mizan btn-mizan-secondary btn-sm"
-                                   asp-action="Index" asp-route-tab="islemler" asp-route-sayfa="@(Model.Islemler.CurrentPage + 1)"
-                                   asp-route-islemTuru="@ViewBag.IslemTuru" asp-route-arama="@ViewBag.Arama"
-                                   asp-route-kategoriId="@ViewBag.KategoriId" asp-route-baslangic="@ViewBag.Baslangic" asp-route-bitis="@ViewBag.Bitis">Sonraki →</a>
-                            }
-                        </div>
-                    </div>
-                }
-            }
-            else if (Model.AktifSekme == "tekrar")
-            {
-                var sgText = $"+{Model.SabitAylikGelir.ToString("N0", tr)} {pb}";
-                var sgiText = $"-{Model.SabitAylikGider.ToString("N0", tr)} {pb}";
-                <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:20px;">
-                    <div class="stat-card">
-                        <div class="stat-label">Sabit Aylık Gelir</div>
-                        <div class="stat-value mizan-money" data-real="@sgText" data-currency="@pb" style="font-size:21px;color:var(--accent-emerald);">@sgText</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Sabit Aylık Gider</div>
-                        <div class="stat-value mizan-money" data-real="@sgiText" data-currency="@pb" style="font-size:21px;color:#fca5a5;">@sgiText</div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-label">Sabitler Çıkınca Kalan</div>
-                        <div class="stat-value mizan-money" data-real="@sabitKalanStr" data-currency="@pb" style="font-size:21px;">@sabitKalanStr</div>
-                    </div>
-                </div>
-
-                <div class="mizan-card" style="margin-bottom:20px;">
-                    <div style="font-size:12px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:12px;">
-                        Yeni Tekrar Eden İşlem Ekle
-                    </div>
-                    <form asp-action="TekrarEkle" method="post" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end;">
-                        @Html.AntiForgeryToken()
-                        @* type="number" ondalığı noktayla gönderir; tr-TR'de 149.99'un 14999 okunmaması için alan kültürden bağımsız çözülür *@
-                        <input type="hidden" name="__Invariant" value="Tutar" />
-                        <div>
-                            <label class="mizan-label">Başlık</label>
-                            <input type="text" name="Baslik" class="mizan-input" placeholder="Kira, Burs..." required />
-                        </div>
-                        <div>
-                            <label class="mizan-label">Tutar (@pb)</label>
-                            <input type="number" name="Tutar" step="0.01" min="0.01" class="mizan-input" placeholder="0.00" required />
-                        </div>
-                        <div>
-                            <label class="mizan-label">Tür</label>
-                            <select name="IslemTuru" class="mizan-select">
-                                <option value="Gider">Gider</option>
-                                <option value="Gelir">Gelir</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mizan-label">Periyot</label>
-                            <select name="Periyot" class="mizan-select">
-                                <option value="Aylik">Aylık</option>
-                                <option value="Haftalik">Haftalık</option>
-                                <option value="Yillik">Yıllık</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mizan-label">Gün (1-31)</label>
-                            <input type="number" name="IslemGunu" min="1" max="31" value="1" class="mizan-input" required />
-                        </div>
-                        <div>
-                            <label class="mizan-label">Kategori</label>
-                            <select name="KategoriId" class="mizan-select">
-                                <option value="">Genel</option>
-                                @foreach (var k in Model.TumFinansKategorileri)
-                                {
-                                    <option value="@k.Id">@k.Ikon @k.KategoriAdi</option>
-                                }
-                            </select>
-                        </div>
-                        <div>
-                            <button type="submit" class="btn-mizan btn-mizan-primary" style="width:100%;">+ Ekle</button>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="mizan-list">
-                    @if (Model.TekrarEdenler.Any())
-                    {
-                        foreach (var item in Model.TekrarEdenler)
-                        {
-                            var t = item.Islem;
-                            var gelirMi = t.IslemTuru == "Gelir";
-                            var ttStr = $"{(gelirMi ? "+" : "-")}{t.Tutar.ToString("N2", tr)} {pb}";
-                            <div class="mizan-list-item">
-                                <div>
-                                    <div style="font-weight:500;">
-                                        @(t.Kategori?.Ikon ?? "↻") @t.Baslik
-                                        <span class="mizan-badge @(gelirMi ? "badge-emerald" : "badge-muted")" style="margin-left:6px;">@t.IslemTuru</span>
-                                        <span class="mizan-badge badge-muted" style="margin-left:4px;">@t.Periyot · Gün @t.IslemGunu</span>
-                                    </div>
-                                    <div style="font-size:12px;color:var(--text-muted);margin-top:3px;">
-                                        Sonraki: @item.SonrakiTarih.ToString("dd MMM yyyy", tr) ·
-                                        <strong style="color:var(--text-secondary);">@(item.KalanGun == 0 ? "Bugün" : $"{item.KalanGun} gün kaldı")</strong>
-                                    </div>
-                                </div>
-                                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                                    <strong class="mizan-money" data-real="@ttStr" data-currency="@pb" style="color:@(gelirMi ? "var(--accent-emerald)" : "var(--text-primary)");">@ttStr</strong>
-                                    <button type="button" data-toggle-tekrar="@t.Id" class="mizan-badge @(t.AktifMi ? "badge-emerald" : "badge-muted")" style="cursor:pointer;">
-                                        @(t.AktifMi ? "Aktif" : "Pasif")
-                                    </button>
-                                    <form asp-action="TekrarSil" asp-route-id="@t.Id" method="post" style="margin:0;"
-                                          data-confirm="Bu tekrar eden işlemi kaldırmak istiyor musunuz?"
-                                          data-confirm-title="Sabiti Kaldır" data-confirm-ok="Kaldır">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Sil</button>
-                                    </form>
-                                </div>
-                            </div>
-                        }
-                    }
-                    else
-                    {
-                        <div class="empty-state-rich">
-                            <div class="empty-state-icon">↻</div>
-                            <div>Henüz aktif sabit ödeme veya gelir tanımlanmamış.</div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <!-- 3. Sekme: Bütçe & Hedefler -->
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;">
-                    <div class="mizan-card">
-                        <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:16px;">
-                            Aylık Kategori Bütçe Limitleri
-                        </div>
-                        @foreach (var kat in Model.KategoriButceleri)
-                        {
-                            var yuzdeGoster = Math.Min(100, kat.Yuzde);
-                            var barRenk = kat.Yuzde >= 100 ? "var(--accent-danger)" : kat.Yuzde >= 80 ? "var(--accent-amber)" : "var(--accent-emerald)";
-                            var harcStr = $"{kat.BuAyHarcanan.ToString("N0", tr)} {pb}";
-                            <div style="padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border-hairline);">
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                                    <strong style="font-size:13.5px;font-weight:500;">@kat.KategoriAdi</strong>
-                                    <span style="font-size:12px;color:var(--text-secondary);">
-                                        <span class="mizan-money" data-real="@harcStr" data-currency="@pb">@harcStr</span>
-                                        @if (kat.AylikLimit.HasValue)
-                                        {
-                                            var limStr = $"{kat.AylikLimit.Value.ToString("N0", tr)} {pb}";
-                                            <span> / <span class="mizan-money" data-real="@limStr" data-currency="@pb">@limStr</span> (%@kat.Yuzde)</span>
-                                        }
-                                    </span>
-                                </div>
-                                @if (kat.AylikLimit.HasValue)
-                                {
-                                    <div class="bar-track" style="margin-bottom:10px;">
-                                        <div class="bar-fill" style="width:@(yuzdeGoster)%;background:@barRenk;"></div>
-                                    </div>
-                                }
-                                <form asp-action="ButceLimitiGuncelle" method="post" style="display:flex;gap:8px;align-items:center;">
-                                    @Html.AntiForgeryToken()
-                                    <input type="hidden" name="kategoriId" value="@kat.KategoriId" />
-                                    <input type="hidden" name="__Invariant" value="aylikLimit" />
-                                    <input type="number" name="aylikLimit" step="50" min="0" value="@(kat.AylikLimit?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))"
-                                           class="mizan-input" style="padding:5px 9px;font-size:12.5px;max-width:140px;" placeholder="Limit (@pb)" />
-                                    <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Güncelle</button>
-                                </form>
-                            </div>
-                        }
-                    </div>
-
-                    <div style="display:flex;flex-direction:column;gap:14px;">
-                        <div class="mizan-card">
-                            <div style="font-size:12.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:12px;">
-                                Yeni Birikim Hedefi (Kumbara)
-                            </div>
-                            <form asp-action="HedefEkle" method="post" style="display:flex;flex-direction:column;gap:10px;">
-                                @Html.AntiForgeryToken()
-                                <input type="hidden" name="__Invariant" value="HedefTutar" />
-                                <input type="hidden" name="__Invariant" value="BirikenTutar" />
-                                <input type="text" name="Baslik" class="mizan-input" placeholder="Örn: Yeni Kulaklık, Tatil Fonu" required />
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                                    <input type="number" name="HedefTutar" step="10" min="1" class="mizan-input" placeholder="Hedef (@pb)" required />
-                                    <input type="number" name="BirikenTutar" step="10" min="0" value="0" class="mizan-input" placeholder="Başlangıç (@pb)" />
-                                </div>
-                                <div style="display:flex;gap:10px;align-items:center;">
-                                    <input type="date" name="HedefTarih" class="mizan-input" />
-                                    <button type="submit" class="btn-mizan btn-mizan-primary btn-sm" style="white-space:nowrap;">+ Hedef Ekle</button>
-                                </div>
-                            </form>
-                        </div>
-
-                        @foreach (var hedef in Model.Hedefler)
-                        {
-                            var oran = hedef.HedefTutar > 0 ? Math.Min(100, (int)Math.Round(hedef.BirikenTutar * 100m / hedef.HedefTutar)) : 0;
-                            var hedefDurumStr = $"{hedef.BirikenTutar.ToString("N0", tr)} / {hedef.HedefTutar.ToString("N0", tr)} {pb}";
-                            <div class="mizan-card" data-hedef-card="@hedef.Id">
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                                    <div>
-                                        <div style="font-weight:600;font-size:15px;">@hedef.Baslik</div>
-                                        @if (hedef.HedefTarih.HasValue)
-                                        {
-                                            <div style="font-size:12px;color:var(--text-muted);">Hedef: @hedef.HedefTarih.Value.ToString("dd MMM yyyy", tr)</div>
-                                        }
-                                    </div>
-                                    <form asp-action="HedefSil" asp-route-id="@hedef.Id" method="post" style="margin:0;"
-                                          data-confirm="Bu birikim hedefini kaldırmak istiyor musunuz?"
-                                          data-confirm-title="Hedefi Kaldır" data-confirm-ok="Kaldır">
-                                        @Html.AntiForgeryToken()
-                                        <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Sil</button>
-                                    </form>
-                                </div>
-
-                                <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-secondary);margin-bottom:6px;">
-                                    <span class="mizan-money" data-real="@hedefDurumStr" data-currency="@pb" data-hedef-tutar-text>@hedefDurumStr</span>
-                                    <strong data-hedef-yuzde-text>%@oran</strong>
-                                </div>
-                                <div class="bar-track" style="margin-bottom:12px;">
-                                    <div class="bar-fill" data-hedef-bar style="width:@(oran)%;background:var(--accent-emerald);"></div>
-                                </div>
-
-                                <div style="display:flex;gap:8px;">
-                                    <input type="number" step="50" min="1" class="mizan-input" data-hedef-input="@hedef.Id"
-                                           placeholder="Eklenecek (@pb)" style="padding:5px 9px;font-size:12.5px;" />
-                                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-hedef-para-ekle="@hedef.Id" style="white-space:nowrap;">+ Para Ekle</button>
-                                </div>
-                            </div>
-                        }
-                    </div>
-                </div>
+                <ul class="kutu grup">
+                    <li><a class="sat duz" asp-action="Duzenle" asp-route-id="@enBuyuk.Id"><span class="m">En büyük gider</span><span class="son">@enBuyuk.Baslik, <span class="mizan-money">@BicimHelper.Para(enBuyuk.Tutar, pb)</span></span></a></li>
+                    <li><div class="sat duz"><span class="m">Harcama yapılmayan gün</span><span class="son">@Model.HarcamasizGun</span></div></li>
+                </ul>
             }
         </div>
 
-        <!-- SAĞDA YAPIŞKAN (STICKY) HESAP MAKİNESİ PANELİ -->
-        <aside id="calcStickyCol" class="calc-sticky-col" tabindex="-1">
-            <div class="calc-card" id="mizanCalculator" tabindex="0" title="Odaklanıp klavye ile de hesaplayabilirsin">
-                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-                    <span style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);">🧮 Hesap Makinesi</span>
-                    <button type="button" id="calcMobileClose" class="btn-mizan btn-mizan-ghost btn-sm mobile-only-btn" style="padding:2px 6px;">✕</button>
-                </div>
+        <div>
+            <section class="grup">
+                <header><h2>Sabit ödemeler</h2><a class="kaldir" asp-action="Index" asp-route-tab="tekrar">Düzenle</a></header>
+                @if (Model.Sabitler.Count == 0)
+                {
+                    <p class="kutu bos">Kira, burs, abonelik gibi yinelenenleri bir kez yaz, günü gelince kendiliğinden eklensin. <a class="bag" asp-action="Index" asp-route-tab="tekrar">Ekle</a></p>
+                }
+                else
+                {
+                    <ul class="kutu">
+                        @foreach (var s in Model.Sabitler)
+                        {
+                            var (simge, renk) = ParaSimgesi.Bul(s.Islem);
+                            var gelir = s.Islem.IslemTuru == "Gelir";
+                            <li><div class="sat"><span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span><span class="m"><b>@s.Islem.Baslik</b><small>@s.Sonraki.ToString("d MMMM", BicimHelper.Tr), @BicimHelper.GunSonra(s.Sonraki)</small></span><span class="mizan-money son @(gelir ? "arti" : "")">@BicimHelper.IsaretliPara(gelir ? s.Islem.Tutar : -s.Islem.Tutar, pb)</span></div></li>
+                        }
+                    </ul>
+                }
+            </section>
 
-                <div class="calc-display">
-                    <div id="calcExpr" class="calc-expr">0</div>
-                    <div id="calcVal" class="calc-value">0</div>
-                </div>
+            @if (Model.TasarrufHedefi is { } hedef and > 0)
+            {
+                var kalan = Model.BuAy.Kalan;
+                <section class="grup">
+                    <header><h2>Tasarruf hedefi</h2><a class="kaldir" href="/Account/Profil">Değiştir</a></header>
+                    <div class="kutu para">
+                        <p class="soluk">@Model.BuAy.Ay.ToString("MMMM", BicimHelper.Tr) hedefi <span class="mizan-money">@BicimHelper.Para(hedef, pb)</span></p>
+                        <p class="dev mizan-money @(kalan < 0 ? "eksi" : "")">@((kalan < 0 ? "−" : "") + BicimHelper.Para(kalan, pb))</p>
+                        <span class="yol kalin"><i style="--r:var(--yesil);width:@((int)Math.Clamp(kalan / hedef * 100, 0, 100))%"></i></span>
+                        <p class="soluk">
+                            @if (kalan >= hedef)
+                            {
+                                <text>Şu an hedefin <span class="mizan-money">@BicimHelper.Para(kalan - hedef, pb)</span> üstündesin.</text>
+                            }
+                            else
+                            {
+                                <text>Hedefine <span class="mizan-money">@BicimHelper.Para(hedef - kalan, pb)</span> var.</text>
+                            }
+                        </p>
+                    </div>
+                </section>
+            }
 
-                <!-- Kişi Başı Hesap Bölme Kısayolları -->
-                <div class="calc-split-row">
-                    <button type="button" class="calc-btn" style="height:30px;font-size:12px;" data-calc="SPLIT:2">÷ 2 kişi</button>
-                    <button type="button" class="calc-btn" style="height:30px;font-size:12px;" data-calc="SPLIT:3">÷ 3 kişi</button>
-                    <button type="button" class="calc-btn" style="height:30px;font-size:12px;" data-calc="SPLIT:4">÷ 4 kişi</button>
-                </div>
+            @if (Model.Hedefler.Count > 0)
+            {
+                <section class="grup">
+                    <header><h2>Birikim</h2><a class="kaldir" asp-action="Index" asp-route-tab="butce">Para ekle</a></header>
+                    <ul class="kutu">
+                        @foreach (var h in Model.Hedefler)
+                        {
+                            <li><div class="sat duz"><span class="m"><b>@h.Baslik</b><span class="yol"><i style="--r:var(--yesil);width:@((int)Math.Clamp(h.BirikenTutar / h.HedefTutar * 100, 0, 100))%"></i></span></span><span class="son tut"><b class="mizan-money">@BicimHelper.Para(h.BirikenTutar, pb)</b><small class="mizan-money">/ @BicimHelper.Para(h.HedefTutar, pb)</small></span></div></li>
+                        }
+                    </ul>
+                </section>
+            }
 
-                <div class="calc-grid">
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="C">C</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="BACK">⌫</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="%">%</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="÷">÷</button>
+            @if (Model.SikGiderler.Count > 0)
+            {
+                <section class="grup">
+                    <header><h2>Bugüne ekle</h2><span class="soluk">Sık girdiklerin</span></header>
+                    <ul class="kutu">
+                        @foreach (var h in Model.SikGiderler)
+                        {
+                            var (simge, renk) = ParaSimgesi.Bul(h);
+                            <li><button type="button" class="sat" data-kopyala="@h.Id"><span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span><span class="m"><b>@h.Baslik</b></span><span class="mizan-money son">@BicimHelper.Para(h.Tutar, pb)</span><svg class="simge ekle"><use href="#s-arti" /></svg></button></li>
+                        }
+                    </ul>
+                </section>
+            }
 
-                    <button type="button" class="calc-btn" data-calc="7">7</button>
-                    <button type="button" class="calc-btn" data-calc="8">8</button>
-                    <button type="button" class="calc-btn" data-calc="9">9</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="×">×</button>
-
-                    <button type="button" class="calc-btn" data-calc="4">4</button>
-                    <button type="button" class="calc-btn" data-calc="5">5</button>
-                    <button type="button" class="calc-btn" data-calc="6">6</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="-">−</button>
-
-                    <button type="button" class="calc-btn" data-calc="1">1</button>
-                    <button type="button" class="calc-btn" data-calc="2">2</button>
-                    <button type="button" class="calc-btn" data-calc="3">3</button>
-                    <button type="button" class="calc-btn calc-btn-op" data-calc="+">+</button>
-
-                    <button type="button" class="calc-btn" style="grid-column:span 2;" data-calc="0">0</button>
-                    <button type="button" class="calc-btn" data-calc=",">,</button>
-                    <button type="button" class="calc-btn calc-btn-eq" data-calc="=">=</button>
-                </div>
-
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-                    <button type="button" class="btn-mizan btn-mizan-primary btn-sm" data-calc-transfer="Gider">Gidere Aktar</button>
-                    <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" style="color:var(--accent-emerald);" data-calc-transfer="Gelir">Gelire Aktar</button>
-                </div>
-
-                <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:12px;">Son Hesaplamalar</div>
-                <div id="calcHistory" class="calc-history"></div>
+            <div class="kutu grup">
+                <button type="button" class="sat" data-pencere="hesapMakinesi"><span class="sim"><svg class="simge"><use href="#s-hesap" /></svg></span><span class="m">Hesap makinesi</span><svg class="simge ok"><use href="#s-ok" /></svg></button>
             </div>
-        </aside>
+        </div>
     </div>
 </div>
 
-<!-- Mobil Hesap Makinesi Yüzen Butonu (< 992px) -->
-<button type="button" id="calcMobileFab" class="btn-mizan btn-mizan-primary calc-mobile-fab">🧮 Hesap Makinesi</button>
-
-<!-- Hesap Makinesinden Hızlı Aktarım Modalı -->
-<div id="quickFinanceModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true">
-    <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:460px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 id="qfModalTitle" style="margin:0;font-size:16px;font-weight:600;">İşlemi Kaydet</h2>
-            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-qf>Kapat</button>
-        </div>
-
-        <form id="quickFinanceForm" data-no-lock="1">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="mizan-form-group">
-                    <label class="mizan-label">İşlem Türü</label>
-                    <select id="qfIslemTuru" class="mizan-select">
-                        <option value="Gider">Gider (-)</option>
-                        <option value="Gelir">Gelir (+)</option>
-                    </select>
-                </div>
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Tutar (@pb)</label>
-                    <input type="number" id="qfTutar" step="0.01" min="0.01" class="mizan-input" required />
-                </div>
-            </div>
-
-            <div class="mizan-form-group">
-                <label class="mizan-label">Başlık</label>
-                <div style="display:flex;gap:8px;align-items:center;">
-                    <span id="qfEmojiPreview" style="font-size:20px;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;background:var(--bg-input);border:1px solid var(--border-hairline);">🏷️</span>
-                    <input type="hidden" id="qfIkon" />
-                    <input type="text" id="qfBaslik" class="mizan-input" placeholder="Örn: Kahve, Market, Freelance..."
-                           data-auto-emoji-target="qfIkon" data-auto-emoji-preview="qfEmojiPreview" required />
-                </div>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Kategori</label>
-                    <div style="display:flex;gap:6px;">
-                        <select id="qfKategoriId" class="mizan-select" data-cat-emoji-target="qfIkon" data-cat-emoji-preview="qfEmojiPreview">
-                            <option value="">Kategori Seç</option>
-                            @foreach (var k in Model.TumFinansKategorileri)
-                            {
-                                <option value="@k.Id" data-kat-tur="@(k.Tur == "Gelir" ? "Gelir" : "Gider")" data-kat-ikon="@(k.Ikon ?? "🏷️")">@k.Ikon @k.KategoriAdi</option>
-                            }
-                        </select>
-                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-open-custom-cat="qfKategoriId" data-tur-source="qfIslemTuru" title="Yeni özel kategori ekle">+</button>
-                    </div>
-                </div>
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Tarih</label>
-                    <input type="date" id="qfTarih" class="mizan-input" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
-                </div>
-            </div>
-
-            <div class="mizan-form-group">
-                <label class="mizan-label">Hesaplama Notu (Opsiyonel)</label>
-                <input type="text" id="qfHesaplamaNotu" class="mizan-input" placeholder="Örn: 140 + 85 + 220" />
-            </div>
-
-            <div class="mizan-form-group">
-                <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-                    <input type="checkbox" id="qfTekrar" data-repeat-toggle="qfRepeatBox" />
-                    <span>Tekrar eden işlem olarak kaydet</span>
-                </label>
-                <div id="qfRepeatBox" class="repeat-expand-box">
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
-                        <select id="qfPeriyot" class="mizan-select" style="font-size:12.5px;">
-                            <option value="Aylik">Aylık</option>
-                            <option value="Haftalik">Haftalık</option>
-                            <option value="Yillik">Yıllık</option>
-                        </select>
-                        <input type="number" id="qfIslemGunu" min="1" max="31" value="@DateTime.Today.Day" class="mizan-input" style="font-size:12.5px;" placeholder="Gün (1-31)" />
-                    </div>
-                    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
-                        <input type="checkbox" id="qfBuDonemIsle" checked />
-                        <span>Bu ayki / bu dönemki kaydı da şimdi işle</span>
-                    </label>
-                </div>
-            </div>
-
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-qf>Vazgeç</button>
-                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kaydet</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<!-- Özel Kategori Ekleme Mini Modalı -->
-<div id="customCatModal" class="mizan-modal-backdrop" role="dialog" aria-modal="true" style="z-index:160;">
-    <div class="mizan-modal-content" style="text-align:left;padding:22px;max-width:400px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 style="margin:0;font-size:16px;font-weight:600;">Yeni Özel Kategori Ekle</h2>
-            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-cc>Kapat</button>
-        </div>
-        <form id="customCatForm" data-no-lock="1">
-            <div class="mizan-form-group">
-                <label class="mizan-label">Kategori Adı</label>
-                <input type="text" id="ccKategoriAdi" class="mizan-input" placeholder="Örn: Spor, Abonelik, Yan Gelir"
-                       data-auto-emoji-target="ccIkon" required />
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="mizan-form-group">
-                    <label class="mizan-label">İşlem Türü</label>
-                    <select id="ccIslemTuru" class="mizan-select">
-                        <option value="Gider">Gider</option>
-                        <option value="Gelir">Gelir</option>
-                    </select>
-                </div>
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Emoji</label>
-                    <input type="text" id="ccIkon" class="mizan-input" value="🏷️" maxlength="10" />
-                </div>
-            </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Renk</label>
-                    <input type="color" id="ccRenk" class="mizan-input" value="#60a5fa" style="height:38px;padding:3px;" />
-                </div>
-                <div class="mizan-form-group">
-                    <label class="mizan-label">Aylık Limit (Ops.)</label>
-                    <input type="number" id="ccLimit" step="50" min="0" class="mizan-input" placeholder="Opsiyonel" />
-                </div>
-            </div>
-            <div style="display:flex;justify-content:flex-end;gap:8px;">
-                <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-close-cc>İptal</button>
-                <button type="submit" class="btn-mizan btn-mizan-primary btn-sm">Kategori Ekle</button>
-            </div>
-        </form>
-    </div>
-</div>
+<partial name="_Pencereler" />
 
 @section Scripts {
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
     <script src="~/js/finance.js" asp-append-version="true"></script>
 }

@@ -1,481 +1,147 @@
-@model Mizan.Models.ViewModels.RadarIndexViewModel
-@using System.Globalization
+@model RadarViewModel
 @{
-    ViewData["Title"] = "Mizan Radar";
-    var tr = new CultureInfo("tr-TR");
-    var aktifIlgiSayisi = Model.IlgiAlanlari.Count(i => i.Durum == 1);
-    var sonTaramaMetni = Model.SonRadarTaramaTarihi.HasValue
-        ? Model.SonRadarTaramaTarihi.Value.ToString("dd MMM yyyy HH:mm", tr)
-        : "Henüz tarama yapılmadı";
+    ViewData["Title"] = "Radar";
+    var toplam = Model.Sayilar[""];
 
-    string GoreliZaman(DateTime dt)
+    (string Kategori, string Ad, string Simge, string Renk)[] listeler =
+    [
+        ("", "Bütün haberler", "radar", "turkuaz"),
+        ("Okunmamis", "Okunmamış", "posta", "mavi"),
+        ("Onemli", "Önemliler", "bayrak", "turuncu"),
+        ("Kaydedilenler", "Kaydedilenler", "ayrac", "kirmizi"),
+        ("Dunya", "Dünya", "dunya", "lacivert"),
+        ("Finans", "Finans", "grafik", "yesil"),
+        ("SertifikaEgitim", "Sertifika ve eğitim", "kep", "mor"),
+        ("Ozel", "İlgi dallarım", "etiket", "gri")
+    ];
+    (string Simge, string Renk) Simge(string kategori)
     {
-        var fark = DateTime.Now - dt;
-        if (fark.TotalMinutes < 2) return "Az önce";
-        if (fark.TotalMinutes < 60) return $"{(int)fark.TotalMinutes} dk önce";
-        if (fark.TotalHours < 24) return $"{(int)fark.TotalHours} sa önce";
-        if (fark.TotalDays < 7) return $"{(int)fark.TotalDays} gün önce";
-        return dt.ToString("dd MMM", tr);
+        var liste = listeler.FirstOrDefault(l => l.Kategori == (kategori is "Sertifika" or "Egitim" ? "SertifikaEgitim" : kategori), listeler[0]);
+        return (liste.Simge, liste.Renk);
     }
-
-    string KategoriEtiket(string k) => k switch
-    {
-        "Dunya" => "🌍 Dünya",
-        "Finans" => "💹 Finans",
-        "Sertifika" => "🎓 Sertifika",
-        "Egitim" => "📚 Eğitim",
-        "Ozel" => "📡 İlgi Dalı",
-        _ => "📡 Radar"
-    };
-
-    string KategoriSinif(string k) => k switch
-    {
-        "Finans" => "badge-emerald",
-        "Sertifika" or "Egitim" => "badge-amber",
-        _ => "badge-muted"
-    };
+    string Sayfa(int sayfa) => Url.Action("Index", new { kategori = Model.Kategori, ara = Model.Ara, sayfa })!;
 }
-
-<div class="mizan-container-xl">
-    <!-- Üst Başlık ve Hızlı Aksiyonlar -->
-    <div class="page-header" style="margin-bottom:22px;">
-        <div>
-            <div class="page-eyebrow">KİŞİSEL HABER, FİNANS &amp; FIRSAT RADARI</div>
-            <h1 class="page-title">Mizan Radar</h1>
-            <p class="page-subtitle">
-                Son tarama: <strong id="radarLastScanText" style="font-weight:500;color:var(--text-primary);">@sonTaramaMetni</strong>
-                @if (Model.SonRadarBultenTarihi.HasValue)
-                {
-                    <span> · Son bülten: @Model.SonRadarBultenTarihi.Value.ToString("dd MMM HH:mm", tr)</span>
-                }
-            </p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button type="button" id="radarScanNowBtn" class="btn-mizan btn-mizan-primary btn-sm">
-                <span class="radar-btn-text">📡 Şimdi Tara</span>
-            </button>
-            <button type="button" id="openRadarInterestsBtn" class="btn-mizan btn-mizan-secondary btn-sm">
-                🎯 İlgi Dallarım (<span id="radarActiveInterestCount">@aktifIlgiSayisi</span>)
-            </button>
-            <button type="button" id="openRadarSettingsBtn" class="btn-mizan btn-mizan-secondary btn-sm">
-                ✉️ Bülten &amp; Mail Ayarları
-            </button>
-        </div>
-    </div>
-
-    <!-- 4 KPI Kartı -->
-    <div class="bento-kpi-grid" style="margin-bottom:20px;">
-        <div class="bento-kpi-card">
-            <div class="stat-label">Bugün Eklenen Öğe</div>
-            <div class="stat-value" style="font-size:24px;">@Model.BugunEklenenSayisi</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">Güncel RSS &amp; ilgi dalı akışı</div>
-        </div>
-
-        <div class="bento-kpi-card">
-            <div class="stat-label">Kritik Fırsatlar (8+)</div>
-            <div class="stat-value" style="font-size:24px;color:var(--accent-emerald);">@Model.KritikFirsatSayisi</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">Yüksek önem puanlı başlıklar</div>
-        </div>
-
-        <div class="bento-kpi-card">
-            <div class="stat-label">Sertifika &amp; Eğitim</div>
-            <div class="stat-value" style="font-size:24px;color:var(--accent-amber);">@Model.SertifikaEgitimSayisi</div>
-            <div style="font-size:11.5px;color:var(--text-muted);">Ücretsiz kurs, bootcamp &amp; burs</div>
-        </div>
-
-        <div class="bento-kpi-card">
-            <div class="stat-label">Okunmamış / Kaydedilen</div>
-            <div class="stat-value" style="font-size:24px;">
-                <span id="radarKpiOkunmamis">@Model.OkunmamisSayisi</span>
-                <span style="font-size:15px;font-weight:400;color:var(--text-muted);">/ <span id="radarKpiKaydedilen">@Model.KaydedilenSayisi</span></span>
-            </div>
-            <div style="font-size:11.5px;color:var(--text-muted);">Takibindeki ve yıldızlı öğeler</div>
-        </div>
-    </div>
-
-    <!-- Filtre Şeridi -->
-    <div class="bento-card" style="padding:14px 16px;margin-bottom:18px;">
-        <div class="radar-filter-pills">
-            @{
-                var sekmeler = new (string Key, string Label)[]
-                {
-                    ("", "Tümü"),
-                    ("Onemli", "⚡ Önemli (8+)"),
-                    ("Dunya", "🌍 Dünya"),
-                    ("Finans", "💹 Finans"),
-                    ("SertifikaEgitim", "🎓 Sertifika & Eğitim"),
-                    ("Ozel", "📡 İlgi Dallarım"),
-                    ("Kaydedilenler", "⭐ Kaydedilenler")
-                };
-            }
-            @foreach (var s in sekmeler)
-            {
-                var aktif = string.Equals(Model.Kategori ?? "", s.Key, StringComparison.OrdinalIgnoreCase);
-                <a asp-controller="Radar" asp-action="Index"
-                   asp-route-kategori="@(string.IsNullOrEmpty(s.Key) ? null : s.Key)"
-                   asp-route-ara="@Model.Ara"
-                   asp-route-sadeceOkunmamis="@(Model.SadeceOkunmamis ? "true" : null)"
-                   asp-route-sirala="@Model.Sirala"
-                   class="radar-pill @(aktif ? "active" : "")">
-                    @s.Label
-                </a>
-            }
-        </div>
-
-        <form method="get" asp-controller="Radar" asp-action="Index" class="radar-toolbar-form">
-            @if (!string.IsNullOrEmpty(Model.Kategori))
-            {
-                <input type="hidden" name="kategori" value="@Model.Kategori" />
-            }
-            <input type="text" name="ara" value="@Model.Ara" class="mizan-input"
-                   placeholder="Başlık, özet veya kaynak ara..." style="flex:1;min-width:190px;" />
-
-            <select name="sirala" class="mizan-select" style="width:auto;min-width:140px;" onchange="this.form.submit()">
-                <option value="onem" selected="@(Model.Sirala == "onem" ? "selected" : null)">Sırala: Önem Puanı</option>
-                <option value="tarih" selected="@(Model.Sirala == "tarih" ? "selected" : null)">Sırala: En Yeni</option>
-            </select>
-
-            <label class="radar-check-toggle">
-                <input type="checkbox" name="sadeceOkunmamis" value="true"
-                       @(Model.SadeceOkunmamis ? "checked" : "") onchange="this.form.submit()" />
-                <span>Sadece Okunmamış</span>
-            </label>
-
-            <button type="submit" class="btn-mizan btn-mizan-secondary btn-sm">Filtrele</button>
-
-            @if (Model.OkunmamisSayisi > 0)
-            {
-                <button type="button" id="radarMarkAllReadBtn" class="btn-mizan btn-mizan-ghost btn-sm">
-                    ✓ Tümünü Okundu Yap
-                </button>
-            }
-        </form>
-    </div>
-
-    <!-- Öğe Listesi veya Şık Boş Durum -->
-    @if (Model.Ogeler.Any())
-    {
-        <div class="radar-cards-grid" id="radarItemsGrid">
-            @foreach (var oge in Model.Ogeler)
-            {
-                var puanSinif = oge.OnemPuani >= 8
-                    ? "radar-score-high"
-                    : oge.OnemPuani >= 5
-                        ? "radar-score-mid"
-                        : "radar-score-low";
-                var kaynakBadgeSinif = oge.AnalizKaynagi == "AI" ? "radar-src-ai" : "radar-src-local";
-
-                <article class="radar-item-card @(oge.OkunduMu ? "is-read" : "")" data-radar-card="@oge.Id">
-                    <div class="radar-card-top">
-                        <div class="radar-card-meta-left">
-                            <span class="mizan-badge @KategoriSinif(oge.Kategori)">@KategoriEtiket(oge.Kategori)</span>
-                            @if (oge.IlgiAlani != null)
-                            {
-                                <span class="mizan-badge badge-muted">@(oge.IlgiAlani.Ikon ?? "📡") @oge.IlgiAlani.Ad</span>
-                            }
-                            <span class="radar-source-name">@(oge.Kaynak ?? "Kaynak")</span>
-                            <span class="radar-dot">·</span>
-                            <span class="radar-time-ago">@GoreliZaman(oge.YayinTarihi)</span>
-                        </div>
-
-                        <div class="radar-card-meta-right">
-                            <span class="radar-score-badge @puanSinif" title="Önem puanı">@oge.OnemPuani/10</span>
-                            <span class="radar-src-badge @kaynakBadgeSinif" title="Analiz kaynağı">@oge.AnalizKaynagi</span>
-                        </div>
-                    </div>
-
-                    <a href="@oge.Link" target="_blank" rel="noopener noreferrer" class="radar-item-title">
-                        @oge.Baslik <span class="radar-ext-arrow">↗</span>
-                    </a>
-
-                    @if (!string.IsNullOrWhiteSpace(oge.Ozet))
-                    {
-                        <p class="radar-item-summary">@oge.Ozet</p>
-                    }
-
-                    @if (!string.IsNullOrWhiteSpace(oge.NedenOnemli) || oge.SonTarihTahmini.HasValue)
-                    {
-                        <div class="radar-tags-row">
-                            @if (!string.IsNullOrWhiteSpace(oge.NedenOnemli))
-                            {
-                                <span class="radar-why-tag">✦ @oge.NedenOnemli</span>
-                            }
-                            @if (oge.SonTarihTahmini.HasValue)
-                            {
-                                <span class="radar-deadline-tag">⏳ Son Başvuru: @oge.SonTarihTahmini.Value.ToString("dd MMM yyyy", tr)</span>
-                            }
-                        </div>
-                    }
-
-                    <div class="radar-card-actions">
-                        <button type="button"
-                                class="radar-act-btn @(oge.KaydedildiMi ? "active-star" : "")"
-                                data-radar-save="@oge.Id"
-                                title="Kaydedilenlere ekle / çıkar">
-                            @(oge.KaydedildiMi ? "★ Kaydedildi" : "☆ Kaydet")
-                        </button>
-                        <button type="button" class="radar-act-btn" data-radar-to-task="@oge.Id" title="Görevler listesine ekle">
-                            ☑ Göreve Ekle
-                        </button>
-                        <button type="button" class="radar-act-btn" data-radar-to-note="@oge.Id" title="Notlarım bölümüne aktar">
-                            📝 Nota At
-                        </button>
-                        <button type="button" class="radar-act-btn" data-radar-to-bookmark="@oge.Id" title="Hızlı Linklere ekle">
-                            🔗 Yer İmine At
-                        </button>
-                        <button type="button"
-                                class="radar-act-btn @(oge.OkunduMu ? "active-read" : "")"
-                                data-radar-read="@oge.Id"
-                                style="margin-left:auto;">
-                            @(oge.OkunduMu ? "✓ Okundu" : "○ Okundu İşaretle")
-                        </button>
-                    </div>
-                </article>
-            }
-        </div>
-
-        <!-- Sayfalama -->
-        @if (Model.ToplamSayfa > 1)
-        {
-            <div class="mizan-pagination">
-                <span>Toplam @Model.ToplamKayit öğe · Sayfa @Model.Sayfa / @Model.ToplamSayfa</span>
-                <div style="display:flex;gap:6px;">
-                    @if (Model.Sayfa > 1)
-                    {
-                        <a asp-controller="Radar" asp-action="Index"
-                           asp-route-kategori="@Model.Kategori"
-                           asp-route-ara="@Model.Ara"
-                           asp-route-sadeceOkunmamis="@(Model.SadeceOkunmamis ? "true" : null)"
-                           asp-route-sirala="@Model.Sirala"
-                           asp-route-sayfa="@(Model.Sayfa - 1)"
-                           class="btn-mizan btn-mizan-secondary btn-sm">← Önceki</a>
-                    }
-                    @if (Model.Sayfa < Model.ToplamSayfa)
-                    {
-                        <a asp-controller="Radar" asp-action="Index"
-                           asp-route-kategori="@Model.Kategori"
-                           asp-route-ara="@Model.Ara"
-                           asp-route-sadeceOkunmamis="@(Model.SadeceOkunmamis ? "true" : null)"
-                           asp-route-sirala="@Model.Sirala"
-                           asp-route-sayfa="@(Model.Sayfa + 1)"
-                           class="btn-mizan btn-mizan-secondary btn-sm">Sonraki →</a>
-                    }
-                </div>
-            </div>
-        }
-    }
-    else
-    {
-        <div class="bento-card empty-state-rich" style="padding:48px 24px;">
-            <div class="empty-state-icon" style="font-size:34px;">📡</div>
-            <h3 style="margin:6px 0 4px;font-size:17px;font-weight:600;color:var(--text-primary);">
-                @(string.IsNullOrWhiteSpace(Model.Kategori) && string.IsNullOrWhiteSpace(Model.Ara) && !Model.SadeceOkunmamis
-                    ? "Radar henüz ilk taramayı bekliyor"
-                    : "Bu filtreye uygun Radar öğesi bulunamadı")
-            </h3>
-            <p style="margin:0 0 18px;max-width:440px;color:var(--text-secondary);font-size:13.5px;">
-                @(string.IsNullOrWhiteSpace(Model.Kategori) && string.IsNullOrWhiteSpace(Model.Ara) && !Model.SadeceOkunmamis
-                    ? "Dünya gündemi, finans gelişmeleri, ücretsiz sertifika fırsatları ve kişisel ilgi dallarını tek tıkla tara."
-                    : "Filtreleri temizleyebilir veya yeni gelişmeleri çekmek için anlık tarama başlatabilirsin.")
-            </p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
-                <button type="button" class="btn-mizan btn-mizan-primary" data-radar-trigger-scan>
-                    📡 İlk Taramayı Başlat
-                </button>
-                @if (!string.IsNullOrWhiteSpace(Model.Kategori) || !string.IsNullOrWhiteSpace(Model.Ara) || Model.SadeceOkunmamis)
-                {
-                    <a asp-controller="Radar" asp-action="Index" class="btn-mizan btn-mizan-secondary">Filtreleri Temizle</a>
-                }
-            </div>
-        </div>
-    }
-</div>
-
-<!-- İLGİ DALLARIM ÇEKMECESİ (DRAWER) -->
-<div id="radarInterestsBackdrop" class="radar-drawer-backdrop">
-    <aside class="radar-drawer" role="dialog" aria-label="İlgi Dallarım">
-        <div class="radar-drawer-header">
-            <div>
-                <h2 style="margin:0;font-size:17px;font-weight:600;">🎯 İlgi Dallarım</h2>
-                <p style="margin:2px 0 0;font-size:12px;color:var(--text-muted);">Tarama sırasında bu başlıklar için özel RSS sorguları oluşturulur.</p>
-            </div>
-            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-radar-drawer>✕</button>
-        </div>
-
-        <form id="radarInterestAddForm" class="radar-interest-form">
-            <div style="display:grid;grid-template-columns:1fr 90px;gap:8px;">
-                <div>
-                    <label class="mizan-label" style="font-size:11.5px;">İlgi Dalı Adı</label>
-                    <input type="text" id="ilgiAdInput" class="mizan-input" placeholder="örn. Siber Güvenlik" required maxlength="100" />
-                </div>
-                <div>
-                    <label class="mizan-label" style="font-size:11.5px;">Dil</label>
-                    <select id="ilgiDilInput" class="mizan-select">
-                        <option value="TR+EN" selected>TR + EN</option>
-                        <option value="TR">Sadece TR</option>
-                    </select>
-                </div>
-            </div>
-
-            <div>
-                <label class="mizan-label" style="font-size:11.5px;">Anahtar Kelimeler (virgülle ayır)</label>
-                <input type="text" id="ilgiAnahtarInput" class="mizan-input" placeholder="örn. siber güvenlik, CTF, cybersecurity, pentest" maxlength="400" />
-            </div>
-
-            <div>
-                <label class="mizan-label" style="font-size:11.5px;">İkon</label>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <input type="text" id="ilgiIkonInput" class="mizan-input" value="📡" style="width:52px;text-align:center;" maxlength="20" />
-                    @foreach (var ic in new[] { "🤖", "💻", "💹", "🌍", "🎓", "🔐", "🚀", "🎨", "⚡", "📚" })
-                    {
-                        <button type="button" class="radar-icon-chip" data-radar-pick-icon="@ic">@ic</button>
-                    }
-                </div>
-            </div>
-
-            <button type="submit" id="radarInterestSubmitBtn" class="btn-mizan btn-mizan-primary btn-sm" style="width:100%;">
-                + İlgi Dalı Ekle
-            </button>
-        </form>
-
-        <div class="radar-interest-list" id="radarInterestList">
-            @foreach (var ilgi in Model.IlgiAlanlari)
-            {
-                <div class="radar-interest-row @(ilgi.Durum == 1 ? "" : "is-passive")" data-ilgi-row="@ilgi.Id">
-                    <div style="min-width:0;flex:1;">
-                        <div style="display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px;">
-                            <span>@(string.IsNullOrWhiteSpace(ilgi.Ikon) ? "📡" : ilgi.Ikon)</span>
-                            <span>@ilgi.Ad</span>
-                            <span class="mizan-badge badge-muted" style="font-size:10px;padding:1px 6px;">@ilgi.DilTercihi</span>
-                        </div>
-                        @if (!string.IsNullOrWhiteSpace(ilgi.AnahtarKelimeler))
-                        {
-                            <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                @ilgi.AnahtarKelimeler
-                            </div>
-                        }
-                    </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                        <button type="button"
-                                class="mizan-badge @(ilgi.Durum == 1 ? "badge-emerald" : "badge-muted")"
-                                style="cursor:pointer;border:none;"
-                                data-toggle-ilgi="@ilgi.Id">
-                            @(ilgi.Durum == 1 ? "Aktif" : "Pasif")
-                        </button>
-                        <button type="button"
-                                class="btn-mizan btn-mizan-ghost btn-sm"
-                                style="padding:3px 7px;color:var(--accent-danger);"
-                                data-delete-ilgi="@ilgi.Id"
-                                data-ilgi-ad="@ilgi.Ad"
-                                title="İlgi dalını sil">
-                            ✕
-                        </button>
-                    </div>
-                </div>
-            }
-        </div>
-    </aside>
-</div>
-
-<!-- BÜLTEN & MAİL AYARLARI MODALI -->
-<div id="radarSettingsModal" class="mizan-modal-backdrop">
-    <div class="mizan-modal-content" style="max-width:540px;text-align:left;padding:24px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 style="margin:0;font-size:18px;font-weight:600;">✉️ Bülten &amp; Mail Ayarları</h2>
-            <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-radar-settings>✕</button>
-        </div>
-
-        <div class="radar-mail-info-box">
-            @if (!string.IsNullOrWhiteSpace(Model.KullaniciEmail))
-            {
-                <span>Gönderim adresi: <strong style="color:var(--text-primary);">@Model.KullaniciEmail</strong></span>
-            }
-            else
-            {
-                <span style="color:var(--accent-amber);">
-                    Kayıtlı e-posta adresin yok. <a asp-controller="Account" asp-action="Profil" style="text-decoration:underline;color:var(--text-primary);">Profil'den ekle →</a>
-                </span>
-            }
-        </div>
-
-        <form id="radarSettingsForm" style="display:flex;flex-direction:column;gap:14px;">
-            <label class="radar-setting-switch">
-                <div>
-                    <div style="font-weight:500;font-size:13.5px;">Planlı Radar Bültenleri</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">Sabah, Öğle ve Akşam slotlarında Dünya, Finans, Sertifika ve İlgi Dallarını özetler.</div>
-                </div>
-                <input type="checkbox" id="setRadarMailAktif" @(Model.RadarMailAktif ? "checked" : "") />
-            </label>
-
-            <div class="radar-slots-grid">
-                <div class="radar-slot-item">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;cursor:pointer;">
-                        <input type="checkbox" id="setRadarSabahAktif" @(Model.RadarSabahAktif ? "checked" : "") />
-                        <span>🌅 Sabah</span>
-                    </label>
-                    <input type="time" id="setRadarSabahSaat" class="mizan-input" value="@Model.RadarSabahSaat" style="padding:5px 8px;font-size:12.5px;" />
-                </div>
-
-                <div class="radar-slot-item">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;cursor:pointer;">
-                        <input type="checkbox" id="setRadarOgleAktif" @(Model.RadarOgleAktif ? "checked" : "") />
-                        <span>☀️ Öğle</span>
-                    </label>
-                    <input type="time" id="setRadarOgleSaat" class="mizan-input" value="@Model.RadarOgleSaat" style="padding:5px 8px;font-size:12.5px;" />
-                </div>
-
-                <div class="radar-slot-item">
-                    <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;cursor:pointer;">
-                        <input type="checkbox" id="setRadarAksamAktif" @(Model.RadarAksamAktif ? "checked" : "") />
-                        <span>🌙 Akşam</span>
-                    </label>
-                    <input type="time" id="setRadarAksamSaat" class="mizan-input" value="@Model.RadarAksamSaat" style="padding:5px 8px;font-size:12.5px;" />
-                </div>
-            </div>
-
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                <div>
-                    <label class="mizan-label" for="setRadarKritikEsik">Kritik Önem Eşiği (1–10)</label>
-                    <input type="number" id="setRadarKritikEsik" class="mizan-input" min="1" max="10" value="@Model.RadarKritikEsik" />
-                </div>
-                <div>
-                    <label class="mizan-label" for="setKritikBeklemeDk">Kritik Mail Bekleme (dk)</label>
-                    <input type="number" id="setKritikBeklemeDk" class="mizan-input" min="5" max="1440" value="@Model.KritikMailBeklemeDakika" />
-                </div>
-            </div>
-
-            <label class="radar-setting-switch">
-                <div>
-                    <div style="font-weight:500;font-size:13.5px;">Kritik Fırsat E-Postası</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">Eşik üzerindeki yeni gelişmeleri bekleme süresi dolunca tek mailde (maks 5 öğe) iletir.</div>
-                </div>
-                <input type="checkbox" id="setRadarKritikMailAktif" @(Model.RadarKritikMailAktif ? "checked" : "") />
-            </label>
-
-            <label class="radar-setting-switch">
-                <div>
-                    <div style="font-weight:500;font-size:13.5px;">Global (İngilizce) Kaynaklar</div>
-                    <div style="font-size:11.5px;color:var(--text-muted);">İngilizce sertifika &amp; teknoloji akışlarını da tarayıp Türkçeye çevirir.</div>
-                </div>
-                <input type="checkbox" id="setRadarGlobalKaynakAktif" @(Model.RadarGlobalKaynakAktif ? "checked" : "") />
-            </label>
-
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:14px;border-top:1px solid var(--border-hairline);">
-                <button type="button" id="radarTestBulletinBtn" class="btn-mizan btn-mizan-secondary btn-sm">
-                    📨 Şimdi Test Bülteni Gönder
-                </button>
-                <div style="display:flex;gap:8px;">
-                    <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" data-close-radar-settings>Vazgeç</button>
-                    <button type="submit" id="radarSaveSettingsBtn" class="btn-mizan btn-mizan-primary btn-sm">Ayarları Kaydet</button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
-
 @section Styles {
     <link rel="stylesheet" href="~/css/radar.css" asp-append-version="true" />
 }
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div data-parca="durum">
+            <p class="soluk">
+                @if (toplam > 0)
+                {
+                    <text><span data-okunmamis>@Model.Sayilar["Okunmamis"]</span> okunmamış haber, </text>
+                }
+                @(Model.SonTarama is { } son ? $"son tarama {BicimHelper.NeZaman(son)}" : "henüz taranmadı")
+            </p>
+            <h1>Radar</h1>
+        </div>
+        <div>
+            <button type="button" class="dugme" data-hepsi-okundu>Hepsini okundu say</button>
+            <button type="button" class="dugme dolu" data-tara>Şimdi tara</button>
+        </div>
+    </header>
+
+    <div class="iki">
+        <div data-parca="haberler">
+            @foreach (var grup in Model.Gruplar)
+            {
+                <section class="grup">
+                    <header><h2>@grup.Key</h2></header>
+                    <ul class="kutu">
+                        @foreach (var h in grup)
+                        {
+                            var (simge, renk) = Simge(h.Kategori);
+                            var kaynak = string.Join(", ", new[] { RadarMetni.Kaynak(h.Kaynak), BicimHelper.NeZaman(h.YayinTarihi) }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                            var ozet = RadarMetni.Ozet(h.Baslik, h.Ozet, h.Kaynak);
+                            <li class="sat haber @(h.OkunduMu ? "" : "yeni")" data-haber="@h.Id">
+                                <span class="sim" style="--r:var(--@renk)"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                                <a class="m" href="@h.Link" target="_blank" rel="noopener noreferrer">
+                                    <b>@h.Baslik</b>
+                                    @if (ozet != null)
+                                    {
+                                        <small class="ozet">@ozet</small>
+                                    }
+                                    <small>
+                                        @kaynak
+                                        @if (h.SonTarihTahmini is { } sonGun)
+                                        {
+                                            <span class="son-gun @(sonGun.Date >= DateTime.Today && sonGun.Date <= DateTime.Today.AddDays(7) ? "yakin" : "")">@(sonGun.Date < DateTime.Today ? "Başvuru süresi geçti" : $"Son başvuru {sonGun.ToString("d MMMM", BicimHelper.Tr)}")</span>
+                                        }
+                                    </small>
+                                </a>
+                                @if (h.OnemPuani >= Mizan.Controllers.RadarController.OnemliPuan)
+                                {
+                                    <svg class="simge bay" role="img" aria-label="Önemli"><use href="#s-bayrak" /></svg>
+                                }
+                                <button type="button" class="yuvarlak" data-haber-ac aria-haspopup="dialog" aria-label="@h.Baslik, ayrıntı ve seçenekler" title="Ayrıntı ve seçenekler"><svg class="simge"><use href="#s-uc" /></svg></button>
+                                <template>
+                                    <h2>@h.Baslik</h2>
+                                    <p class="soluk">@kaynak@(h.IlgiAlani != null ? $", {h.IlgiAlani.Ad}" : "")</p>
+                                    @if (ozet != null)
+                                    {
+                                        <p>@ozet</p>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(h.NedenOnemli))
+                                    {
+                                        <p><b>Neden önemli?</b> @h.NedenOnemli</p>
+                                    }
+                                </template>
+                                <span hidden data-kaydedildi="@(h.KaydedildiMi ? "1" : "0")"></span>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (Model.Haberler.Count == 0)
+            {
+                <p class="kutu bos">@(Model.Ara != null ? $"“{Model.Ara}” geçen haber yok."
+                    : toplam == 0 ? "Henüz haber yok. “Şimdi tara”ya basınca ilgi dallarına göre haber toplanır."
+                    : Model.Kategori == "Okunmamis" ? "Okunmamış haber kalmadı."
+                    : Model.Kategori == "Kaydedilenler" ? "Kaydettiğin haber yok. Bir haberin üç noktasından kaydedebilirsin."
+                    : "Bu listede haber yok.")</p>
+            }
+            @if (Model.ToplamSayfa > 1)
+            {
+                <nav class="sayfalar" aria-label="Haber sayfaları">
+                    <a class="dugme" href="@(Model.Sayfa > 1 ? Sayfa(Model.Sayfa - 1) : null)">Daha yeni</a>
+                    <span class="soluk">@Model.Sayfa / @Model.ToplamSayfa</span>
+                    <a class="dugme" href="@(Model.Sayfa < Model.ToplamSayfa ? Sayfa(Model.Sayfa + 1) : null)">Daha eski</a>
+                </nav>
+            }
+        </div>
+
+        <aside class="suz" data-parca="listeler">
+            <form class="ara-kutu" method="get" asp-action="Index" role="search">
+                <svg class="simge"><use href="#s-ara" /></svg>
+                <input type="search" name="ara" value="@Model.Ara" aria-label="Haberlerde ara" placeholder="Haberlerde ara" />
+            </form>
+            <nav class="kutu listeler" aria-label="Listeler">
+                @foreach (var (kategori, ad, simge, renk) in listeler)
+                {
+                    <a class="sat" href="@Url.Action("Index", new { kategori = kategori == "" ? null : kategori })" aria-current="@((Model.Kategori ?? "") == kategori && Model.Ara == null ? "page" : null)">
+                        <span class="sim" style="--r:var(--@renk)"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                        <span class="m">@ad</span>
+                        <span class="son sayi" data-liste="@kategori">@Model.Sayilar[kategori]</span>
+                    </a>
+                }
+            </nav>
+        </aside>
+    </div>
+
+    <dialog class="pencere" id="haberPenceresi" aria-label="Haber">
+        <div class="haber-yazi"></div>
+        <a class="dugme dolu tam" target="_blank" rel="noopener noreferrer" data-haberi-ac>Haberi aç</a>
+        <div class="kutu">
+            <button type="button" class="sat" data-haber-yap="GoreveEkle"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-gorev" /></svg></span><span class="m">Görevlere ekle</span></button>
+            <button type="button" class="sat" data-haber-yap="NotaAt"><span class="sim" style="--r:var(--mor)"><svg class="simge"><use href="#s-not" /></svg></span><span class="m">Notlara ekle</span></button>
+            <button type="button" class="sat" data-haber-yap="YerImineAt"><span class="sim" style="--r:var(--mavi)"><svg class="simge"><use href="#s-bag" /></svg></span><span class="m">Linklerime ekle</span></button>
+            <button type="button" class="sat" data-haber-yap="KaydetToggle"><span class="sim" style="--r:var(--kirmizi)"><svg class="simge"><use href="#s-ayrac" /></svg></span><span class="m"></span></button>
+            <button type="button" class="sat" data-haber-yap="OkunduToggle"><span class="sim" style="--r:var(--gri)"><svg class="simge"><use href="#s-posta" /></svg></span><span class="m"></span></button>
+        </div>
+        <button type="button" class="dugme tam" data-pencere-kapat>Kapat</button>
+    </dialog>
+</div>
 
 @section Scripts {
     <script src="~/js/radar.js" asp-append-version="true"></script>

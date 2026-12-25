@@ -1,57 +1,31 @@
-@model Mizan.Models.ViewModels.LoginViewModel
+@model LoginViewModel
 @{
-    ViewData["Title"] = "Giriş Yap";
+    ViewData["Title"] = "Giriş yap";
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/hesap.css" asp-append-version="true" />
+}
+<main class="sayfa giris">
+    <span class="sim"><svg class="simge"><use href="#s-mizan" /></svg></span>
+    <h1>Mizan</h1>
+    <p class="soluk">Görevlerin, notların ve paran bir arada</p>
 
-<div class="auth-shell">
-    <div class="auth-card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
-            <span class="mizan-brand-mark">M</span>
-            <div>
-                <div style="font-size:17px;font-weight:600;letter-spacing:-0.02em;">Mizan</div>
-                <div style="font-size:12.5px;color:var(--text-muted);">Kişisel ajanda, not ve odak alanı</div>
-            </div>
+    <form asp-action="Login" method="post">
+        <input type="hidden" asp-for="ReturnUrl" />
+        <div class="uyari" asp-validation-summary="ModelOnly"></div>
+        <div class="kutu">
+            <label class="sat alan"><span>Kullanıcı adı</span><input asp-for="KullaniciAdi" required autocomplete="username" autocapitalize="none" autofocus /></label>
+            <span class="uyari" asp-validation-for="KullaniciAdi"></span>
+            <label class="sat alan"><span>Parola</span><input asp-for="Parola" required autocomplete="current-password" /></label>
+            <span class="uyari" asp-validation-for="Parola"></span>
+            <label class="sat alan"><span>Oturumum açık kalsın</span><input asp-for="BeniHatirla" class="anahtar" /></label>
         </div>
+        <button type="submit" class="dugme dolu">Giriş yap</button>
+    </form>
 
-        <form asp-action="Login" method="post">
-            @Html.AntiForgeryToken()
-            <input type="hidden" asp-for="ReturnUrl" />
+    <p>Hesabın yok mu? <a class="bag" asp-action="Register">Hesap aç</a></p>
 
-            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-            <div class="mizan-form-group">
-                <label asp-for="KullaniciAdi" class="mizan-label"></label>
-                <input asp-for="KullaniciAdi" class="mizan-input" placeholder="admin veya kullanici" autocomplete="username" autofocus />
-                <span asp-validation-for="KullaniciAdi" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Parola" class="mizan-label"></label>
-                <input asp-for="Parola" class="mizan-input" placeholder="••••" autocomplete="current-password" />
-                <span asp-validation-for="Parola" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group" style="display:flex;align-items:center;justify-content:space-between;">
-                <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);cursor:pointer;">
-                    <input asp-for="BeniHatirla" type="checkbox" />
-                    <span>Beni hatırla</span>
-                </label>
-            </div>
-
-            <button type="submit" class="btn-mizan btn-mizan-primary" style="width:100%;padding:10px 16px;">
-                Giriş Yap
-            </button>
-        </form>
-
-        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-muted);">
-            <span>Hesabın yok mu?</span>
-            <a asp-action="Register" style="color:var(--text-primary);font-weight:500;">Yeni hesap oluştur</a>
-        </div>
-
-        <environment include="Development">
-            <div style="margin-top:16px;padding:10px 12px;border-radius:8px;background:rgba(255,255,255,0.03);border:1px solid var(--border-hairline);font-size:12px;color:var(--text-muted);">
-                Demo hesaplar: <strong style="color:var(--text-secondary);">admin / 1234</strong> veya <strong style="color:var(--text-secondary);">kullanici / 1234</strong> (ilk girişte parola değiştirilir)
-            </div>
-        </environment>
-    </div>
-</div>
+    <environment include="Development">
+        <p class="ipucu">Deneme hesapları: admin / 1234 ve kullanici / 1234. İlk girişte yeni parola istenir.</p>
+    </environment>
+</main>

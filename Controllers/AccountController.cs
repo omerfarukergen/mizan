@@ -14,7 +14,7 @@ using Mizan.Services;
 
 namespace Mizan.Controllers
 {
-    public class AccountController : Controller
+    public class AccountController : MizanBaseController
     {
         private readonly MizanDbContext _context;
         private readonly IEmailService _emailService;
@@ -69,7 +69,7 @@ namespace Mizan.Controllers
             {
                 _logger.LogWarning("Çok fazla giriş denemesi engellendi. Adres: {Adres}", adres);
                 ModelState.AddModelError(string.Empty,
-                    $"Çok fazla giriş denemesi yapıldı. Lütfen {GirisDenemeSinirlayici.Pencere.TotalMinutes:0} dakika sonra tekrar deneyin.");
+                    $"Çok fazla giriş denemesi yapıldı. {GirisDenemeSinirlayici.Pencere.TotalMinutes:0} dakika sonra tekrar dene.");
                 return View(model);
             }
 
@@ -170,7 +170,6 @@ namespace Mizan.Controllers
         }
 
         [HttpPost]
-        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
@@ -180,48 +179,37 @@ namespace Mizan.Controllers
 
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult AccessDenied()
-        {
-            return View();
-        }
+        public IActionResult AccessDenied() => StatusCode(StatusCodes.Status403Forbidden);
 
         [HttpGet]
-        [Authorize]
         public async Task<IActionResult> Profil()
         {
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null) return NotFound();
 
-            var model = await ProfilViewModelOlusturAsync(kullanici);
-            return View(model);
+            return View(await ProfilViewModelOlusturAsync(kullanici));
         }
 
         [HttpPost]
-        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Profil(ProfilViewModel model, IFormFile? profilResmi)
         {
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null) return NotFound();
 
+            string? yeniResim = null;
             if (profilResmi != null && profilResmi.Length > 0)
             {
                 var (basarili, yolVeyaHata) = await ProfilResmiKaydetAsync(profilResmi);
-                if (!basarili)
-                {
-                    ModelState.AddModelError("profilResmi", yolVeyaHata);
-                }
-                else
-                {
-                    FizikselDosyaSil(kullanici.ProfilResmiYolu);
-                    kullanici.ProfilResmiYolu = yolVeyaHata;
-                }
+                if (!basarili) ModelState.AddModelError("profilResmi", yolVeyaHata);
+                else yeniResim = yolVeyaHata;
             }
 
             if (!ModelState.IsValid)
             {
+                FizikselDosyaSil(yeniResim);
                 var doluModel = await ProfilViewModelOlusturAsync(kullanici);
                 doluModel.AdSoyad = model.AdSoyad;
                 doluModel.Email = model.Email;
@@ -245,19 +233,23 @@ namespace Mizan.Controllers
             kullanici.EmailHatirlatmaAktif = model.EmailHatirlatmaAktif;
             kullanici.TarayiciBildirimAktif = model.TarayiciBildirimAktif;
 
+            // Eski fotoğraf ancak yenisi kaydedildikten sonra silinir
+            var eskiResim = yeniResim == null ? null : kullanici.ProfilResmiYolu;
+            kullanici.ProfilResmiYolu = yeniResim ?? kullanici.ProfilResmiYolu;
+
             await _context.SaveChangesAsync();
+            FizikselDosyaSil(eskiResim);
             await SignInKullaniciAsync(kullanici, true);
 
-            TempData["Mesaj"] = "Profil ve tercihleriniz kaydedildi.";
+            TempData["Mesaj"] = "Hesap bilgilerin kaydedildi.";
             return RedirectToAction(nameof(Profil));
         }
 
         [HttpPost]
-        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ProfilResmiKaldir()
         {
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici != null && !string.IsNullOrWhiteSpace(kullanici.ProfilResmiYolu))
             {
@@ -272,24 +264,23 @@ namespace Mizan.Controllers
         }
 
         [HttpPost]
-        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SifreDegistir(SifreDegistirViewModel model)
         {
             if (!ModelState.IsValid)
             {
-                TempData["Hata"] = "Lütfen parola alanlarını eksiksiz ve uyumlu doldurun (en az 8 karakter).";
+                TempData["Hata"] = "Parola değişmedi. Yeni parola en az 8 karakter olmalı ve iki kutuya da aynısı yazılmalı.";
                 return RedirectToAction(nameof(Profil));
             }
 
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null) return NotFound();
 
             var mevcutGecerli = await ParolaDogrulaVeGerekirseYukseltAsync(kullanici, model.MevcutParola);
             if (!mevcutGecerli)
             {
-                TempData["Hata"] = "Mevcut parolanız hatalı.";
+                TempData["Hata"] = "Parola değişmedi. Şimdiki parolan yanlış.";
                 return RedirectToAction(nameof(Profil));
             }
 
@@ -297,43 +288,51 @@ namespace Mizan.Controllers
             await _context.SaveChangesAsync();
             await SignInKullaniciAsync(kullanici, true, parolaDegistirmeli: false);
 
-            TempData["Mesaj"] = "Parolanız başarıyla güncellendi.";
+            TempData["Mesaj"] = "Parolan güncellendi. Diğer cihazlardaki oturumların kapatıldı.";
             return RedirectToAction(nameof(Profil));
         }
 
         [HttpPost]
-        [Authorize]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> TestMailGonder()
         {
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null || string.IsNullOrWhiteSpace(kullanici.Email))
             {
-                TempData["Hata"] = "Önce geçerli bir e-posta adresi kaydedin.";
+                TempData["Hata"] = "Önce e-posta adresini yazıp kaydet.";
                 return RedirectToAction(nameof(Profil));
             }
 
-            var html = $@"
-<div style=""background:#121214;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:28px;border-radius:12px;max-width:480px;margin:0 auto;border:1px solid #27272a;"">
-  <div style=""font-size:12px;color:#a1a1aa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;"">Mizan</div>
-  <h2 style=""margin:0 0 10px;font-size:19px;color:#f4f4f5;"">Hatırlatma E-Postası Hazır ✓</h2>
-  <p style=""margin:0;font-size:14px;color:#a1a1aa;line-height:1.6;"">Merhaba {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, Mizan e-posta bildirimlerin başarıyla bağlandı. Görevlerine hatırlatma zamanı eklediğinde buraya otomatik bildirim gelecek.</p>
-</div>";
+            if (!_emailService.AyarliMi)
+            {
+                TempData["Hata"] = "E-posta gönderilmedi: uygulamada e-posta ayarı yapılmamış.";
+                return RedirectToAction(nameof(Profil));
+            }
 
-            var basarili = await _emailService.SendEmailAsync(kullanici.Email, "Mizan — Test Hatırlatma E-Postası", html);
-            TempData["Mesaj"] = basarili
+            if (!_denemeSinirlayici.TestEpostasinaIzinVar(kullaniciId))
+            {
+                TempData["Hata"] = $"Çok fazla test e-postası istedin. {GirisDenemeSinirlayici.Pencere.TotalMinutes:0} dakika sonra yeniden dene.";
+                return RedirectToAction(nameof(Profil));
+            }
+
+            var html = EpostaSablonu.Sayfa(
+                "E-postan çalışıyor",
+                $"Merhaba {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, hatırlatma saati verdiğin işler bu adrese gelecek.",
+                "",
+                "Bu e-postayı Hesap sayfasından sen istedin.");
+            var basarili = await _emailService.SendEmailAsync(kullanici.Email, "Mizan deneme e-postası", html);
+            TempData[basarili ? "Mesaj" : "Hata"] = basarili
                 ? $"Test e-postası {kullanici.Email} adresine gönderildi."
-                : "E-posta gönderilemedi. Konsol loglarını kontrol edin.";
+                : "E-posta gönderilemedi. E-posta ayarlarını kontrol et.";
 
             return RedirectToAction(nameof(Profil));
         }
 
         [HttpGet]
-        [Authorize]
         public async Task<IActionResult> TamYedekIndir(CancellationToken cancellationToken)
         {
-            var kullaniciId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar
                 .AsNoTracking()
                 .FirstOrDefaultAsync(k => k.Id == kullaniciId, cancellationToken);
@@ -623,10 +622,9 @@ namespace Mizan.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<JsonResult> DurumGuncelle(int id)
         {
-            var mevcutId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            if (id == mevcutId)
+            if (id == AktifKullaniciId)
             {
-                return Json(new { success = false, message = "Kendi hesabınızı pasif yapamazsınız." });
+                return Json(new { success = false, message = "Kendi hesabını kapatamazsın." });
             }
 
             var kullanici = await _context.Kullanicilar.FindAsync(id);
@@ -651,26 +649,12 @@ namespace Mizan.Controllers
                 .AsNoTracking()
                 .CountAsync(n => n.KullaniciId == kullanici.Id && n.Durum == 1);
 
-            var aliskanliklar = await _context.Aliskanliklar
-                .AsNoTracking()
-                .Include(a => a.Kayitlar)
-                .Where(a => a.KullaniciId == kullanici.Id && a.Durum == 1)
+            var gunler = await _context.AliskanlikKayitlari
+                .Where(k => k.TamamlandiMi && k.Aliskanlik!.KullaniciId == kullanici.Id && k.Aliskanlik.Durum == 1)
+                .Select(k => new { k.AliskanlikId, k.Tarih })
                 .ToListAsync();
 
-            int enUzunSeri = 0;
-            foreach (var a in aliskanliklar)
-            {
-                var gunler = a.Kayitlar.Where(k => k.TamamlandiMi).Select(k => k.Tarih.Date).OrderBy(d => d).ToList();
-                int aktif = 0;
-                DateTime? onceki = null;
-                foreach (var g in gunler)
-                {
-                    if (onceki.HasValue && (g - onceki.Value).Days == 1) aktif++;
-                    else aktif = 1;
-                    if (aktif > enUzunSeri) enUzunSeri = aktif;
-                    onceki = g;
-                }
-            }
+            var enUzunSeri = gunler.GroupBy(k => k.AliskanlikId, k => k.Tarih.Date).Select(SeriHelper.EnUzun).DefaultIfEmpty().Max();
 
             return new ProfilViewModel
             {
@@ -765,7 +749,8 @@ namespace Mizan.Controllers
                 new("ProfilResmi", kullanici.ProfilResmiYolu ?? string.Empty),
                 new("ParaBirimi", string.IsNullOrWhiteSpace(kullanici.ParaBirimi) ? "₺" : kullanici.ParaBirimi),
                 new("TarayiciBildirim", kullanici.TarayiciBildirimAktif ? "1" : "0"),
-                new(ClaimTypes.Role, kullanici.Rol)
+                new(ClaimTypes.Role, kullanici.Rol),
+                new(OturumDamgasi.ClaimTuru, OturumDamgasi.Hesapla(kullanici.Parola))
             };
 
             if (parolaDegistirmeli ?? User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1"))

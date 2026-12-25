@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Mizan.Models.ViewModels;
 using Mizan.Services;
@@ -8,18 +7,37 @@ namespace Mizan.Controllers
     public class AjandaController : MizanBaseController
     {
         private readonly IPanelService _panelService;
+        private readonly IHaftaService _haftaService;
 
-        public AjandaController(IPanelService panelService)
+        public AjandaController(IPanelService panelService, IHaftaService haftaService)
         {
             _panelService = panelService;
+            _haftaService = haftaService;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
         {
-            var fallbackAd = User.FindFirstValue("AdSoyad") ?? User.Identity?.Name;
-            var model = await _panelService.PanelVerisiGetirAsync(AktifKullaniciId, fallbackAd, cancellationToken);
-            return View(model);
+            return View(await _haftaService.HaftaGetirAsync(AktifKullaniciId, cancellationToken: cancellationToken));
+        }
+
+        /// <summary>Bir kayıt değişince ekranın yenilenecek parçaları.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Hafta(DateTime? acik, CancellationToken cancellationToken)
+        {
+            return PartialView("_Hafta", await _haftaService.HaftaGetirAsync(AktifKullaniciId, acik, cancellationToken));
+        }
+
+        [HttpGet]
+        public async Task<JsonResult> MenuSayilari(CancellationToken cancellationToken)
+        {
+            return Json(await _haftaService.MenuSayilariAsync(AktifKullaniciId, cancellationToken));
+        }
+
+        [HttpPost]
+        public async Task<JsonResult> GecikenleriTasi(CancellationToken cancellationToken)
+        {
+            return Json(new { success = true, sayi = await _panelService.GecikenleriTasiAsync(AktifKullaniciId, cancellationToken) });
         }
 
         [HttpGet]
@@ -46,26 +64,6 @@ namespace Mizan.Controllers
                 return AjaxHata("Geçersiz işlem verisi.");
 
             var sonuc = await _panelService.AsistanIslemKaydetAsync(AktifKullaniciId, request, cancellationToken);
-            return Json(sonuc);
-        }
-
-        [HttpPost]
-        public async Task<JsonResult> HizliHarcamaKaydet([FromBody] HizliHarcamaRequest request, CancellationToken cancellationToken)
-        {
-            if (request == null || string.IsNullOrWhiteSpace(request.Baslik) || request.Tutar <= 0)
-                return AjaxHata("Geçersiz işlem bilgisi.");
-
-            var sonuc = await _panelService.HizliHarcamaKaydetAsync(AktifKullaniciId, request, cancellationToken);
-            return Json(sonuc);
-        }
-
-        [HttpPost]
-        public async Task<JsonResult> HizliGorevKaydet([FromBody] HizliGorevRequest request, CancellationToken cancellationToken)
-        {
-            if (request == null || string.IsNullOrWhiteSpace(request.Baslik))
-                return AjaxHata("Geçersiz görev bilgisi.");
-
-            var sonuc = await _panelService.HizliGorevKaydetAsync(AktifKullaniciId, request, cancellationToken);
             return Json(sonuc);
         }
 
@@ -99,22 +97,6 @@ namespace Mizan.Controllers
     public class AsistanSoruRequest
     {
         public string Mesaj { get; set; } = string.Empty;
-    }
-
-    public class HizliHarcamaRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public string? IslemTuru { get; set; }
-        public string? TahminiKategori { get; set; }
-        public DateTime? Tarih { get; set; }
-    }
-
-    public class HizliGorevRequest
-    {
-        public string Baslik { get; set; } = string.Empty;
-        public DateTime? TahminiSonTarih { get; set; }
-        public string? Oncelik { get; set; }
     }
 
     public class GunuKapatRequest

@@ -1,0 +1,71 @@
+@model Harcama
+@{
+    // Hem "Kayıt ekle" penceresinde hem ekleme ve düzenleme sayfalarında kullanılır
+    var yeni = Model.Id == 0;
+    var pencerede = ViewData["Pencerede"] is true;
+    var kategoriler = (List<Kategori>)ViewBag.Kategoriler;
+    var fisHatasi = ViewData.ModelState["fisResmi"]?.Errors.FirstOrDefault()?.ErrorMessage;
+}
+<form asp-action="@(yeni ? "Olustur" : "Duzenle")" asp-route-id="@(yeni ? null : Model.Id)" asp-route-tab="@(pencerede ? ViewData["ParaSekmesi"] : null)" method="post" enctype="multipart/form-data" data-para-form autocomplete="off">
+    <input type="hidden" asp-for="Id" disabled="@yeni" />
+    <div asp-validation-summary="ModelOnly" class="uyari"></div>
+
+    <div class="secenekler" role="radiogroup" aria-label="Tür">
+        @foreach (var tur in new[] { "Gider", "Gelir" })
+        {
+            <label class="secenek"><input asp-for="IslemTuru" id="tur-@tur" type="radio" value="@tur" /><span>@tur</span></label>
+        }
+    </div>
+
+    <div class="kutu grup">
+        <label class="sat alan"><span>Tutar</span><input asp-for="Tutar" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0" value="@(Model.Tutar == 0 ? "" : Model.Tutar.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" autofocus="@yeni" /></label>
+        <span asp-validation-for="Tutar" class="uyari"></span>
+        <label class="sat alan"><span>Başlık</span><input asp-for="Baslik" required placeholder="Market, kira, burs" /></label>
+        <span asp-validation-for="Baslik" class="uyari"></span>
+        <label class="sat alan"><span>Tarih</span><input asp-for="Tarih" type="date" required /></label>
+        <span asp-validation-for="Tarih" class="uyari"></span>
+        <label class="sat alan"><span>Kategori</span>
+            <select asp-for="KategoriId" data-kategori-sec>
+                <option value="">Yok</option>
+                @foreach (var k in kategoriler)
+                {
+                    <option value="@k.Id" data-tur="@(k.Tur == "Gelir" ? "Gelir" : "Gider")">@k.KategoriAdi</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    @if (yeni)
+    {
+        <div class="kutu grup yinele">
+            <label class="sat alan"><span>Yinelensin</span><input type="checkbox" class="anahtar" name="tekrarEdenOlsun" value="true" /></label>
+            <label class="sat alan"><span>Ne sıklıkta</span>
+                <select name="periyot">
+                    <option value="Aylik">Her ay</option>
+                    <option value="Haftalik">Her hafta</option>
+                    <option value="Yillik">Her yıl</option>
+                </select>
+            </label>
+            <label class="sat alan"><span>Bu seferkini de ekle</span><input type="checkbox" class="anahtar" name="buDonemIsle" value="true" checked /></label>
+        </div>
+    }
+
+    <div class="kutu grup">
+        <label class="sat alan"><span>Not</span><input asp-for="HesaplamaNotu" placeholder="İsteğe bağlı" /></label>
+        <span asp-validation-for="HesaplamaNotu" class="uyari"></span>
+        <label class="sat alan"><span>@(Model.FisResmiYolu == null ? "Fiş fotoğrafı" : "Yeni fiş fotoğrafı")</span><input type="file" name="fisResmi" accept=".jpg,.jpeg,.png,.webp,.gif" /></label>
+        <span class="uyari">@fisHatasi</span>
+    </div>
+
+    <div class="ayak grup">
+        <button type="submit" class="dugme dolu">Kaydet</button>
+        @if (pencerede)
+        {
+            <button type="button" class="dugme" data-pencere-kapat>Vazgeç</button>
+        }
+        else
+        {
+            <a class="dugme" asp-action="Index" asp-route-tab="@(yeni ? null : "hareketler")">Vazgeç</a>
+        }
+    </div>
+</form>

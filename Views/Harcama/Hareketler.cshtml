@@ -1,0 +1,91 @@
+@model HareketlerViewModel
+@{
+    ViewData["Title"] = "Hareketler";
+    ViewData["ParaSekmesi"] = "hareketler";
+    ViewData["YeniTur"] = Model.Filtre.IslemTuru == "Gelir" ? "Gelir" : "Gider";
+    var pb = User.ParaBirimi();
+    var f = Model.Filtre;
+    var sayfa = Model.Kayitlar;
+    var baslangic = f.Baslangic?.ToString("yyyy-MM-dd");
+    var bitis = f.Bitis?.ToString("yyyy-MM-dd");
+
+    // Tür ve kategori değişirken yazılan arama ve tarih aralığı korunur
+    string Liste(string? islemTuru = null, int? kategoriId = null) => Url.Action("Index", new { tab = "hareketler", islemTuru, kategoriId, arama = f.Arama, baslangic, bitis })!;
+    string SayfaYolu(int n) => Url.Action("Index", new { tab = "hareketler", islemTuru = f.IslemTuru, kategoriId = f.KategoriId, arama = f.Arama, baslangic, bitis, sayfa = n })!;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/para.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">@(sayfa.TotalCount) kayıt@(Model.Gelir > 0 ? ", gelen " : "")@if (Model.Gelir > 0) {<span class="mizan-money">@BicimHelper.Para(Model.Gelir, pb)</span>}@(Model.Gider > 0 ? ", giden " : "")@if (Model.Gider > 0) {<span class="mizan-money">@BicimHelper.Para(Model.Gider, pb)</span>}</p>
+            <h1>Hareketler</h1>
+        </div>
+        <div>
+            <a class="dugme" asp-action="CsvIndir" asp-route-islemTuru="@f.IslemTuru" asp-route-kategoriId="@f.KategoriId" asp-route-arama="@f.Arama" asp-route-baslangic="@baslangic" asp-route-bitis="@bitis">Excel’e aktar</a>
+            <button type="button" class="dugme dolu" data-pencere="kayitPenceresi">Kayıt ekle</button>
+        </div>
+    </header>
+
+    <div class="iki">
+        <div>
+            @foreach (var ay in sayfa.Items.GroupBy(h => new DateTime(h.Tarih.Year, h.Tarih.Month, 1)))
+            {
+                <section class="grup">
+                    <header><h2>@ay.Key.ToString(ay.Key.Year == DateTime.Today.Year ? "MMMM" : "MMMM yyyy", BicimHelper.Tr)</h2></header>
+                    <ul class="kutu">
+                        @foreach (var h in ay)
+                        {
+                            <partial name="_Hareket" model="h" />
+                        }
+                    </ul>
+                </section>
+            }
+            @if (sayfa.TotalCount == 0)
+            {
+                <p class="kutu bos">@(f.Bos ? "Henüz kayıt yok. İlk gelirini ya da giderini ekle." : f.Arama != null ? $"“{f.Arama}” geçen kayıt yok." : "Bu seçimde kayıt yok.")</p>
+            }
+            <partial name="_Sayfalar" model="(sayfa.CurrentPage, sayfa.TotalPages, (Func<int, string>)SayfaYolu)" />
+        </div>
+
+        <aside class="suz">
+            <form class="ara-kutu" method="get" asp-action="Index" role="search">
+                <input type="hidden" name="tab" value="hareketler" />
+                <input type="hidden" name="islemTuru" value="@f.IslemTuru" disabled="@(f.IslemTuru == null)" />
+                <input type="hidden" name="kategoriId" value="@f.KategoriId" disabled="@(f.KategoriId == null)" />
+                <input type="hidden" name="baslangic" value="@baslangic" disabled="@(baslangic == null)" />
+                <input type="hidden" name="bitis" value="@bitis" disabled="@(bitis == null)" />
+                <svg class="simge"><use href="#s-ara" /></svg>
+                <input type="search" name="arama" value="@f.Arama" aria-label="Hareketlerde ara" placeholder="Hareketlerde ara" />
+            </form>
+            <nav class="kutu listeler" aria-label="Listeler">
+                <a class="sat" href="@Liste()" aria-current="@(f.IslemTuru == null && f.KategoriId == null ? "page" : null)"><span class="sim" style="--r:var(--yesil)"><svg class="simge"><use href="#s-para" /></svg></span><span class="m">Hepsi</span></a>
+                <a class="sat" href="@Liste("Gider")" aria-current="@(f.IslemTuru == "Gider" && f.KategoriId == null ? "page" : null)"><span class="sim" style="--r:var(--mavi)"><svg class="simge ters"><use href="#s-gelir" /></svg></span><span class="m">Giderler</span></a>
+                <a class="sat" href="@Liste("Gelir")" aria-current="@(f.IslemTuru == "Gelir" && f.KategoriId == null ? "page" : null)"><span class="sim" style="--r:var(--yesil)"><svg class="simge"><use href="#s-gelir" /></svg></span><span class="m">Gelirler</span></a>
+                @foreach (var k in Model.Kategoriler)
+                {
+                    <a class="sat" href="@Liste(kategoriId: k.Id)" aria-current="@(f.KategoriId == k.Id ? "page" : null)"><span class="sim nokta" style="--r:@ParaSimgesi.Bul(k.Tur == "Gelir", k).Renk"></span><span class="m">@k.KategoriAdi</span></a>
+                }
+            </nav>
+            <details class="kutu aralik" open="@(baslangic != null || bitis != null)">
+                <summary class="sat"><span class="m">Tarih aralığı</span><svg class="simge ok"><use href="#s-ok" /></svg></summary>
+                <form method="get" asp-action="Index" data-no-lock="1">
+                    <input type="hidden" name="tab" value="hareketler" />
+                    <input type="hidden" name="islemTuru" value="@f.IslemTuru" disabled="@(f.IslemTuru == null)" />
+                    <input type="hidden" name="kategoriId" value="@f.KategoriId" disabled="@(f.KategoriId == null)" />
+                    <input type="hidden" name="arama" value="@f.Arama" disabled="@(f.Arama == null)" />
+                    <label class="sat alan"><span>Başlangıç</span><input type="date" name="baslangic" value="@baslangic" /></label>
+                    <label class="sat alan"><span>Bitiş</span><input type="date" name="bitis" value="@bitis" /></label>
+                    <div class="ayak"><button type="submit" class="dugme">Göster</button>@if (baslangic != null || bitis != null) {<a class="bag" asp-action="Index" asp-route-tab="hareketler" asp-route-islemTuru="@f.IslemTuru" asp-route-kategoriId="@f.KategoriId" asp-route-arama="@f.Arama">Aralığı kaldır</a>}</div>
+                </form>
+            </details>
+        </aside>
+    </div>
+</div>
+
+<partial name="_Pencereler" />
+
+@section Scripts {
+    <script src="~/js/finance.js" asp-append-version="true"></script>
+}

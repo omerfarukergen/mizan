@@ -1,0 +1,44 @@
+@{
+    // Menüde ayrı yeri olmayan sayfalar, ait oldukları bölümün üstünde durur
+    var denetleyici = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var aksiyon = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var matris = Context.Request.Query["gorunum"] == "matris";
+    var paraSekmesi = ViewData["ParaSekmesi"] as string;
+    (string Ad, string Yol, bool Secili)[] baglar = denetleyici switch
+    {
+        "Takvim" or "Aliskanlik" or "Rapor" => [
+            ("Bugün", "/", false),
+            ("Ay", "/Takvim/Index", denetleyici == "Takvim"),
+            ("Alışkanlıklar", "/Aliskanlik/Index", denetleyici == "Aliskanlik"),
+            ("Haftalık özet", "/Rapor/Index", denetleyici == "Rapor")],
+        "Gorev" or "Inbox" => [
+            ("Görevler", "/Gorev/Index", denetleyici == "Gorev" && !matris),
+            ("Önem tablosu", "/Gorev/Index?gorunum=matris", matris),
+            ("Gelen kutusu", "/Inbox/Index", denetleyici == "Inbox")],
+        "Harcama" => [
+            ("Özet", "/Harcama/Index", aksiyon == "Index" && paraSekmesi == "ozet"),
+            ("Hareketler", "/Harcama/Index?tab=hareketler", aksiyon != "Index" || paraSekmesi == "hareketler"),
+            ("Sabit ödemeler", "/Harcama/Index?tab=tekrar", paraSekmesi == "tekrar"),
+            ("Bütçe", "/Harcama/Index?tab=butce", paraSekmesi == "butce")],
+        "Radar" => [
+            ("Haberler", "/Radar/Index", aksiyon == "Index"),
+            ("İlgi dalları", "/Radar/IlgiDallari", aksiyon == "IlgiDallari"),
+            ("Bülten", "/Radar/Bulten", aksiyon == "Bulten")],
+        "Account" or "CopKutusu" or "Kategori" => [
+            ("Hesap", "/Account/Profil", aksiyon == "Profil"),
+            ("Çöp kutusu", "/CopKutusu/Index", denetleyici == "CopKutusu"),
+            .. User.IsInRole("Admin")
+                ? new[] { ("Kategoriler", "/Kategori/Index", denetleyici == "Kategori"), ("Kullanıcılar", "/Account/Kullanicilar", aksiyon == "Kullanicilar") }
+                : []],
+        _ => []
+    };
+}
+@if (baglar.Length > 0)
+{
+    <nav class="alt-sayfalar" aria-label="Bölüm sayfaları">
+        @foreach (var (ad, yol, secili) in baglar)
+        {
+            <a href="@yol" aria-current="@(secili ? "page" : null)">@ad@if (ad == "Gelen kutusu") {<text> </text>@await Component.InvokeAsync("InboxRozet")}</a>
+        }
+    </nav>
+}

@@ -125,7 +125,11 @@ public partial class Tarayici(HttpClient istemci)
     public Task<HttpResponseMessage> GirisAsync(string ad, string parola) =>
         FormGonderAsync("/Account/Login", "/Account/Login", ("KullaniciAdi", ad), ("Parola", parola), ("BeniHatirla", "false"));
 
-    public async Task<HttpResponseMessage> FormGonderAsync(string sayfa, string aksiyon, params (string Ad, string Deger)[] alanlar)
+    public Task<HttpResponseMessage> FormGonderAsync(string sayfa, string aksiyon, params (string Ad, string Deger)[] alanlar) =>
+        DosyaliFormGonderAsync(sayfa, aksiyon, null, alanlar);
+
+    public async Task<HttpResponseMessage> DosyaliFormGonderAsync(string sayfa, string aksiyon,
+        (string Alan, string Ad, byte[] Icerik)? dosya, params (string Ad, string Deger)[] alanlar)
     {
         var html = await MetinAsync(sayfa);
         var form = FormDeseni().Matches(html)
@@ -141,15 +145,17 @@ public partial class Tarayici(HttpClient istemci)
             icerik.Add(new StringContent(WebUtility.HtmlDecode(Regex.Match(m.Value, "value=\"([^\"]*)\"").Groups[1].Value)), ad);
         }
         foreach (var (ad, deger) in alanlar) icerik.Add(new StringContent(deger), ad);
+        if (dosya is { } d) icerik.Add(new ByteArrayContent(d.Icerik), d.Alan, d.Ad);
 
         return await istemci.PostAsync(aksiyon, icerik);
     }
 
-    public async Task<HttpResponseMessage> AjaxAsync(string yol, string? jeton = null)
+    public async Task<HttpResponseMessage> AjaxAsync(string yol, string? jeton = null, object? govde = null)
     {
         var istek = new HttpRequestMessage(HttpMethod.Post, yol);
         istek.Headers.Add("Accept", "application/json");
         if (jeton != null) istek.Headers.Add("RequestVerificationToken", jeton);
+        if (govde != null) istek.Content = System.Net.Http.Json.JsonContent.Create(govde);
         return await istemci.SendAsync(istek);
     }
 

@@ -1,0 +1,122 @@
+@model ButceViewModel
+@{
+    ViewData["Title"] = "Bütçe";
+    ViewData["ParaSekmesi"] = "butce";
+    var pb = User.ParaBirimi();
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/para.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">@DateTime.Today.ToString("MMMM yyyy", BicimHelper.Tr)</p>
+            <h1>Bütçe</h1>
+        </div>
+    </header>
+
+    <div class="iki">
+        <section class="grup" data-parca="kategoriler">
+            <header><h2>Aylık limitler</h2><button type="button" class="kaldir" data-pencere="kategoriPenceresi">Yeni kategori</button></header>
+            <ul class="kutu">
+                @foreach (var k in Model.Kategoriler)
+                {
+                    var (simge, renk) = ParaSimgesi.Bul(false, k.Kategori);
+                    var asim = k.Limit is { } limit ? k.Harcanan - limit : 0;
+                    var dolu = k.Limit is > 0 ? (int)Math.Clamp(k.Harcanan / k.Limit.Value * 100, 0, 100) : 0;
+                    <li>
+                        <form class="sat limit" asp-action="ButceLimitiGuncelle" method="post" autocomplete="off">
+                            <input type="hidden" name="kategoriId" value="@k.Kategori.Id" />
+                            <input type="hidden" name="__Invariant" value="aylikLimit" />
+                            <span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                            <span class="m">
+                                <b>@k.Kategori.KategoriAdi</b>
+                                @if (k.Limit is > 0)
+                                {
+                                    <span class="yol"><i style="--r:var(--@(asim > 0 ? "kirmizi" : dolu >= 80 ? "turuncu" : "mavi"));width:@dolu%"></i></span>
+                                }
+                                @if (asim > 0)
+                                {
+                                    <small class="hata">Limiti <span class="mizan-money">@BicimHelper.Para(asim, pb)</span> aştın</small>
+                                }
+                                else
+                                {
+                                    <small><span class="mizan-money">@BicimHelper.Para(k.Harcanan, pb)</span> harcandı</small>
+                                }
+                            </span>
+                            <button type="submit" class="dugme" hidden>Kaydet</button>
+                            <input class="limit-tutar" type="number" inputmode="decimal" name="aylikLimit" step="0.01" min="0" value="@k.Limit?.ToString("0.##", inv)" placeholder="Limit yok" aria-label="@k.Kategori.KategoriAdi aylık limiti" />
+                        </form>
+                    </li>
+                }
+            </ul>
+
+            @if (Model.Kendi.Count > 0)
+            {
+                <header class="grup-bas grup"><h2>Kendi kategorilerin</h2></header>
+                <ul class="kutu">
+                    @foreach (var k in Model.Kendi)
+                    {
+                        <li><div class="sat"><span class="sim nokta" style="--r:@k.Renk"></span><span class="m">@k.KategoriAdi<small>@(k.Tur == "Gelir" ? "Gelir" : "Gider")</small></span><button type="button" class="kaldir" data-kategori-sil="@k.Id" data-ad="@k.KategoriAdi">Sil</button></div></li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <div>
+            @foreach (var h in Model.Hedefler)
+            {
+                <section class="grup" data-hedef="@h.Id">
+                    <header>
+                        <h2>@h.Baslik</h2>
+                        <form asp-action="HedefSil" asp-route-id="@h.Id" method="post" data-confirm="“@h.Baslik” hedefi silinecek." data-confirm-title="Hedefi sil" data-confirm-ok="Sil"><button type="submit" class="kaldir">Sil</button></form>
+                    </header>
+                    <div class="kutu">
+                        <div class="para">
+                            <p class="soluk"><span class="mizan-money">@BicimHelper.Para(h.HedefTutar, pb)</span> hedefin@(h.HedefTarih is { } son ? $", {son.ToString("d MMMM yyyy", BicimHelper.Tr)}" : "")</p>
+                            <p class="dev mizan-money">@BicimHelper.Para(h.BirikenTutar, pb)</p>
+                            <span class="yol kalin"><i style="--r:var(--yesil);width:@((int)Math.Clamp(h.BirikenTutar / h.HedefTutar * 100, 0, 100))%"></i></span>
+                            @if (h.BirikenTutar >= h.HedefTutar)
+                            {
+                                <p class="soluk">Hedefe ulaştın.</p>
+                            }
+                            else
+                            {
+                                <p class="soluk"><span class="mizan-money">@BicimHelper.Para(h.HedefTutar - h.BirikenTutar, pb)</span> kaldı.</p>
+                            }
+                        </div>
+                        <form class="sat alan biriktir" data-hedef-para="@h.Id" data-no-lock="1" autocomplete="off">
+                            <input type="number" inputmode="decimal" name="tutar" step="0.01" min="0.01" required placeholder="Eklenecek tutar" aria-label="@h.Baslik için eklenecek tutar" />
+                            <button type="submit" class="dugme">Para ekle</button>
+                        </form>
+                    </div>
+                </section>
+            }
+
+            <section class="grup">
+                <header><h2>Yeni birikim hedefi</h2></header>
+                <form asp-action="HedefEkle" method="post" autocomplete="off">
+                    <input type="hidden" name="__Invariant" value="HedefTutar" />
+                    <input type="hidden" name="__Invariant" value="BirikenTutar" />
+                    <div class="kutu">
+                        <label class="sat alan"><span>Adı</span><input name="Baslik" required maxlength="150" placeholder="Tatil" /></label>
+                        <label class="sat alan"><span>Hedef tutar</span><input name="HedefTutar" type="number" inputmode="decimal" step="0.01" min="1" required placeholder="0" /></label>
+                        <label class="sat alan"><span>Şimdiye dek biriken</span><input name="BirikenTutar" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" /></label>
+                        <label class="sat alan"><span>Son tarih</span><input name="HedefTarih" type="date" /></label>
+                    </div>
+                    <div class="ayak grup"><button type="submit" class="dugme dolu">Ekle</button></div>
+                </form>
+            </section>
+
+            <div class="kutu grup">
+                <a class="sat" href="/Account/Profil"><span class="sim" style="--r:var(--yesil)"><svg class="simge"><use href="#s-bayrak" /></svg></span><span class="m">Aylık tasarruf hedefi</span><span class="son @(Model.TasarrufHedefi is > 0 ? "mizan-money" : "")">@(Model.TasarrufHedefi is > 0 ? BicimHelper.Para(Model.TasarrufHedefi.Value, pb) : "Yok")</span><svg class="simge ok"><use href="#s-ok" /></svg></a>
+            </div>
+        </div>
+    </div>
+    <partial name="_KategoriPenceresi" />
+</div>
+
+@section Scripts {
+    <script src="~/js/finance.js" asp-append-version="true"></script>
+}

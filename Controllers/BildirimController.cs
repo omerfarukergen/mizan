@@ -1,5 +1,3 @@
-using System.Security.Claims;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
@@ -31,7 +29,7 @@ namespace Mizan.Controllers
                 .Select(b => new
                 {
                     id = b.Id,
-                    baslik = b.Baslik,
+                    baslik = b.Tur == "Radar" ? "Radar'da önemli haber" : b.Baslik, // eski kayıtlarda başka başlık var
                     mesaj = b.Mesaj,
                     tur = b.Tur,
                     okunduMu = b.OkunduMu,

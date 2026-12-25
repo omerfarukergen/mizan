@@ -1,0 +1,110 @@
+@model SabitOdemelerViewModel
+@{
+    ViewData["Title"] = "Sabit ödemeler";
+    ViewData["ParaSekmesi"] = "tekrar";
+    var pb = User.ParaBirimi();
+    var kalan = Model.AylikGelir - Model.AylikGider;
+
+    string Siklik(SabitOdeme s) => s.Islem.Periyot switch
+    {
+        "Haftalik" => $"Her {s.Sonraki.ToString("dddd", BicimHelper.Tr)}",
+        "Yillik" => $"Her yıl {s.Sonraki.ToString("d MMMM", BicimHelper.Tr)}",
+        _ => $"Her ayın {BicimHelper.AyinGunu(s.Islem.IslemGunu)}"
+    };
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/para.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">Günü gelince kendiliğinden kayda geçer</p>
+            <h1>Sabit ödemeler</h1>
+        </div>
+    </header>
+
+    <div class="iki">
+        <div>
+            <section class="kutu">
+                <h2 class="gizli-baslik">Aylık toplam</h2>
+                <dl class="uc">
+                    <div><dt>Ayda gelen</dt><dd class="mizan-money">@BicimHelper.Para(Model.AylikGelir, pb)</dd></div>
+                    <div><dt>Ayda giden</dt><dd class="mizan-money">@BicimHelper.Para(Model.AylikGider, pb)</dd></div>
+                    <div><dt>Kalan</dt><dd class="mizan-money">@((kalan < 0 ? "−" : "") + BicimHelper.Para(kalan, pb))</dd></div>
+                </dl>
+            </section>
+
+            @foreach (var grup in Model.Odemeler.GroupBy(o => !o.Islem.AktifMi ? "Durdurulanlar" : o.Islem.IslemTuru == "Gelir" ? "Gelirler" : "Giderler").OrderBy(g => g.Key switch { "Giderler" => 0, "Gelirler" => 1, _ => 2 }))
+            {
+                <section class="grup">
+                    <header><h2>@grup.Key</h2></header>
+                    <ul class="kutu">
+                        @foreach (var s in grup)
+                        {
+                            var (simge, renk) = ParaSimgesi.Bul(s.Islem);
+                            var gelir = s.Islem.IslemTuru == "Gelir";
+                            <li>
+                                <details class="ayrinti">
+                                    <summary class="sat">
+                                        <span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                                        <span class="m"><b>@s.Islem.Baslik</b><small>@Siklik(s)@(s.Islem.AktifMi ? $", {BicimHelper.GunSonra(s.Sonraki)}" : "")</small></span>
+                                        <span class="mizan-money son @(gelir ? "arti" : "")">@BicimHelper.IsaretliPara(gelir ? s.Islem.Tutar : -s.Islem.Tutar, pb)</span>
+                                        <svg class="simge ok"><use href="#s-ok" /></svg>
+                                    </summary>
+                                    <label class="sat alan"><span>@(s.Islem.AktifMi ? "Kayda geçsin" : "Yeniden kayda geçsin")</span><input type="checkbox" class="anahtar" data-sabit="@s.Islem.Id" checked="@s.Islem.AktifMi" /></label>
+                                    <form asp-action="TekrarSil" asp-route-id="@s.Islem.Id" method="post" data-confirm="“@s.Islem.Baslik” artık kendiliğinden eklenmeyecek. Eski kayıtların durur." data-confirm-title="Sabit ödemeyi sil" data-confirm-ok="Sil">
+                                        <button type="submit" class="sat sil">Sil</button>
+                                    </form>
+                                </details>
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+            @if (Model.Odemeler.Count == 0)
+            {
+                <p class="kutu bos grup">Kira, burs, abonelik gibi yinelenenleri yan taraftan ekle.</p>
+            }
+        </div>
+
+        <section class="grup">
+            <header><h2>Yeni sabit ödeme</h2></header>
+            <form asp-action="TekrarEkle" method="post" data-para-form autocomplete="off">
+                <input type="hidden" name="__Invariant" value="Tutar" />
+                <div class="secenekler" role="radiogroup" aria-label="Tür">
+                    <label class="secenek"><input type="radio" name="IslemTuru" value="Gider" checked /><span>Gider</span></label>
+                    <label class="secenek"><input type="radio" name="IslemTuru" value="Gelir" /><span>Gelir</span></label>
+                </div>
+                <div class="kutu grup">
+                    <label class="sat alan"><span>Başlık</span><input name="Baslik" required maxlength="150" placeholder="Kira" /></label>
+                    <label class="sat alan"><span>Tutar</span><input name="Tutar" type="number" inputmode="decimal" step="0.01" min="0.01" required placeholder="0" /></label>
+                    <label class="sat alan"><span>Kategori</span>
+                        <select name="KategoriId" data-kategori-sec>
+                            <option value="">Yok</option>
+                            @foreach (var k in Model.Kategoriler)
+                            {
+                                <option value="@k.Id" data-tur="@(k.Tur == "Gelir" ? "Gelir" : "Gider")">@k.KategoriAdi</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="sat alan"><span>Ne sıklıkta</span>
+                        <select name="Periyot">
+                            <option value="Aylik">Her ay</option>
+                            <option value="Haftalik">Her hafta</option>
+                            <option value="Yillik">Her yıl</option>
+                        </select>
+                    </label>
+                    <label class="sat alan" data-gun><span>Ayın kaçında</span><input name="IslemGunu" type="number" inputmode="numeric" min="1" max="31" value="@DateTime.Today.Day" required /></label>
+                </div>
+                <p class="ipucu" data-haftalik>Bugünden başlar, her hafta aynı gün eklenir.</p>
+                <p class="ipucu" data-yillik>Her yıl @BicimHelper.AyIcinde(DateTime.Today) bu gün eklenir.</p>
+                <div class="ayak grup"><button type="submit" class="dugme dolu">Ekle</button></div>
+            </form>
+        </section>
+    </div>
+    <partial name="_KategoriPenceresi" />
+</div>
+
+@section Scripts {
+    <script src="~/js/finance.js" asp-append-version="true"></script>
+}

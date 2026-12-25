@@ -422,7 +422,7 @@ namespace Mizan.Services
                         TekrarEdenMi = item.TekrarEdenMi == true,
                         Periyot = item.TekrarEdenMi == true ? (periyot ?? "Aylik") : null,
                         KisaAciklama = string.IsNullOrWhiteSpace(item.KisaAciklama)
-                            ? $"{tur}{(katAdi != null ? $" · {katAdi}" : "")}"
+                            ? $"{tur}{(katAdi != null ? $", {katAdi}" : "")}"
                             : item.KisaAciklama.Trim()
                     });
                 }

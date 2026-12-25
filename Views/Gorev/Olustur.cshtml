@@ -1,74 +1,8 @@
-@model Mizan.Models.Gorev
+@model Gorev
 @{
-    ViewData["Title"] = "Yeni Görev";
+    ViewData["Title"] = "Yeni görev";
 }
-
-<div class="mizan-container" style="max-width:640px;">
-    <div class="page-header">
-        <div>
-            <div class="page-eyebrow">Görevler</div>
-            <h1 class="page-title">Yeni Görev</h1>
-        </div>
-        <a asp-action="Index" class="btn-mizan btn-mizan-ghost btn-sm">← Listeye Dön</a>
-    </div>
-
-    <div class="mizan-card">
-        <form asp-action="Olustur" method="post">
-            @Html.AntiForgeryToken()
-            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Baslik" class="mizan-label"></label>
-                <input asp-for="Baslik" class="mizan-input" placeholder="Örn: Proje sunumunu hazırla" autofocus />
-                <span asp-validation-for="Baslik" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Aciklama" class="mizan-label"></label>
-                <textarea asp-for="Aciklama" class="mizan-textarea" placeholder="Kısa bir not veya alt adımlar..."></textarea>
-                <span asp-validation-for="Aciklama" class="field-validation-error"></span>
-            </div>
-
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;">
-                <div class="mizan-form-group">
-                    <label asp-for="KategoriId" class="mizan-label"></label>
-                    <select asp-for="KategoriId" asp-items="ViewBag.Kategoriler" class="mizan-select">
-                        <option value="">Kategori Seç</option>
-                    </select>
-                </div>
-
-                <div class="mizan-form-group">
-                    <label asp-for="Oncelik" class="mizan-label"></label>
-                    <select asp-for="Oncelik" class="mizan-select">
-                        <option value="Dusuk">Düşük</option>
-                        <option value="Orta">Orta</option>
-                        <option value="Yuksek">Yüksek</option>
-                    </select>
-                </div>
-
-                <div class="mizan-form-group">
-                    <label asp-for="SonTarih" class="mizan-label"></label>
-                    <input asp-for="SonTarih" type="date" class="mizan-input" />
-                </div>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="NotKaydiId" class="mizan-label">İlgili Not (Opsiyonel)</label>
-                <select asp-for="NotKaydiId" asp-items="ViewBag.Notlar" class="mizan-select">
-                    <option value="">Not Bağlantısı Yok</option>
-                </select>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="HatirlatmaZamani" class="mizan-label">E-Posta Hatırlatma Zamanı (Opsiyonel)</label>
-                <input asp-for="HatirlatmaZamani" type="datetime-local" class="mizan-input" />
-                <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">Bu zaman geldiğinde profilinizdeki e-posta adresine otomatik hatırlatma gönderilir.</div>
-            </div>
-
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:8px;">
-                <a asp-action="Index" class="btn-mizan btn-mizan-secondary">İptal</a>
-                <button type="submit" class="btn-mizan btn-mizan-primary">Görevi Kaydet</button>
-            </div>
-        </form>
-    </div>
+<div class="sayfa dar">
+    <header class="sayfa-bas"><h1>Yeni görev</h1></header>
+    <partial name="_Form" />
 </div>

@@ -1,0 +1,114 @@
+@model NotKaydi
+@{
+    var yeni = Model.Id == 0;
+    var isler = ViewBag.BagliGorevler as List<Gorev> ?? [];
+    const string resimler = ".jpg,.jpeg,.png,.webp,.gif";
+}
+<div class="sayfa">
+    <header class="sayfa-bas not-bas">
+        <a class="bag geri" asp-action="Index"><svg class="simge"><use href="#s-ok" /></svg>Notlar</a>
+        <div>
+            @if (!yeni)
+            {
+                <div class="secenekler" role="radiogroup" aria-label="Görünüm">
+                    <label class="secenek"><input type="radio" name="gorunum" value="yaz" checked /><span>Yaz</span></label>
+                    <label class="secenek"><input type="radio" name="gorunum" value="oku" /><span>Oku</span></label>
+                </div>
+            }
+            <button type="submit" form="notForm" class="dugme dolu">Kaydet</button>
+        </div>
+    </header>
+
+    <div class="iki">
+        <form id="notForm" class="kutu kagit" asp-action="@(yeni ? "Olustur" : "Duzenle")" asp-route-id="@(yeni ? null : Model.Id)" method="post" enctype="multipart/form-data" data-not-id="@Model.Id" autocomplete="off">
+            <input type="hidden" asp-for="Id" disabled="@yeni" />
+            @if (Model.KapakResmiYolu != null)
+            {
+                <button type="button" class="kapak" data-resim="@Model.KapakResmiYolu" data-resim-sil="/Not/KapakKaldir?id=@Model.Id"><img src="@Model.KapakResmiYolu" alt="Kapak resmi, büyütmek için bas" /></button>
+            }
+            <div class="bicimler" role="toolbar" aria-label="Biçim">
+                <button type="button" data-bicim="## ">Başlık</button>
+                <button type="button" data-bicim="**"><b>Kalın</b></button>
+                <button type="button" data-bicim="- ">Madde</button>
+                <button type="button" data-bicim="- [ ] ">Yapılacak</button>
+                <span class="soluk" id="notDurum" role="status">@(yeni ? "" : Model.GuncellemeTarihi.ToString(Model.GuncellemeTarihi.Date == DateTime.Today ? "HH:mm" : "d MMMM yyyy", BicimHelper.Tr))</span>
+            </div>
+            <div asp-validation-summary="ModelOnly" class="uyari"></div>
+            <textarea asp-for="Baslik" class="kagit-baslik" rows="1" aria-label="Başlık" placeholder="Başlık" autofocus="@yeni"></textarea>
+            <span asp-validation-for="Baslik" class="uyari"></span>
+            <textarea asp-for="Icerik" class="kagit-metin" aria-label="Not" placeholder="Yazmaya başla"></textarea>
+            <div class="oku" id="notOku" hidden></div>
+        </form>
+
+        <aside>
+            <div class="kutu">
+                <label class="sat alan"><span>Kategori</span><select asp-for="KategoriId" asp-items="ViewBag.Kategoriler" form="notForm"><option value="">Yok</option></select></label>
+                <label class="sat alan"><span>Üste sabitle</span><input asp-for="SabitlendiMi" class="anahtar" form="notForm" /></label>
+            </div>
+
+            @if (yeni)
+            {
+                <section class="grup">
+                    <header><h2>Hazır başlangıç</h2></header>
+                    <div class="kutu">
+                        <button type="button" class="sat" data-sablon="ders"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-kitap" /></svg></span><span class="m"><b>Ders notu</b><small>Kavramlar, örnekler, tekrar soruları</small></span></button>
+                        <button type="button" class="sat" data-sablon="proje"><span class="sim" style="--r:var(--mavi)"><svg class="simge"><use href="#s-ekran" /></svg></span><span class="m"><b>Proje ya da toplantı</b><small>Amaç, kararlar, yapılacaklar</small></span></button>
+                        <button type="button" class="sat" data-sablon="haftalik"><span class="sim" style="--r:var(--yesil)"><svg class="simge"><use href="#s-bugun" /></svg></span><span class="m"><b>Haftaya bakış</b><small>İyi gidenler, zorlananlar, sıradakiler</small></span></button>
+                    </div>
+                </section>
+            }
+
+            <section class="grup">
+                <header><h2>Resimler</h2></header>
+                @if (Model.Gorseller.Count > 0)
+                {
+                    <div class="resimler">
+                        @foreach (var g in Model.Gorseller.OrderByDescending(g => g.YuklenmeTarihi))
+                        {
+                            <button type="button" data-resim="@g.DosyaYolu" data-resim-sil="/Not/GorselSil?id=@g.Id"><img src="@g.DosyaYolu" alt="Not resmi, büyütmek için bas" loading="lazy" /></button>
+                        }
+                    </div>
+                }
+                <div class="kutu">
+                    <label class="sat dosya"><span class="sim" style="--r:var(--mor)"><svg class="simge"><use href="#s-resim" /></svg></span><span class="m"><b>Resim ekle</b><small>Birden çok seçebilirsin</small></span><input type="file" name="ekGorseller" form="notForm" accept="@resimler" multiple /></label>
+                    <span class="uyari">@ViewData.ModelState["ekGorseller"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+                    <label class="sat dosya"><span class="sim" style="--r:var(--turkuaz)"><svg class="simge"><use href="#s-resim" /></svg></span><span class="m"><b>@(Model.KapakResmiYolu == null ? "Kapak seç" : "Kapağı değiştir")</b><small>Notun başında ve listede görünür</small></span><input type="file" name="kapakResmi" form="notForm" accept="@resimler" /></label>
+                    <span class="uyari">@ViewData.ModelState["kapakResmi"]?.Errors.FirstOrDefault()?.ErrorMessage</span>
+                </div>
+            </section>
+
+            @if (!yeni)
+            {
+                <section class="grup">
+                    <header><h2>Bu nota bağlı işler</h2></header>
+                    <form class="yaz" id="notIsForm" data-no-lock="1" autocomplete="off">
+                        <span class="yaz-arti"><svg class="simge"><use href="#s-arti" /></svg></span>
+                        <input name="baslik" aria-label="Yeni iş" placeholder="Bugüne yeni iş" maxlength="200" required />
+                        <button type="submit" class="dugme">Ekle</button>
+                    </form>
+                    <ul class="kutu" id="notIsleri">
+                        @foreach (var g in isler)
+                        {
+                            @await Html.PartialAsync("_Is", g, new ViewDataDictionary(ViewData) { ["TarihYaz"] = true })
+                        }
+                    </ul>
+                </section>
+
+                <div class="kutu grup">
+                    <a class="sat" asp-action="MarkdownIndir" asp-route-id="@Model.Id"><span class="sim" style="--r:var(--mavi)"><svg class="simge"><use href="#s-gelir" /></svg></span><span class="m">Dosya olarak indir</span></a>
+                </div>
+                <form class="kutu grup" asp-action="Sil" asp-route-id="@Model.Id" method="post" data-confirm="“@Model.Baslik” çöp kutusuna taşınacak." data-confirm-title="Notu sil" data-confirm-ok="Sil">
+                    <button type="submit" class="sat sil">Notu sil</button>
+                </form>
+            }
+        </aside>
+    </div>
+</div>
+
+<dialog class="pencere resim-penceresi" id="resimPenceresi" aria-label="Resim">
+    <img src="" alt="" />
+    <div class="ayak">
+        <button type="button" class="dugme" data-pencere-kapat>Kapat</button>
+        <button type="button" class="kaldir" data-resmi-sil>Resmi sil</button>
+    </div>
+</dialog>

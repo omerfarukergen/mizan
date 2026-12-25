@@ -1,7 +1,5 @@
 using System.Globalization;
-using System.Security.Claims;
 using System.Text;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
@@ -13,6 +11,9 @@ namespace Mizan.Controllers
 {
     public class RadarController : MizanBaseController
     {
+        /// <summary>Listede bayrakla gösterilen haberlerin en düşük puanı.</summary>
+        public const int OnemliPuan = 8;
+
         private readonly MizanDbContext _context;
         private readonly RadarTaramaKoordinatorService _koordinator;
 
@@ -25,140 +26,136 @@ namespace Mizan.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(
-            string? kategori,
-            string? ara,
-            int? minPuan,
-            bool sadeceOkunmamis = false,
-            string sirala = "onem",
-            int sayfa = 1)
+        public async Task<IActionResult> Index(string? kategori, string? ara, int sayfa = 1)
+        {
+            var kullaniciId = AktifKullaniciId;
+            ara = string.IsNullOrWhiteSpace(ara) ? null : ara.Trim();
+            var haberler = _context.RadarOgeleri.AsNoTracking().Where(r => r.KullaniciId == kullaniciId);
+
+            var sayilar = await haberler
+                .GroupBy(r => new { r.Kategori, r.KaydedildiMi, r.OkunduMu, Onemli = r.OnemPuani >= OnemliPuan, Ozel = r.Kategori == "Ozel" || r.IlgiAlaniId != null })
+                .Select(g => new { g.Key, Sayi = g.Count() })
+                .ToListAsync();
+
+            haberler = kategori switch
+            {
+                "Okunmamis" => haberler.Where(r => !r.OkunduMu),
+                "Onemli" => haberler.Where(r => r.OnemPuani >= OnemliPuan),
+                "Dunya" or "Finans" => haberler.Where(r => r.Kategori == kategori),
+                "SertifikaEgitim" => haberler.Where(r => r.Kategori == "Sertifika" || r.Kategori == "Egitim"),
+                "Ozel" => haberler.Where(r => r.Kategori == "Ozel" || r.IlgiAlaniId != null),
+                "Kaydedilenler" => haberler.Where(r => r.KaydedildiMi),
+                _ => haberler
+            };
+            if (ara != null)
+            {
+                haberler = haberler.Where(r =>
+                    r.Baslik.Contains(ara) ||
+                    (r.Ozet != null && r.Ozet.Contains(ara)) ||
+                    (r.Kaynak != null && r.Kaynak.Contains(ara)) ||
+                    (r.NedenOnemli != null && r.NedenOnemli.Contains(ara)));
+            }
+
+            const int sayfaBoyutu = 30;
+            var toplamSayfa = Math.Max(1, (int)Math.Ceiling(await haberler.CountAsync() / (double)sayfaBoyutu));
+            sayfa = Math.Clamp(sayfa, 1, toplamSayfa);
+
+            return View(new RadarViewModel
+            {
+                // Günler yeniden eskiye, her günün önemlisi başta
+                Haberler = await haberler
+                    .Include(r => r.IlgiAlani)
+                    .OrderByDescending(r => r.YayinTarihi.Date)
+                    .ThenByDescending(r => r.OnemPuani)
+                    .ThenByDescending(r => r.YayinTarihi)
+                    .ThenByDescending(r => r.Id)
+                    .Skip((sayfa - 1) * sayfaBoyutu)
+                    .Take(sayfaBoyutu)
+                    .ToListAsync(),
+                SonTarama = await _context.Kullanicilar.Where(k => k.Id == kullaniciId).Select(k => k.SonRadarTaramaTarihi).FirstOrDefaultAsync(),
+                Kategori = kategori,
+                Ara = ara,
+                Sayfa = sayfa,
+                ToplamSayfa = toplamSayfa,
+                Sayilar = new()
+                {
+                    [""] = sayilar.Sum(s => s.Sayi),
+                    ["Okunmamis"] = sayilar.Where(s => !s.Key.OkunduMu).Sum(s => s.Sayi),
+                    ["Onemli"] = sayilar.Where(s => s.Key.Onemli).Sum(s => s.Sayi),
+                    ["Kaydedilenler"] = sayilar.Where(s => s.Key.KaydedildiMi).Sum(s => s.Sayi),
+                    ["Dunya"] = sayilar.Where(s => s.Key.Kategori == "Dunya").Sum(s => s.Sayi),
+                    ["Finans"] = sayilar.Where(s => s.Key.Kategori == "Finans").Sum(s => s.Sayi),
+                    ["SertifikaEgitim"] = sayilar.Where(s => s.Key.Kategori is "Sertifika" or "Egitim").Sum(s => s.Sayi),
+                    ["Ozel"] = sayilar.Where(s => s.Key.Ozel).Sum(s => s.Sayi)
+                }
+            });
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> IlgiDallari()
         {
             var kullaniciId = AktifKullaniciId;
             await _koordinator.VarsayilanIlgiAlanlariniSaglaAsync(kullaniciId);
-
-            var kullanici = await _context.Kullanicilar
-                .AsNoTracking()
-                .FirstOrDefaultAsync(k => k.Id == kullaniciId);
-
-            var ilgiAlanlari = await _context.IlgiAlanlari
+            return View(await _context.IlgiAlanlari
                 .AsNoTracking()
                 .Where(i => i.KullaniciId == kullaniciId)
-                .OrderByDescending(i => i.Durum)
-                .ThenBy(i => i.Id)
-                .ToListAsync();
+                .OrderBy(i => i.Ad)
+                .ToListAsync());
+        }
 
-            var bugun = DateTime.Today;
-            var temelSorgu = _context.RadarOgeleri
-                .AsNoTracking()
-                .Where(r => r.KullaniciId == kullaniciId);
+        [HttpGet]
+        public async Task<IActionResult> Bulten()
+        {
+            var k = await _context.Kullanicilar.AsNoTracking().SingleAsync(k => k.Id == AktifKullaniciId);
+            static TimeOnly Saat(string? yazi, int saat, int dakika) =>
+                TimeOnly.TryParseExact(yazi, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var s) ? s : new(saat, dakika);
 
-            // KPI Metrikleri
-            var bugunEklenen = await temelSorgu.CountAsync(r => r.EklenmeTarihi >= bugun);
-            var kritikFirsat = await temelSorgu.CountAsync(r => r.OnemPuani >= 8);
-            var sertifikaEgitim = await temelSorgu.CountAsync(r => r.Kategori == "Sertifika" || r.Kategori == "Egitim");
-            var okunmamisSayisi = await temelSorgu.CountAsync(r => !r.OkunduMu);
-            var kaydedilenSayisi = await temelSorgu.CountAsync(r => r.KaydedildiMi);
-
-            // Filtreli sorgu
-            var sorgu = _context.RadarOgeleri
-                .AsNoTracking()
-                .Include(r => r.IlgiAlani)
-                .Where(r => r.KullaniciId == kullaniciId);
-
-            if (!string.IsNullOrWhiteSpace(kategori))
+            return View(new BultenViewModel
             {
-                switch (kategori.Trim())
-                {
-                    case "Onemli":
-                        sorgu = sorgu.Where(r => r.OnemPuani >= 8);
-                        break;
-                    case "Dunya":
-                        sorgu = sorgu.Where(r => r.Kategori == "Dunya");
-                        break;
-                    case "Finans":
-                        sorgu = sorgu.Where(r => r.Kategori == "Finans");
-                        break;
-                    case "SertifikaEgitim":
-                        sorgu = sorgu.Where(r => r.Kategori == "Sertifika" || r.Kategori == "Egitim");
-                        break;
-                    case "Ozel":
-                        sorgu = sorgu.Where(r => r.Kategori == "Ozel" || r.IlgiAlaniId != null);
-                        break;
-                    case "Kaydedilenler":
-                        sorgu = sorgu.Where(r => r.KaydedildiMi);
-                        break;
-                }
+                RadarMailAktif = k.RadarMailAktif,
+                RadarSabahAktif = k.RadarSabahAktif,
+                RadarSabahSaat = Saat(k.RadarSabahSaat, 8, 30),
+                RadarOgleAktif = k.RadarOgleAktif,
+                RadarOgleSaat = Saat(k.RadarOgleSaat, 13, 0),
+                RadarAksamAktif = k.RadarAksamAktif,
+                RadarAksamSaat = Saat(k.RadarAksamSaat, 19, 30),
+                RadarKritikMailAktif = k.RadarKritikMailAktif,
+                RadarKritikEsik = k.RadarKritikEsik,
+                KritikMailBeklemeDakika = k.KritikMailBeklemeDakika,
+                RadarGlobalKaynakAktif = k.RadarGlobalKaynakAktif,
+                Email = k.Email,
+                SonBulten = k.SonRadarBultenTarihi
+            });
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Bulten(BultenViewModel model)
+        {
+            var k = await _context.Kullanicilar.SingleAsync(k => k.Id == AktifKullaniciId);
+            if (!ModelState.IsValid)
+            {
+                model.Email = k.Email;
+                model.SonBulten = k.SonRadarBultenTarihi;
+                return View(model);
             }
 
-            if (minPuan.HasValue && minPuan.Value is >= 1 and <= 10)
-            {
-                sorgu = sorgu.Where(r => r.OnemPuani >= minPuan.Value);
-            }
+            static string Saat(TimeOnly saat) => saat.ToString("HH:mm", CultureInfo.InvariantCulture);
+            k.RadarMailAktif = model.RadarMailAktif;
+            k.RadarSabahAktif = model.RadarSabahAktif;
+            k.RadarSabahSaat = k.RadarBultenSaati = Saat(model.RadarSabahSaat);
+            k.RadarOgleAktif = model.RadarOgleAktif;
+            k.RadarOgleSaat = Saat(model.RadarOgleSaat);
+            k.RadarAksamAktif = model.RadarAksamAktif;
+            k.RadarAksamSaat = Saat(model.RadarAksamSaat);
+            k.RadarKritikMailAktif = model.RadarKritikMailAktif;
+            k.RadarKritikEsik = model.RadarKritikEsik;
+            k.KritikMailBeklemeDakika = model.KritikMailBeklemeDakika;
+            k.RadarGlobalKaynakAktif = model.RadarGlobalKaynakAktif;
+            await _context.SaveChangesAsync();
 
-            if (sadeceOkunmamis)
-            {
-                sorgu = sorgu.Where(r => !r.OkunduMu);
-            }
-
-            if (!string.IsNullOrWhiteSpace(ara))
-            {
-                var q = ara.Trim();
-                sorgu = sorgu.Where(r =>
-                    r.Baslik.Contains(q) ||
-                    (r.Ozet != null && r.Ozet.Contains(q)) ||
-                    (r.Kaynak != null && r.Kaynak.Contains(q)) ||
-                    (r.NedenOnemli != null && r.NedenOnemli.Contains(q)));
-            }
-
-            sorgu = string.Equals(sirala, "tarih", StringComparison.OrdinalIgnoreCase)
-                ? sorgu.OrderByDescending(r => r.YayinTarihi).ThenByDescending(r => r.OnemPuani)
-                : sorgu.OrderByDescending(r => r.OnemPuani).ThenByDescending(r => r.YayinTarihi);
-
-            const int sayfaBoyutu = 12;
-            var toplamKayit = await sorgu.CountAsync();
-            var toplamSayfa = Math.Max(1, (int)Math.Ceiling(toplamKayit / (double)sayfaBoyutu));
-            sayfa = Math.Clamp(sayfa, 1, toplamSayfa);
-
-            var ogeler = await sorgu
-                .Skip((sayfa - 1) * sayfaBoyutu)
-                .Take(sayfaBoyutu)
-                .ToListAsync();
-
-            var vm = new RadarIndexViewModel
-            {
-                Ogeler = ogeler,
-                IlgiAlanlari = ilgiAlanlari,
-                Kategori = kategori,
-                Ara = ara,
-                MinPuan = minPuan,
-                SadeceOkunmamis = sadeceOkunmamis,
-                Sirala = string.Equals(sirala, "tarih", StringComparison.OrdinalIgnoreCase) ? "tarih" : "onem",
-                Sayfa = sayfa,
-                ToplamSayfa = toplamSayfa,
-                ToplamKayit = toplamKayit,
-                BugunEklenenSayisi = bugunEklenen,
-                KritikFirsatSayisi = kritikFirsat,
-                SertifikaEgitimSayisi = sertifikaEgitim,
-                OkunmamisSayisi = okunmamisSayisi,
-                KaydedilenSayisi = kaydedilenSayisi,
-                KullaniciEmail = kullanici?.Email,
-                RadarMailAktif = kullanici?.RadarMailAktif ?? true,
-                RadarBultenSaati = string.IsNullOrWhiteSpace(kullanici?.RadarBultenSaati) ? "08:30" : kullanici!.RadarBultenSaati,
-                RadarSabahAktif = kullanici?.RadarSabahAktif ?? true,
-                RadarSabahSaat = string.IsNullOrWhiteSpace(kullanici?.RadarSabahSaat) ? "08:30" : kullanici!.RadarSabahSaat,
-                RadarOgleAktif = kullanici?.RadarOgleAktif ?? true,
-                RadarOgleSaat = string.IsNullOrWhiteSpace(kullanici?.RadarOgleSaat) ? "13:00" : kullanici!.RadarOgleSaat,
-                RadarAksamAktif = kullanici?.RadarAksamAktif ?? true,
-                RadarAksamSaat = string.IsNullOrWhiteSpace(kullanici?.RadarAksamSaat) ? "19:30" : kullanici!.RadarAksamSaat,
-                RadarKritikEsik = kullanici?.RadarKritikEsik ?? 8,
-                RadarKritikMailAktif = kullanici?.RadarKritikMailAktif ?? true,
-                KritikMailBeklemeDakika = kullanici?.KritikMailBeklemeDakika ?? 60,
-                RadarGlobalKaynakAktif = kullanici?.RadarGlobalKaynakAktif ?? true,
-                SonRadarTaramaTarihi = kullanici?.SonRadarTaramaTarihi,
-                SonRadarBultenTarihi = kullanici?.SonRadarBultenTarihi
-            };
-
-            return View(vm);
+            TempData["Mesaj"] = "Bülten ayarları kaydedildi.";
+            return RedirectToAction(nameof(Bulten));
         }
 
         [HttpPost]
@@ -174,14 +171,8 @@ namespace Mizan.Controllers
             {
                 success = sonuc.Basarili,
                 beklemeAktif = sonuc.BeklemeSuresiAktif,
-                kalanSaniye = sonuc.KalanSaniye,
                 yeniSayisi = sonuc.YeniEklenenSayisi,
-                aiSayisi = sonuc.AiAnalizSayisi,
-                yerelSayisi = sonuc.YerelAnalizSayisi,
-                kritikSayisi = sonuc.KritikMailOgeSayisi,
-                fallbackNedeni = sonuc.FallbackNedeni,
-                message = sonuc.Mesaj,
-                taramaZamani = sonuc.TaramaZamani.ToString("dd.MM.yyyy HH:mm")
+                message = sonuc.Mesaj
             });
         }
 
@@ -205,7 +196,7 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.KullaniciId == kullaniciId);
 
             if (oge == null)
-                return Json(new { success = false, message = "Öğe bulunamadı." });
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
             oge.OkunduMu = !oge.OkunduMu;
             await _context.SaveChangesAsync();
@@ -225,7 +216,7 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.KullaniciId == kullaniciId);
 
             if (oge == null)
-                return Json(new { success = false, message = "Öğe bulunamadı." });
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
             oge.KaydedildiMi = !oge.KaydedildiMi;
             await _context.SaveChangesAsync();
@@ -251,7 +242,7 @@ namespace Mizan.Controllers
             }
             await _context.SaveChangesAsync();
 
-            return Json(new { success = true, adet = okunmamislar.Count, message = "Tüm Radar öğeleri okundu olarak işaretlendi." });
+            return Json(new { success = true, adet = okunmamislar.Count, message = "Bütün haberler okundu sayıldı." });
         }
 
         [HttpPost]
@@ -263,14 +254,14 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.KullaniciId == kullaniciId);
 
             if (oge == null)
-                return Json(new { success = false, message = "Radar öğesi bulunamadı." });
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
             var aciklamaSb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(oge.Ozet))
-                aciklamaSb.AppendLine(oge.Ozet);
+            if (RadarMetni.Ozet(oge.Baslik, oge.Ozet, oge.Kaynak) is { } ozet)
+                aciklamaSb.AppendLine(ozet);
             if (!string.IsNullOrWhiteSpace(oge.NedenOnemli))
                 aciklamaSb.AppendLine($"Not: {oge.NedenOnemli}");
-            aciklamaSb.Append($"Kaynak ({oge.Kaynak ?? "Radar"}): {oge.Link}");
+            aciklamaSb.Append($"Kaynak ({RadarMetni.Kaynak(oge.Kaynak) ?? "Radar"}): {oge.Link}");
 
             var aciklama = aciklamaSb.ToString();
             if (aciklama.Length > 990) aciklama = aciklama[..989] + "…";
@@ -297,8 +288,8 @@ namespace Mizan.Controllers
                 success = true,
                 gorevId = gorev.Id,
                 message = oge.SonTarihTahmini.HasValue
-                    ? $"Görev oluşturuldu (Son tarih: {oge.SonTarihTahmini.Value:dd.MM.yyyy})."
-                    : "Görevler listesine eklendi."
+                    ? $"Görevlere eklendi, son tarihi {oge.SonTarihTahmini.Value.ToString("d MMMM", BicimHelper.Tr)}."
+                    : "Görevlere eklendi."
             });
         }
 
@@ -311,19 +302,19 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.KullaniciId == kullaniciId);
 
             if (oge == null)
-                return Json(new { success = false, message = "Radar öğesi bulunamadı." });
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
             var sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(oge.Ozet))
+            if (RadarMetni.Ozet(oge.Baslik, oge.Ozet, oge.Kaynak) is { } ozet)
             {
-                sb.AppendLine(oge.Ozet);
+                sb.AppendLine(ozet);
                 sb.AppendLine();
             }
             if (!string.IsNullOrWhiteSpace(oge.NedenOnemli))
             {
                 sb.AppendLine($"**Neden Önemli:** {oge.NedenOnemli}");
             }
-            sb.AppendLine($"**Kaynak:** {oge.Kaynak ?? "Mizan Radar"}");
+            sb.AppendLine($"**Kaynak:** {RadarMetni.Kaynak(oge.Kaynak) ?? "Mizan Radar"}");
             sb.AppendLine($"**Önem Puanı:** {oge.OnemPuani}/10");
             if (oge.SonTarihTahmini.HasValue)
             {
@@ -348,7 +339,7 @@ namespace Mizan.Controllers
             _context.Notlar.Add(notKaydi);
             await _context.SaveChangesAsync();
 
-            return Json(new { success = true, notId = notKaydi.Id, message = "Notlarım bölümüne kaydedildi." });
+            return Json(new { success = true, notId = notKaydi.Id, message = "Notlara eklendi." });
         }
 
         [HttpPost]
@@ -360,7 +351,7 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(r => r.Id == id && r.KullaniciId == kullaniciId);
 
             if (oge == null)
-                return Json(new { success = false, message = "Radar öğesi bulunamadı." });
+                return Json(new { success = false, message = "Haber bulunamadı." });
 
             var linkKisalt = oge.Link.Length > 495 ? oge.Link[..495] : oge.Link;
             var mevcutVar = await _context.YerImleri
@@ -368,7 +359,7 @@ namespace Mizan.Controllers
                 .AnyAsync(y => y.KullaniciId == kullaniciId && y.Durum == 1 && y.Url == linkKisalt);
 
             if (mevcutVar)
-                return Json(new { success = true, message = "Bu bağlantı zaten Hızlı Linkler listenizde kayıtlı." });
+                return Json(new { success = true, message = "Bu link zaten ekli." });
 
             var baslik = oge.Baslik.Length > 76 ? oge.Baslik[..75] + "…" : oge.Baslik;
             var ikon = oge.Kategori switch
@@ -396,22 +387,20 @@ namespace Mizan.Controllers
             _context.YerImleri.Add(yerImi);
             await _context.SaveChangesAsync();
 
-            return Json(new { success = true, yerImiId = yerImi.Id, message = "Hızlı Linklere (Yer İmleri) eklendi." });
+            return Json(new { success = true, yerImiId = yerImi.Id, message = "Linklerine eklendi. Ara’dan açabilirsin." });
         }
 
         [HttpPost]
         public async Task<JsonResult> IlgiAlaniEkle([FromBody] IlgiAlaniEkleDto dto)
         {
             if (dto == null || string.IsNullOrWhiteSpace(dto.Ad))
-                return Json(new { success = false, message = "İlgi alanı adı boş olamaz." });
+                return Json(new { success = false, message = "İlgi dalının adını yaz." });
 
             var kullaniciId = AktifKullaniciId;
             var ad = dto.Ad.Trim();
             if (ad.Length > 100) ad = ad[..100];
 
             var dil = string.Equals(dto.DilTercihi, "TR", StringComparison.OrdinalIgnoreCase) ? "TR" : "TR+EN";
-            var ikon = string.IsNullOrWhiteSpace(dto.Ikon) ? "📡" : dto.Ikon.Trim();
-            if (ikon.Length > 20) ikon = ikon[..20];
 
             var anahtar = string.IsNullOrWhiteSpace(dto.AnahtarKelimeler) ? null : dto.AnahtarKelimeler.Trim();
             if (anahtar != null && anahtar.Length > 400) anahtar = anahtar[..400];
@@ -420,7 +409,6 @@ namespace Mizan.Controllers
             {
                 Ad = ad,
                 AnahtarKelimeler = anahtar,
-                Ikon = ikon,
                 DilTercihi = dil,
                 Durum = 1,
                 KullaniciId = kullaniciId
@@ -429,20 +417,7 @@ namespace Mizan.Controllers
             _context.IlgiAlanlari.Add(yeni);
             await _context.SaveChangesAsync();
 
-            return Json(new
-            {
-                success = true,
-                message = $"\"{yeni.Ad}\" ilgi dalı eklendi.",
-                ilgi = new
-                {
-                    id = yeni.Id,
-                    ad = yeni.Ad,
-                    anahtarKelimeler = yeni.AnahtarKelimeler ?? "",
-                    ikon = yeni.Ikon ?? "📡",
-                    dilTercihi = yeni.DilTercihi,
-                    durum = yeni.Durum
-                }
-            });
+            return Json(new { success = true, message = $"“{yeni.Ad}” eklendi." });
         }
 
         [HttpPost]
@@ -453,17 +428,12 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(i => i.Id == id && i.KullaniciId == kullaniciId);
 
             if (ilgi == null)
-                return Json(new { success = false, message = "İlgi alanı bulunamadı." });
+                return Json(new { success = false, message = "İlgi dalı bulunamadı." });
 
             ilgi.Durum = ilgi.Durum == 1 ? 0 : 1;
             await _context.SaveChangesAsync();
 
-            return Json(new
-            {
-                success = true,
-                durum = ilgi.Durum,
-                message = ilgi.Durum == 1 ? $"\"{ilgi.Ad}\" aktifleştirildi." : $"\"{ilgi.Ad}\" pasife alındı."
-            });
+            return Json(new { success = true, durum = ilgi.Durum });
         }
 
         [HttpPost]
@@ -474,7 +444,7 @@ namespace Mizan.Controllers
                 .FirstOrDefaultAsync(i => i.Id == id && i.KullaniciId == kullaniciId);
 
             if (ilgi == null)
-                return Json(new { success = false, message = "İlgi alanı bulunamadı." });
+                return Json(new { success = false, message = "İlgi dalı bulunamadı." });
 
             // SQL Server NoAction FK güvenliği: silmeden önce bağlı RadarOgeleri.IlgiAlaniId alanını null yap
             var bagliOgeler = await _context.RadarOgeleri
@@ -493,74 +463,14 @@ namespace Mizan.Controllers
             _context.IlgiAlanlari.Remove(ilgi);
             await _context.SaveChangesAsync();
 
-            return Json(new { success = true, message = $"\"{ilgi.Ad}\" silindi." });
-        }
-
-        [HttpPost]
-        public async Task<JsonResult> AyarlariKaydet([FromBody] RadarAyarDto dto)
-        {
-            if (dto == null)
-                return Json(new { success = false, message = "Geçersiz ayar isteği." });
-
-            var kullaniciId = AktifKullaniciId;
-            var kullanici = await _context.Kullanicilar
-                .FirstOrDefaultAsync(k => k.Id == kullaniciId);
-
-            if (kullanici == null)
-                return Json(new { success = false, message = "Kullanıcı bulunamadı." });
-
-            static string SaatDogrula(string? raw, string varsayilan)
-            {
-                var temiz = (raw ?? varsayilan).Trim();
-                return TimeSpan.TryParseExact(temiz, @"hh\:mm", CultureInfo.InvariantCulture, out _)
-                    ? temiz
-                    : varsayilan;
-            }
-
-            var sabahSaat = SaatDogrula(dto.RadarSabahSaat, "08:30");
-            var ogleSaat = SaatDogrula(dto.RadarOgleSaat, "13:00");
-            var aksamSaat = SaatDogrula(dto.RadarAksamSaat, "19:30");
-
-            kullanici.RadarMailAktif = dto.RadarMailAktif;
-            kullanici.RadarSabahAktif = dto.RadarSabahAktif;
-            kullanici.RadarSabahSaat = sabahSaat;
-            kullanici.RadarOgleAktif = dto.RadarOgleAktif;
-            kullanici.RadarOgleSaat = ogleSaat;
-            kullanici.RadarAksamAktif = dto.RadarAksamAktif;
-            kullanici.RadarAksamSaat = aksamSaat;
-            kullanici.RadarBultenSaati = sabahSaat;
-            kullanici.RadarKritikEsik = Math.Clamp(dto.RadarKritikEsik, 1, 10);
-            kullanici.RadarKritikMailAktif = dto.RadarKritikMailAktif;
-            kullanici.KritikMailBeklemeDakika = Math.Clamp(dto.KritikMailBeklemeDakika, 5, 1440);
-            kullanici.RadarGlobalKaynakAktif = dto.RadarGlobalKaynakAktif;
-
-            await _context.SaveChangesAsync();
-
-            return Json(new { success = true, message = "Radar bülten, slot ve bekleme ayarları kaydedildi." });
+            return Json(new { success = true, message = $"“{ilgi.Ad}” silindi." });
         }
 
         public sealed class IlgiAlaniEkleDto
         {
             public string Ad { get; set; } = string.Empty;
             public string? AnahtarKelimeler { get; set; }
-            public string? Ikon { get; set; }
             public string? DilTercihi { get; set; }
-        }
-
-        public sealed class RadarAyarDto
-        {
-            public bool RadarMailAktif { get; set; } = true;
-            public string? RadarBultenSaati { get; set; } = "08:30";
-            public bool RadarSabahAktif { get; set; } = true;
-            public string RadarSabahSaat { get; set; } = "08:30";
-            public bool RadarOgleAktif { get; set; } = true;
-            public string RadarOgleSaat { get; set; } = "13:00";
-            public bool RadarAksamAktif { get; set; } = true;
-            public string RadarAksamSaat { get; set; } = "19:30";
-            public int RadarKritikEsik { get; set; } = 8;
-            public bool RadarKritikMailAktif { get; set; } = true;
-            public int KritikMailBeklemeDakika { get; set; } = 60;
-            public bool RadarGlobalKaynakAktif { get; set; } = true;
         }
     }
 }

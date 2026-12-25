@@ -1,55 +1,30 @@
-@model Mizan.Models.ViewModels.RegisterViewModel
+@model RegisterViewModel
 @{
-    ViewData["Title"] = "Kayıt Ol";
+    ViewData["Title"] = "Hesap aç";
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/hesap.css" asp-append-version="true" />
+}
+<main class="sayfa giris">
+    <span class="sim"><svg class="simge"><use href="#s-mizan" /></svg></span>
+    <h1>Hesap aç</h1>
+    <p class="soluk">Bilgilerini yalnız sen görürsün</p>
 
-<div class="auth-shell">
-    <div class="auth-card">
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
-            <span class="mizan-brand-mark">M</span>
-            <div>
-                <div style="font-size:17px;font-weight:600;letter-spacing:-0.02em;">Hesap Oluştur</div>
-                <div style="font-size:12.5px;color:var(--text-muted);">Sade çalışma alanına katıl</div>
-            </div>
+    <form asp-action="Register" method="post">
+        <div class="uyari" asp-validation-summary="ModelOnly"></div>
+        <div class="kutu">
+            <label class="sat alan"><span>Ad soyad</span><input asp-for="AdSoyad" required maxlength="100" autocomplete="name" autofocus /></label>
+            <span class="uyari" asp-validation-for="AdSoyad"></span>
+            <label class="sat alan"><span>Kullanıcı adı</span><input asp-for="KullaniciAdi" required minlength="3" maxlength="50" autocomplete="username" autocapitalize="none" /></label>
+            <span class="uyari" asp-validation-for="KullaniciAdi"></span>
+            <label class="sat alan"><span>Parola</span><input asp-for="Parola" data-parola required minlength="8" maxlength="100" autocomplete="new-password" placeholder="En az 8 karakter" /></label>
+            <span class="uyari" asp-validation-for="Parola"></span>
+            <label class="sat alan"><span>Parola, bir daha</span><input asp-for="ParolaTekrar" data-parola required maxlength="100" autocomplete="new-password" /></label>
+            <span class="uyari" asp-validation-for="ParolaTekrar"></span>
+            <label class="sat alan"><span>Yazdıklarımı göster</span><input type="checkbox" class="anahtar" data-parola-goster /></label>
         </div>
+        <button type="submit" class="dugme dolu">Hesap aç</button>
+    </form>
 
-        <form asp-action="Register" method="post">
-            @Html.AntiForgeryToken()
-
-            <div asp-validation-summary="ModelOnly" class="validation-summary-errors" style="margin-bottom:14px;"></div>
-
-            <div class="mizan-form-group">
-                <label asp-for="AdSoyad" class="mizan-label"></label>
-                <input asp-for="AdSoyad" class="mizan-input" placeholder="Adınız Soyadınız" autofocus />
-                <span asp-validation-for="AdSoyad" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="KullaniciAdi" class="mizan-label"></label>
-                <input asp-for="KullaniciAdi" class="mizan-input" placeholder="kullaniciadi" autocomplete="username" />
-                <span asp-validation-for="KullaniciAdi" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="Parola" class="mizan-label"></label>
-                <input asp-for="Parola" class="mizan-input" placeholder="En az 8 karakter" autocomplete="new-password" />
-                <span asp-validation-for="Parola" class="field-validation-error"></span>
-            </div>
-
-            <div class="mizan-form-group">
-                <label asp-for="ParolaTekrar" class="mizan-label"></label>
-                <input asp-for="ParolaTekrar" class="mizan-input" placeholder="Parolayı tekrar yazın" autocomplete="new-password" />
-                <span asp-validation-for="ParolaTekrar" class="field-validation-error"></span>
-            </div>
-
-            <button type="submit" class="btn-mizan btn-mizan-primary" style="width:100%;padding:10px 16px;">
-                Kayıt Ol ve Başla
-            </button>
-        </form>
-
-        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-muted);">
-            <span>Zaten hesabın var mı?</span>
-            <a asp-action="Login" style="color:var(--text-primary);font-weight:500;">Giriş yap</a>
-        </div>
-    </div>
-</div>
+    <p>Zaten hesabın var mı? <a class="bag" asp-action="Login">Giriş yap</a></p>
+</main>

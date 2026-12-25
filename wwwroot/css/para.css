@@ -1,0 +1,99 @@
+/* Yalnız Para sayfaları: aylar, dağılım, sabit ödemeler, bütçe ve hesap makinesi */
+
+.tur { width: 190px; }
+.tur span { min-height: 38px; }
+.gizli-baslik { position: absolute; clip-path: inset(50%); }
+
+.duz > .son:not(.tut) { white-space: normal; text-align: right; }
+.fis { width: 18px; color: var(--gri); }
+.ekle { width: 20px; color: var(--bag); }
+.fis-resmi { display: block; }
+.fis-resmi img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+
+/* Kayıt formu: yineleme ayrıntısı anahtar açılınca görünür */
+.yinele:not(:has([name="tekrarEdenOlsun"]:checked)) .sat + .sat { display: none; }
+
+.alan input[type="file"] { flex: 1; min-height: 0; font-size: 14px; color: var(--soluk); text-align: right; }
+
+.alan ::file-selector-button {
+    min-height: 34px;
+    margin-right: 8px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--dolgu);
+    color: var(--bag);
+    font: 600 15px var(--font);
+    cursor: pointer;
+}
+
+.pencere > h2 { margin-bottom: 16px; }
+
+/* Sabit ödemeler ve tarih aralığı satıra basınca açılır */
+summary.sat { cursor: pointer; }
+summary.sat::-webkit-details-marker { display: none; }
+summary.sat:focus-visible { outline-offset: -3px; border-radius: 16px; }
+summary .ok { transition: rotate .15s; }
+[open] > summary .ok { rotate: 90deg; }
+.ayrinti[open] { background: light-dark(#f9f9fb, #202024); }
+.ayrinti .alan { --g: 58px; padding-left: 58px; border-top: 1px solid var(--cizgi); }
+li + li > details > summary::before { content: ""; position: absolute; top: 0; left: var(--g); right: 0; border-top: 1px solid var(--cizgi); }
+.aralik summary { --g: 16px; }
+.aralik .ayak { padding: 8px 16px 14px; }
+
+form:has(option[value="Aylik"]:checked) :is([data-haftalik], [data-yillik]),
+form:has(option[value="Haftalik"]:checked) :is([data-gun], [data-yillik]),
+form:has(option[value="Yillik"]:checked) [data-haftalik] { display: none; }
+
+/* Bütçe */
+.limit .hata { color: var(--hata); }
+.limit .dugme { min-height: 38px; padding: 6px 12px; font-size: 15px; }
+
+.limit-tutar {
+    flex: none;
+    width: 96px;
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--cizgi);
+    border-radius: 10px;
+    background: var(--zemin);
+    text-align: right;
+}
+
+.limit-tutar,
+.alan input[type="number"] { appearance: textfield; }
+:is(.limit-tutar, .alan input)::-webkit-inner-spin-button { display: none; }
+.limit-tutar::placeholder { color: var(--soluk); opacity: 1; }
+.biriktir { border-top: 1px solid var(--cizgi); padding-right: 8px; }
+.biriktir .dugme { min-height: 38px; }
+
+/* Hesap makinesi */
+.hesap { width: min(360px, calc(100vw - 32px)); }
+.hesap[open] { display: grid; gap: 14px; }
+.hesap .grup-bas { padding: 0; }
+.ekran { outline: 0; text-align: right; }
+.ekran p { min-height: 22px; overflow-wrap: anywhere; }
+.ekran output { display: block; overflow-wrap: anywhere; }
+.tuslar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+.tuslar button {
+    min-height: 52px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--zemin);
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.tuslar button:active { filter: brightness(.92); }
+.tuslar .islem { background: var(--dolgu); color: var(--bag); font-weight: 600; }
+.tuslar .esit { background: var(--mavi); color: #fff; font-weight: 600; }
+.tuslar [data-tus="0"] { grid-column: span 2; }
+.hesap .ayak .dugme { flex: 1; padding-inline: 8px; font-size: 15px; }
+.hesap .sat { min-height: 44px; padding-block: 6px; }
+
+@media (max-width: 620px) {
+    .uc div { padding-inline: 12px; }
+    .uc dd { font-size: 16px; }
+}

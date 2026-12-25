@@ -1,30 +1,18 @@
 @{
-    var kod = ViewData["Kod"] is int k ? k : 404;
-    var baslik = ViewData["Baslik"]?.ToString() ?? "Sayfa Bulunamadı";
-    var aciklama = ViewData["Aciklama"]?.ToString() ?? "Aradığın sayfa mevcut değil veya taşınmış olabilir.";
-    var ikon = ViewData["Ikon"]?.ToString() ?? "🧭";
-    ViewData["Title"] = $"{kod} — {baslik}";
-    var rozetSinif = kod == 403 || kod >= 500 ? "badge-amber" : "badge-muted";
+    ViewData["Title"] = ViewData["Baslik"];
 }
-
-<div class="auth-shell">
-    <div class="auth-card" style="max-width:460px;text-align:center;">
-        <div style="font-size:38px;line-height:1;margin-bottom:14px;">@ikon</div>
-        <div class="mizan-badge @rozetSinif" style="margin-bottom:12px;">HTTP @kod</div>
-        <h1 style="margin:0 0 8px;font-size:21px;font-weight:600;letter-spacing:-0.02em;color:var(--text-primary);">
-            @baslik
-        </h1>
-        <p style="margin:0 0 24px;font-size:13.5px;color:var(--text-secondary);line-height:1.6;">
-            @aciklama
-        </p>
-
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-            <a asp-controller="Ajanda" asp-action="Index" class="btn-mizan btn-mizan-primary">
-                Panele Dön
-            </a>
-            <button type="button" class="btn-mizan btn-mizan-secondary" onclick="window.history.back()">
-                Geri Git
-            </button>
-        </div>
+@section Styles {
+    <link rel="stylesheet" href="~/css/hesap.css" asp-append-version="true" />
+}
+<div class="sayfa durum">
+    <h1>@ViewData["Baslik"]</h1>
+    <p>@ViewData["Aciklama"]</p>
+    @if (ViewData["TraceId"] is string iz)
+    {
+        <p class="soluk">Sorunu bildirirken bu kodu ekle: @iz</p>
+    }
+    <div class="ayak">
+        <a class="dugme dolu" href="/">Bugün’e dön</a>
+        <button type="button" class="dugme" onclick="history.back()">Önceki sayfa</button>
     </div>
 </div>

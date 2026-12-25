@@ -1,0 +1,34 @@
+@{
+    var tur = ViewData["YeniTur"] as string ?? "Gider";
+}
+<dialog class="pencere" id="kayitPenceresi" aria-labelledby="kayitBaslik">
+    <h2 id="kayitBaslik">Kayıt ekle</h2>
+    @await Html.PartialAsync("_Form", new Harcama { Tarih = DateTime.Today, IslemTuru = tur }, new ViewDataDictionary(ViewData) { ["Pencerede"] = true })
+</dialog>
+
+<partial name="_KategoriPenceresi" />
+
+<dialog class="pencere hesap" id="hesapMakinesi" aria-labelledby="hesapBaslik">
+    <header class="grup-bas"><h2 id="hesapBaslik">Hesap makinesi</h2><button type="button" class="kaldir" data-pencere-kapat>Kapat</button></header>
+    <div class="ekran" tabindex="-1" autofocus>
+        <p class="soluk" data-islem></p>
+        <output class="dev" data-sonuc>0</output>
+    </div>
+    <div class="tuslar">
+        @foreach (var (tus, ad) in new[] { ("C", "Temizle"), ("⌫", "Son basılanı sil"), ("%", "Yüzde"), ("÷", "Böl"), ("7", ""), ("8", ""), ("9", ""), ("×", "Çarp"), ("4", ""), ("5", ""), ("6", ""), ("−", "Çıkar"), ("1", ""), ("2", ""), ("3", ""), ("+", "Topla"), ("0", ""), (",", "Virgül"), ("=", "Eşittir") })
+        {
+            <button type="button" data-tus="@tus" aria-label="@(ad == "" ? null : ad)" class="@(ad == "" || tus == "," ? "" : tus == "=" ? "esit" : "islem")">@tus</button>
+        }
+    </div>
+    <div class="ayak">
+        <button type="button" class="dugme" data-kisi="2">2’ye böl</button>
+        <button type="button" class="dugme" data-kisi="3">3’e böl</button>
+        <button type="button" class="dugme" data-kisi="4">4’e böl</button>
+    </div>
+    <ul class="kutu" data-gecmis></ul>
+    <div class="ayak">
+        <button type="button" class="dugme dolu" data-aktar="Gider">Gider olarak ekle</button>
+        <button type="button" class="dugme" data-aktar="Gelir">Gelir olarak ekle</button>
+    </div>
+</dialog>
+

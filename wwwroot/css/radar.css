@@ -1,382 +1,51 @@
-/* Mizan Radar (v6/v7): Radar Akışı, Kartlar, İlgi Dalları Çekmecesi & Bülten Slot Ayarları */
+/* Radar: haber satırları, ilgi dalları, bülten ayarları */
 
-/* ==================== V6: MİZAN RADAR ==================== */
-.radar-filter-pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-bottom: 12px;
+.haber { align-items: flex-start; padding-right: 6px; }
+.haber .sim { margin-top: 2px; }
+.haber .m b { font-weight: 400; }
+.haber .m small { margin-top: 2px; }
+.haber .bay { margin-top: 3px; }
+.haber .yuvarlak { margin-left: -8px; }
+
+/* Okunmamış haberin simgesinde mavi nokta durur, başlığı kalındır */
+.haber.yeni .m b { font-weight: 600; }
+.haber.yeni .sim::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--kutu);
+    border-radius: 50%;
+    background: var(--mavi);
 }
 
-.radar-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 12px;
-    border-radius: 999px;
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    transition: all 0.14s ease;
+.haber .sim { position: relative; }
+
+.ozet {
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
 }
 
-.radar-pill:hover {
-    border-color: var(--border-strong);
-    color: var(--text-primary);
-}
+.son-gun { margin-left: 8px; white-space: nowrap; }
+.son-gun.yakin { color: var(--hata); }
 
-.radar-pill.active {
-    background: var(--text-primary);
-    color: var(--bg-main);
-    border-color: var(--text-primary);
-    font-weight: 500;
-}
+#haberPenceresi[open] { display: grid; gap: 16px; }
+.haber-yazi { display: grid; gap: 10px; overflow-wrap: anywhere; }
+.haber-yazi h2 { font-size: 21px; line-height: 1.25; }
+.tam { width: 100%; }
 
-.radar-toolbar-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px;
-}
+/* ---------- İlgi dalları ---------- */
+.dal { --g: 16px; padding-right: 6px; }
+.dal .m { position: relative; padding-right: 66px; cursor: pointer; }
+.dal .anahtar { position: absolute; top: calc(50% - 15px); right: 0; }
+.dal:has(.anahtar:not(:checked)) b { color: var(--soluk); }
 
-.radar-check-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 4px 6px;
-}
-
-.radar-cards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-    gap: 14px;
-}
-
-.radar-item-card {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-    border-radius: var(--radius-md);
-    padding: 16px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    transition: border-color 0.15s ease, opacity 0.15s ease;
-}
-
-.radar-item-card:hover {
-    border-color: var(--border-strong);
-}
-
-.radar-item-card.is-read {
-    opacity: 0.72;
-}
-
-.radar-card-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.radar-card-meta-left,
-.radar-card-meta-right {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-}
-
-.radar-source-name,
-.radar-time-ago,
-.radar-dot {
-    font-size: 11.5px;
-    color: var(--text-muted);
-}
-
-.radar-score-badge {
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
-    border: 1px solid var(--border-hairline);
-}
-
-.radar-score-high {
-    background: var(--accent-emerald-bg);
-    color: var(--accent-emerald);
-    border-color: rgba(52, 211, 153, 0.34);
-}
-
-.radar-score-mid {
-    background: var(--accent-amber-bg);
-    color: var(--accent-amber);
-    border-color: rgba(251, 191, 36, 0.30);
-}
-
-.radar-score-low {
-    background: var(--bg-input);
-    color: var(--text-muted);
-}
-
-.radar-src-badge {
-    font-size: 10.5px;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
-    letter-spacing: 0.02em;
-}
-
-.radar-src-ai {
-    background: rgba(96, 165, 250, 0.14);
-    color: #60a5fa;
-    border: 1px solid rgba(96, 165, 250, 0.3);
-}
-
-.radar-src-local {
-    background: var(--bg-input);
-    color: var(--text-muted);
-    border: 1px solid var(--border-hairline);
-}
-
-.radar-item-title {
-    font-size: 15.5px;
-    font-weight: 600;
-    line-height: 1.42;
-    color: var(--text-primary);
-    letter-spacing: -0.01em;
-}
-
-.radar-item-title:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}
-
-.radar-ext-arrow {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-weight: 400;
-}
-
-.radar-item-summary {
-    margin: 0;
-    font-size: 13.3px;
-    line-height: 1.58;
-    color: var(--text-secondary);
-}
-
-.radar-tags-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-}
-
-.radar-why-tag {
-    font-size: 11.5px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: var(--accent-emerald-bg);
-    color: var(--accent-emerald);
-}
-
-.radar-deadline-tag {
-    font-size: 11.5px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    background: var(--accent-amber-bg);
-    color: var(--accent-amber);
-}
-
-.radar-card-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-hairline);
-}
-
-.radar-act-btn {
-    background: transparent;
-    border: 1px solid var(--border-hairline);
-    color: var(--text-secondary);
-    border-radius: 7px;
-    padding: 4px 9px;
-    font-size: 11.8px;
-    font-family: inherit;
-    cursor: pointer;
-    transition: all 0.14s ease;
-}
-
-.radar-act-btn:hover {
-    background: var(--bg-surface-hover);
-    border-color: var(--border-strong);
-    color: var(--text-primary);
-}
-
-.radar-act-btn.active-star {
-    background: var(--accent-amber-bg);
-    border-color: rgba(251, 191, 36, 0.35);
-    color: var(--accent-amber);
-}
-
-.radar-act-btn.active-read {
-    background: var(--accent-emerald-bg);
-    border-color: rgba(52, 211, 153, 0.30);
-    color: var(--accent-emerald);
-}
-
-/* Radar İlgi Dalları Çekmecesi */
-.radar-drawer-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.58);
-    backdrop-filter: blur(4px);
-    display: none;
-    justify-content: flex-end;
-    z-index: 120;
-}
-
-.radar-drawer-backdrop.open {
-    display: flex;
-}
-
-.radar-drawer {
-    width: 100%;
-    max-width: 420px;
-    height: 100%;
-    background: var(--bg-sidebar);
-    border-left: 1px solid var(--border-strong);
-    padding: 22px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    overflow-y: auto;
-}
-
-.radar-drawer-header {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 10px;
-}
-
-.radar-interest-form {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 14px;
-    border-radius: var(--radius-md);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-}
-
-.radar-icon-chip {
-    border: 1px solid var(--border-hairline);
-    background: var(--bg-input);
-    color: var(--text-primary);
-    border-radius: 7px;
-    width: 30px;
-    height: 30px;
-    cursor: pointer;
-    font-size: 14px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.radar-icon-chip:hover {
-    border-color: var(--border-strong);
-}
-
-.radar-interest-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.radar-interest-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
-}
-
-.radar-interest-row.is-passive {
-    opacity: 0.58;
-}
-
-.radar-mail-info-box {
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    font-size: 12.5px;
-    color: var(--text-secondary);
-    margin-bottom: 14px;
-}
-
-.radar-setting-switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 10px 12px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-    cursor: pointer;
-}
-
-.radar-setting-switch input[type="checkbox"] {
-    width: 18px;
-    height: 18px;
-    flex-shrink: 0;
-    accent-color: var(--accent-emerald);
-}
-
-.radar-slots-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-}
-
-.radar-slot-item {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 9px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-input);
-    border: 1px solid var(--border-hairline);
-}
-
-.radar-slot-item input[type="checkbox"] {
-    accent-color: var(--accent-emerald);
-}
-
-@media (max-width: 520px) {
-    .radar-slots-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-[data-theme="light"] .radar-src-ai {
-    color: #1d4ed8;
-    background: rgba(37, 99, 235, 0.1);
-    border-color: rgba(37, 99, 235, 0.25);
-}
-
-@media (max-width: 640px) {
-    .radar-cards-grid {
-        grid-template-columns: 1fr;
-    }
-}
+/* ---------- Bülten ---------- */
+/* Baştaki anahtar kapalıysa altındaki satırlar görünmez, değerleri kaybolmaz */
+.acilir:has(> :first-child .anahtar:not(:checked)) > :not(:first-child) { display: none; }
+.alan input[type="time"] { flex: 0 1 auto; }
+.alan input[type="time"] + .anahtar { margin-left: 0; }

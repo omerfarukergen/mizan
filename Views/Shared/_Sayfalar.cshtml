@@ -1,0 +1,9 @@
+@model (int Sayfa, int Toplam, Func<int, string> Yol)
+@if (Model.Toplam > 1)
+{
+    <nav class="sayfalar" aria-label="Sayfalar">
+        <a class="dugme" href="@(Model.Sayfa > 1 ? Model.Yol(Model.Sayfa - 1) : null)">Önceki</a>
+        <span class="soluk">Sayfa @Model.Sayfa/@Model.Toplam</span>
+        <a class="dugme" href="@(Model.Sayfa < Model.Toplam ? Model.Yol(Model.Sayfa + 1) : null)">Sonraki</a>
+    </nav>
+}

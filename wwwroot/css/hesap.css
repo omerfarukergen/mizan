@@ -1,0 +1,51 @@
+/* Hesap, kullanıcılar, kategoriler, giriş ve hata sayfaları */
+
+/* ---------- Kişi kartı ---------- */
+.kisi-kart { display: flex; align-items: center; gap: 16px; padding: 18px 16px; }
+.kisi-kart .m { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kisi-kart h2 { font-size: 22px; }
+.kisi-kart .soluk { font-size: 14px; }
+.kisi-kart .kaldir { padding: 0; min-height: 28px; font-size: 14px; }
+.kisi-kart + .uyari { padding-top: 0; }
+.kutu > .uc { border-top: 1px solid var(--cizgi); }
+
+.foto { position: relative; flex: none; border-radius: 50%; cursor: pointer; }
+.foto .avatar { width: 76px; height: 76px; font-size: 28px; }
+.foto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.foto input::file-selector-button { display: none; }
+.foto:has(input:focus-visible) { outline: 3px solid var(--mavi); outline-offset: 2px; }
+.foto:hover .avatar { filter: brightness(.92); }
+
+.kisi-satiri { --g: 66px; }
+
+/* ---------- Kategori formu ---------- */
+.kategori-form:not(:has(option[value="Harcama"]:checked)) [data-gider] { display: none; }
+
+.simgeler { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px; }
+.simgeler label { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: var(--soluk); cursor: pointer; }
+.simgeler input { position: absolute; opacity: 0; }
+.simgeler label:hover { background: var(--dolgu); }
+.simgeler label:has(:checked) { background: var(--mavi); color: #fff; }
+.simgeler label:has(:focus-visible) { outline: 3px solid var(--mavi); outline-offset: 2px; }
+
+/* ---------- Giriş ve hesap açma ---------- */
+.giris {
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 6px;
+    min-height: 100dvh;
+    max-width: 400px;
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.giris > .sim { --r: var(--mavi); width: 68px; height: 68px; margin-bottom: 8px; border-radius: 17px; }
+.giris > .sim .simge { width: 42px; height: 42px; }
+.giris form { width: 100%; margin: 22px 0 14px; text-align: left; }
+.giris form > .dugme { width: 100%; margin-top: 16px; }
+.giris form > .uyari { padding: 0 16px 12px; }
+
+/* ---------- Hata sayfaları ---------- */
+.durum { display: grid; align-content: center; gap: 12px; min-height: 70dvh; max-width: 520px; padding: 0 16px; }
+.durum .ayak { margin-top: 12px; }

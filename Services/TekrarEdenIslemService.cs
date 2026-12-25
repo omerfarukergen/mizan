@@ -35,44 +35,42 @@ namespace Mizan.Services
 
             foreach (var item in aktifler)
             {
-                DateTime? hedefTarih = VadesiGelenTarih(item, bugun);
-                if (!hedefTarih.HasValue)
+                var vadeler = VadesiGelenTarihler(item, bugun);
+                if (vadeler.Count == 0)
                     continue;
 
-                // Ek güvenlik: aynı dönem içinde TekrarEdenIslemId ile mükerrer kayıt kontrolü
-                var donemBasi = item.Periyot switch
+                foreach (var vade in vadeler)
                 {
-                    "Haftalik" => bugun.AddDays(-6),
-                    "Yillik" => new DateTime(hedefTarih.Value.Year, 1, 1),
-                    _ => new DateTime(bugun.Year, bugun.Month, 1)
-                };
+                    // Ek güvenlik: aynı dönem içinde TekrarEdenIslemId ile mükerrer kayıt kontrolü
+                    var (donemBasi, donemSonu) = item.Periyot switch
+                    {
+                        "Haftalik" => (vade.AddDays(-6), vade.AddDays(1)),
+                        "Yillik" => (new DateTime(vade.Year, 1, 1), new DateTime(vade.Year + 1, 1, 1)),
+                        _ => (new DateTime(vade.Year, vade.Month, 1), new DateTime(vade.Year, vade.Month, 1).AddMonths(1))
+                    };
 
-                bool zatenVar = await _context.Harcamalar.AnyAsync(h =>
-                    h.TekrarEdenIslemId == item.Id &&
-                    h.Tarih >= donemBasi &&
-                    h.Tarih <= bugun,
-                    cancellationToken);
+                    if (await _context.Harcamalar.AnyAsync(h =>
+                        h.TekrarEdenIslemId == item.Id && h.Tarih >= donemBasi && h.Tarih < donemSonu, cancellationToken))
+                        continue;
 
-                // Yıllık kuralın ayı bu alandan okunur; geç işlense bile vade ayı kaymasın diye vade tarihi yazılır.
-                item.SonIslenmeTarihi = item.Periyot == "Yillik" ? hedefTarih.Value : bugun;
+                    _context.Harcamalar.Add(new Harcama
+                    {
+                        Baslik = item.Baslik,
+                        Tutar = item.Tutar,
+                        IslemTuru = item.IslemTuru,
+                        Tarih = vade,
+                        KategoriId = item.KategoriId,
+                        TekrarEdenIslemId = item.Id,
+                        KullaniciId = item.KullaniciId,
+                        Durum = 1
+                    });
+
+                    islenenSayi++;
+                }
+
+                // Bugün değil son vade yazılır: geç açılışta içinde bulunulan dönem işlenmiş sayılmasın.
+                item.SonIslenmeTarihi = vadeler[^1];
                 degisiklikVar = true;
-
-                if (zatenVar)
-                    continue;
-
-                _context.Harcamalar.Add(new Harcama
-                {
-                    Baslik = item.Baslik,
-                    Tutar = item.Tutar,
-                    IslemTuru = item.IslemTuru,
-                    Tarih = hedefTarih.Value,
-                    KategoriId = item.KategoriId,
-                    TekrarEdenIslemId = item.Id,
-                    KullaniciId = item.KullaniciId,
-                    Durum = 1
-                });
-
-                islenenSayi++;
             }
 
             if (degisiklikVar)
@@ -129,29 +127,83 @@ namespace Mizan.Services
         }
 
         /// <summary>
-        /// Kuralın bugün itibarıyla işlenmesi gereken vade tarihini döner; bu dönem zaten işlendiyse
-        /// veya günü henüz gelmediyse null döner.
+        /// Son işlenmeden bugüne kadar vadesi gelen bütün tarihleri eskiden yeniye döner.
+        /// Uygulama uzun süre açılmadıysa kaçan dönemler de listededir.
         /// </summary>
-        public static DateTime? VadesiGelenTarih(TekrarEdenIslem item, DateTime bugun)
+        public static List<DateTime> VadesiGelenTarihler(TekrarEdenIslem item, DateTime bugun)
         {
             bugun = bugun.Date;
             var son = item.SonIslenmeTarihi?.Date;
+            var vadeler = new List<DateTime>();
 
             if (item.Periyot == "Haftalik")
-                return son.HasValue && (bugun - son.Value).TotalDays < 7 ? null : bugun;
+            {
+                for (var vade = son?.AddDays(7) ?? bugun; vade <= bugun; vade = vade.AddDays(7))
+                    vadeler.Add(vade);
+                return vadeler;
+            }
 
             if (item.Periyot == "Yillik" && son.HasValue)
             {
                 // Vade ayı son işlenme tarihinin ayıdır (ör. 20 Aralık'ta ödenen, 20 Ocak'ta değil ertesi 20 Aralık'ta işlenir).
-                var vade = SonYillikVade(son.Value.Month, item.IslemGunu, bugun);
-                return vade.Year > son.Value.Year ? vade : null;
+                for (var yil = son.Value.Year + 1; yil <= bugun.Year; yil++)
+                {
+                    var vade = AydakiGun(yil, son.Value.Month, item.IslemGunu);
+                    if (vade <= bugun) vadeler.Add(vade);
+                }
+                return vadeler;
             }
 
-            if (item.Periyot != "Yillik" && son.HasValue && son.Value.Year == bugun.Year && son.Value.Month == bugun.Month)
-                return null;
+            var buAy = new DateTime(bugun.Year, bugun.Month, 1);
+            for (var ay = son.HasValue ? new DateTime(son.Value.Year, son.Value.Month, 1).AddMonths(1) : buAy; ay <= buAy; ay = ay.AddMonths(1))
+            {
+                var vade = AydakiGun(ay.Year, ay.Month, item.IslemGunu);
+                if (vade <= bugun) vadeler.Add(vade);
+            }
+            return vadeler;
+        }
 
-            var buAy = AydakiGun(bugun.Year, bugun.Month, item.IslemGunu);
-            return bugun >= buAy ? buAy : null;
+        /// <summary>Kuralın verilen aralığa düşen, henüz işlenmemiş vadeleri. İki uç da dahildir.</summary>
+        public static IEnumerable<DateTime> GelecekVadeler(TekrarEdenIslem item, DateTime bas, DateTime son)
+        {
+            var islenen = item.SonIslenmeTarihi?.Date;
+
+            if (item.Periyot == "Haftalik")
+            {
+                for (var vade = islenen?.AddDays(7) ?? bas.Date; vade <= son; vade = vade.AddDays(7))
+                    if (vade >= bas) yield return vade;
+                yield break;
+            }
+
+            var yillik = item.Periyot == "Yillik";
+            var adim = yillik ? 12 : 1;
+            var ilk = islenen.HasValue
+                ? new DateTime(islenen.Value.Year, islenen.Value.Month, 1).AddMonths(adim)
+                : new DateTime(bas.Year, bas.Month, 1);
+
+            for (var ay = ilk; ay <= son; ay = ay.AddMonths(adim))
+            {
+                var vade = AydakiGun(ay.Year, ay.Month, item.IslemGunu);
+                if (vade >= bas && vade <= son) yield return vade;
+            }
+        }
+
+        /// <summary>Verilen vadeden bir önceki dönemin vadesi.</summary>
+        public static DateTime OncekiVade(TekrarEdenIslem item, DateTime vade)
+        {
+            if (item.Periyot == "Haftalik") return vade.AddDays(-7);
+            var ay = new DateTime(vade.Year, vade.Month, 1).AddMonths(item.Periyot == "Yillik" ? -12 : -1);
+            return AydakiGun(ay.Year, ay.Month, item.IslemGunu);
+        }
+
+        /// <summary>
+        /// Duraklatılmış kural yeniden açılınca, kapalı kaldığı eski dönemler sonradan kaydedilmesin diye
+        /// yalnızca en son vadeyi bırakır.
+        /// </summary>
+        public static DateTime? DevamTarihi(TekrarEdenIslem item, DateTime bugun)
+        {
+            var vadeler = VadesiGelenTarihler(item, bugun);
+            return vadeler.Count > 1 ? vadeler[^2] : item.SonIslenmeTarihi;
         }
 
         /// <summary>
@@ -168,8 +220,9 @@ namespace Mizan.Services
                 return buDonemIsle && islemTarihi.Date > gecmisVade ? islemTarihi.Date : gecmisVade;
             }
 
+            // Günü bu ay içinde gelecek kural: geçen ay işlenmiş sayılır, böylece uygulama gelecek ay açılsa da bu ayın kaydı atlanmaz.
             if (!buDonemIsle && periyot == "Aylik" && AydakiGun(bugun.Year, bugun.Month, islemGunu) > bugun)
-                return null;
+                return new DateTime(bugun.Year, bugun.Month, 1).AddDays(-1);
 
             return bugun;
         }

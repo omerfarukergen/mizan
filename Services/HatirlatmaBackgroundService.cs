@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Mizan.Data;
 using Mizan.Models;
@@ -97,7 +95,6 @@ namespace Mizan.Services
             if (bekleyenler.Count == 0)
                 return;
 
-            var tr = new CultureInfo("tr-TR");
             int gonderilenMailSayisi = 0;
 
             foreach (var gorev in bekleyenler)
@@ -127,7 +124,8 @@ namespace Mizan.Services
                     });
                 }
 
-                if (gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
+                // E-posta kapalı ya da ayarsızsa uygulama içi bildirim yeterlidir; görev sürekli yeniden denenmesin
+                if (!emailService.AyarliMi || gorev.Kullanici != null && !gorev.Kullanici.EmailHatirlatmaAktif)
                 {
                     gorev.MailGonderildiMi = true;
                     continue;
@@ -143,30 +141,11 @@ namespace Mizan.Services
                     continue;
                 }
 
-                var adSoyad = WebUtility.HtmlEncode(gorev.Kullanici?.AdSoyad ?? gorev.Kullanici?.KullaniciAdi ?? "Kullanıcı");
-                var baslik = WebUtility.HtmlEncode(gorev.Baslik);
-                var aciklama = string.IsNullOrWhiteSpace(gorev.Aciklama)
-                    ? "Açıklama eklenmemiş."
-                    : WebUtility.HtmlEncode(gorev.Aciklama);
-                var sonTarihMetni = gorev.SonTarih.HasValue
-                    ? gorev.SonTarih.Value.ToString("dd MMMM yyyy", tr)
-                    : "Belirtilmedi";
-
-                var htmlBody = $@"
-<div style=""background:#121214;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:32px;border-radius:12px;max-width:520px;margin:0 auto;border:1px solid #27272a;"">
-  <div style=""font-size:13px;color:#a1a1aa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;"">Mizan Hatırlatıcı</div>
-  <h2 style=""margin:0 0 12px;font-size:20px;font-weight:600;color:#f4f4f5;"">{baslik}</h2>
-  <p style=""margin:0 0 18px;font-size:14px;color:#a1a1aa;line-height:1.6;"">Merhaba {adSoyad}, planladığın görevin hatırlatma zamanı geldi.</p>
-  <div style=""background:#1c1c20;border:1px solid #2e2e33;border-radius:10px;padding:16px;margin-bottom:18px;"">
-    <div style=""font-size:13.5px;color:#f4f4f5;margin-bottom:8px;"">{aciklama}</div>
-    <div style=""font-size:12.5px;color:#71717a;"">Son Tarih: <strong style=""color:#fbbf24;"">{sonTarihMetni}</strong> · Öncelik: {gorev.Oncelik}</div>
-  </div>
-  <div style=""font-size:12px;color:#71717a;"">Sadece 15 dakikalık küçük bir adımla başlayabilirsin — Mizan.</div>
-</div>";
+                var htmlBody = EpostaSablonu.Hatirlatma(gorev.Kullanici?.AdSoyad ?? gorev.Kullanici?.KullaniciAdi, gorev);
 
                 var basarili = await emailService.SendEmailAsync(
                     kullaniciEmail,
-                    $"Mizan Hatırlatma: {gorev.Baslik}",
+                    $"Hatırlatma: {gorev.Baslik}",
                     htmlBody,
                     cancellationToken);
 
@@ -206,6 +185,12 @@ namespace Mizan.Services
             var sonrakiAyBasi = ayBasi.AddMonths(1);
             bool degisiklikVar = false;
 
+            var paraBirimleri = await db.Kullanicilar
+                .AsNoTracking()
+                .ToDictionaryAsync(k => k.Id, k => k.ParaBirimi, cancellationToken);
+            string Birim(int kullaniciId) =>
+                paraBirimleri.TryGetValue(kullaniciId, out var pb) && !string.IsNullOrWhiteSpace(pb) ? pb : "₺";
+
             // 1. 3 gün içinde günü gelecek tekrar eden ödemeler
             var tekrarEdenler = await db.TekrarEdenIslemler
                 .AsNoTracking()
@@ -232,7 +217,7 @@ namespace Mizan.Services
                         db.Bildirimler.Add(new Bildirim
                         {
                             Baslik = baslik,
-                            Mesaj = $"{t.Tutar:N0} ₺ tutarındaki sabit ödemen {gunMetin} gerçekleşecek.",
+                            Mesaj = $"{t.Tutar:N0} {Birim(t.KullaniciId)} tutarındaki sabit ödemen {gunMetin} gerçekleşecek.",
                             Tur = "TekrarEden",
                             OkunduMu = false,
                             OlusturmaTarihi = DateTime.Now,
@@ -289,7 +274,7 @@ namespace Mizan.Services
                             db.Bildirimler.Add(new Bildirim
                             {
                                 Baslik = baslik,
-                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {limit.Value:N0} ₺).",
+                                Mesaj = $"{kat.KategoriAdi} harcamaların aylık limitin %{oran} seviyesine ulaştı ({g.Toplam:N0} / {limit.Value:N0} {Birim(g.KullaniciId)}).",
                                 Tur = "Butce",
                                 OkunduMu = false,
                                 OlusturmaTarihi = DateTime.Now,

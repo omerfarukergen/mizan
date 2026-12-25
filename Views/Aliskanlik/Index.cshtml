@@ -1,74 +1,63 @@
-@model List<Mizan.Models.ViewModels.AliskanlikKartViewModel>
-@using System.Globalization
+@model AliskanliklarViewModel
 @{
     ViewData["Title"] = "Alışkanlıklar";
-    var tr = new CultureInfo("tr-TR");
+    var bugun = Model.Bugun;
+    // Bu haftayla birlikte son dört hafta
+    var ilkGun = bugun.AddDays(-(((int)bugun.DayOfWeek + 6) % 7) - 21);
+    var gunler = Enumerable.Range(0, 28).Select(i => ilkGun.AddDays(i)).ToList();
 }
+@section Styles {
+    <link rel="stylesheet" href="~/css/takvim.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <h1>Alışkanlıklar</h1>
+        <a class="dugme dolu" asp-action="Olustur">Yeni alışkanlık</a>
+    </header>
 
-<div class="mizan-container-wide">
-    <div class="page-header">
-        <div>
-            <div class="page-eyebrow">Rutinler</div>
-            <h1 class="page-title">Alışkanlıklar</h1>
-            <p class="page-subtitle">Son 14 günlük zincirini takip et; küçük adımları her gün koru.</p>
-        </div>
-        <a asp-action="Olustur" class="btn-mizan btn-mizan-primary">+ Yeni Alışkanlık</a>
-    </div>
-
-    @if (Model.Any())
+    @if (Model.Kartlar.Count == 0)
     {
-        <div style="display:flex;flex-direction:column;gap:14px;">
-            @foreach (var item in Model)
-            {
-                <div class="mizan-card" data-habit-card="@item.Aliskanlik.Id">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <span style="font-size:20px;">@(string.IsNullOrWhiteSpace(item.Aliskanlik.Ikon) ? "✦" : item.Aliskanlik.Ikon)</span>
-                            <div>
-                                <div style="font-size:15.5px;font-weight:600;">@item.Aliskanlik.Ad</div>
-                                <div style="font-size:12px;color:var(--text-muted);">Hedef: @item.Aliskanlik.HedefGunSayisi gün</div>
-                            </div>
-                        </div>
-
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                            <span class="mizan-badge badge-emerald" data-habit-streak-text>@item.GuncelSeri gün seri</span>
-                            <a asp-action="Duzenle" asp-route-id="@item.Aliskanlik.Id" class="btn-mizan btn-mizan-ghost btn-sm">Düzenle</a>
-                            <form asp-action="Sil" asp-route-id="@item.Aliskanlik.Id" method="post" style="margin:0;"
-                                  data-confirm="Bu alışkanlığı pasife almak istediğinize emin misiniz?"
-                                  data-confirm-title="Alışkanlığı Pasife Al" data-confirm-ok="Pasife Al">
-                                @Html.AntiForgeryToken()
-                                <button type="submit" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);">Pasife Al</button>
-                            </form>
-                        </div>
-                    </div>
-
-                    <div class="habit-matrix">
-                        @foreach (var gun in item.Son14Gun)
-                        {
-                            <div class="habit-dot-cell">
-                                <button type="button"
-                                        class="habit-dot-btn @(gun.TamamlandiMi ? "filled" : "")"
-                                        data-habit-id="@item.Aliskanlik.Id"
-                                        data-toggle-habit-day="@gun.Tarih.ToString("yyyy-MM-dd")"
-                                        title="@gun.Tarih.ToString("d MMMM yyyy", tr)"></button>
-                                <span class="habit-dot-label">@gun.Tarih.ToString("dd")</span>
-                            </div>
-                        }
-                    </div>
-                </div>
-            }
-        </div>
+        <p class="kutu bos">Henüz alışkanlık yok. Her gün yapmak istediğin bir şeyi ekle, yaptığın günleri işaretle. <a class="bag" asp-action="Olustur">İlkini ekle</a></p>
     }
     else
     {
-        <div class="mizan-card empty-state-rich">
-            <div class="empty-state-icon">🎯</div>
-            <div>Henüz aktif bir alışkanlığın yok. Küçük günlük rutinler oluşturmaya başla.</div>
-            <a asp-action="Olustur" class="btn-mizan btn-mizan-primary btn-sm">+ İlk Alışkanlığı Ekle</a>
+        <div id="aliskanliklar">
+            <dl class="kutu uc">
+                <div><dt>Bugün yapılan</dt><dd>@Model.Kartlar.Count(k => k.Gunler.Contains(bugun))/@Model.Kartlar.Count</dd></div>
+                <div><dt>Son 7 gün</dt><dd>%@Model.SonYediYuzde</dd></div>
+                <div><dt>En uzun seri</dt><dd>@Model.Kartlar.Max(k => k.EnUzunSeri) gün</dd></div>
+            </dl>
+
+            <div class="dortlu grup">
+                @for (var i = 0; i < Model.Kartlar.Count; i++)
+                {
+                    var k = Model.Kartlar[i];
+                    var bugunTamam = k.Gunler.Contains(bugun);
+                    <section class="kutu al-kart" style="--r:@AliskanlikBugunDto.Renk(i)">
+                        <div class="al-bas">
+                            <label class="tik" title="Bugün yapıldı"><input type="checkbox" id="al-@k.Id" data-aliskanlik="@k.Id" data-gun="@bugun.ToString("yyyy-MM-dd")" checked="@bugunTamam" aria-label="@k.Ad, bugün yapıldı" /><svg class="simge"><use href="#s-tik" /></svg></label>
+                            <h2>@k.Ad</h2>
+                            <a class="kaldir" asp-action="Duzenle" asp-route-id="@k.Id" aria-label="@k.Ad, düzenle">Düzenle</a>
+                        </div>
+                        <p class="soluk"><span>@(k.Seri == 0 ? $"Hedef {k.Hedef} gün üst üste" : k.Seri >= k.Hedef ? $"{k.Seri} gün üst üste, hedefine ulaştın" : $"{k.Seri} gün üst üste, hedefine {k.Hedef - k.Seri} gün var")</span><span>En uzun @k.EnUzunSeri</span></p>
+                        <span class="yol kalin"><i style="width:@Math.Min(100, k.Seri * 100 / k.Hedef)%"></i></span>
+                        <div class="al-gunler" role="group" aria-label="@k.Ad, son dört hafta">
+                            @foreach (var g in gunler.Take(7))
+                            {
+                                <span aria-hidden="true">@g.ToString("ddd", BicimHelper.Tr)</span>
+                            }
+                            @foreach (var g in gunler)
+                            {
+                                <button type="button" id="al-@k.Id-@g.ToString("MMdd")" class="@(g == bugun ? "bu" : null)" data-aliskanlik="@k.Id" data-gun="@g.ToString("yyyy-MM-dd")" disabled="@(g > bugun)" aria-pressed="@(k.Gunler.Contains(g) ? "true" : "false")" aria-label="@g.ToString("d MMMM dddd", BicimHelper.Tr)"><b>@g.Day</b></button>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
         </div>
     }
 </div>
 
 @section Scripts {
-    <script src="~/js/tasks.js" asp-append-version="true"></script>
+    <script src="~/js/takvim.js" asp-append-version="true"></script>
 }

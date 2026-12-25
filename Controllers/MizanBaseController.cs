@@ -13,10 +13,6 @@ namespace Mizan.Controllers
     {
         protected int AktifKullaniciId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        protected string AktifKullaniciRol => User.FindFirstValue(ClaimTypes.Role) ?? "User";
-
-        protected bool IsAdmin => User.IsInRole("Admin");
-
         protected JsonResult AjaxHata(string mesaj, int? durumKodu = null)
         {
             if (durumKodu.HasValue)

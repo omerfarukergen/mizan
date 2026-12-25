@@ -1,50 +1,28 @@
-@model List<Mizan.Models.GelenKutusuKaydi>
-@using System.Globalization
+@model List<GelenKutusuKaydi>
 @{
-    ViewData["Title"] = "Gelen Kutusu";
-    var tr = new CultureInfo("tr-TR");
+    ViewData["Title"] = "Gelen kutusu";
 }
-
-<div class="mizan-container">
-    <div class="page-header">
+<div class="sayfa">
+    <header class="sayfa-bas">
         <div>
-            <div class="page-eyebrow">Beyin Boşaltma</div>
-            <h1 class="page-title">Gelen Kutusu</h1>
-            <p class="page-subtitle">Kategori veya tarih düşünmeden aklına geleni hızla bırak, sonra tek tıkla işle.</p>
+            <h1>Gelen kutusu</h1>
+            <p class="soluk">Aklına geleni yaz, sonra göreve ya da nota çevir.</p>
         </div>
-    </div>
+    </header>
 
-    <form id="inboxQuickForm" class="mizan-card-compact" style="display:flex;gap:10px;margin-bottom:24px;">
-        <input type="text" id="inboxQuickInput" class="mizan-input" placeholder="Aklına gelen bir fikir, görev veya hatırlatmayı tek satırda yaz..." autocomplete="off" autofocus />
-        <button type="submit" class="btn-mizan btn-mizan-primary">Ekle</button>
+    <form class="yaz" id="inboxForm" data-no-lock="1" autocomplete="off">
+        <span class="yaz-arti"><svg class="simge"><use href="#s-arti" /></svg></span>
+        <input name="icerik" aria-label="Yeni kayıt" placeholder="Aklındaki şey" autofocus required />
+        <button type="submit" class="dugme dolu">Ekle</button>
     </form>
 
-    <div id="inboxList" class="mizan-list">
-        @if (Model.Any())
+    <ul class="kutu" id="inboxListe">
+        @foreach (var kayit in Model)
         {
-            foreach (var item in Model)
-            {
-                <div class="mizan-list-item" data-inbox-row="@item.Id">
-                    <div style="min-width:0;flex:1;">
-                        <div style="font-size:14.5px;color:var(--text-primary);">@item.Icerik</div>
-                        <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">@item.OlusturmaTarihi.ToString("dd MMM HH:mm", tr)</div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;">
-                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-task="@item.Id">Göreve Çevir</button>
-                        <button type="button" class="btn-mizan btn-mizan-secondary btn-sm" data-inbox-to-note="@item.Id">Nota Çevir</button>
-                        <button type="button" class="btn-mizan btn-mizan-ghost btn-sm" style="color:var(--accent-danger);" data-inbox-delete="@item.Id">Sil</button>
-                    </div>
-                </div>
-            }
+            <partial name="_Kayit" model="kayit" />
         }
-        else
-        {
-            <div class="empty-state-rich">
-                <div class="empty-state-icon">📥</div>
-                <div>Gelen kutun tertemiz. Aklına gelen ilk fikri yukarıdaki kutuya bırakabilirsin.</div>
-            </div>
-        }
-    </div>
+    </ul>
+    <p class="kutu bos" id="inboxBos" hidden="@(Model.Count > 0)">Gelen kutusu boş.</p>
 </div>
 
 @section Scripts {

@@ -1,0 +1,76 @@
+@model BultenViewModel
+@{
+    ViewData["Title"] = "Bülten";
+    (string Ad, string Alan, bool Acik, TimeOnly Saat)[] saatler =
+    [
+        ("Sabah", "RadarSabah", Model.RadarSabahAktif, Model.RadarSabahSaat),
+        ("Öğle", "RadarOgle", Model.RadarOgleAktif, Model.RadarOgleSaat),
+        ("Akşam", "RadarAksam", Model.RadarAksamAktif, Model.RadarAksamSaat)
+    ];
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/radar.css" asp-append-version="true" />
+}
+<form class="sayfa" asp-action="Bulten" method="post" autocomplete="off">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">@(Model.SonBulten is { } son ? $"Son bülten {BicimHelper.NeZaman(son)}" : "Henüz bülten gönderilmedi")</p>
+            <h1>Bülten</h1>
+        </div>
+        <button type="submit" class="dugme dolu">Kaydet</button>
+    </header>
+
+    <div class="iki">
+        <section class="grup">
+            <header><h2>Günlük e-posta</h2></header>
+            <div class="kutu acilir">
+                <label class="sat alan"><span>Bülten gönder</span><input type="checkbox" class="anahtar" name="RadarMailAktif" value="true" checked="@Model.RadarMailAktif" /></label>
+                @foreach (var (ad, alan, acik, saat) in saatler)
+                {
+                    <div class="sat alan">
+                        <span>@ad</span>
+                        <input type="time" name="@(alan)Saat" value="@saat.ToString("HH\\:mm")" required aria-label="@ad bülteninin saati" />
+                        <input type="checkbox" class="anahtar" name="@(alan)Aktif" value="true" checked="@acik" aria-label="@ad bülteni" />
+                    </div>
+                }
+            </div>
+            <p class="ipucu">
+                @if (string.IsNullOrWhiteSpace(Model.Email))
+                {
+                    <text>E-posta adresin kayıtlı değil. <a class="bag" href="/Account/Profil">Hesabına ekle</a></text>
+                }
+                else
+                {
+                    <text>@Model.Email adresine gider.</text>
+                }
+            </p>
+            <div class="kutu grup">
+                <button type="button" class="sat" data-deneme-bulteni><span class="sim" style="--r:var(--mavi)"><svg class="simge"><use href="#s-posta" /></svg></span><span class="m">Şimdi deneme bülteni gönder</span></button>
+            </div>
+        </section>
+
+        <div>
+            <section class="grup">
+                <header><h2>Önemli haberler</h2></header>
+                <div class="kutu acilir">
+                    <label class="sat alan"><span>Beklemeden e-posta gönder</span><input type="checkbox" class="anahtar" name="RadarKritikMailAktif" value="true" checked="@Model.RadarKritikMailAktif" /></label>
+                    <label class="sat alan"><span>En düşük puan</span><input type="number" inputmode="numeric" asp-for="RadarKritikEsik" min="1" max="10" required /></label>
+                    <span class="uyari" asp-validation-for="RadarKritikEsik"></span>
+                    <label class="sat alan"><span>İki e-posta arası, dakika</span><input type="number" inputmode="numeric" asp-for="KritikMailBeklemeDakika" min="5" max="1440" required /></label>
+                    <span class="uyari" asp-validation-for="KritikMailBeklemeDakika"></span>
+                </div>
+                <p class="ipucu">Radar her habere 1 ile 10 arasında önem puanı verir. Bir e-postada en çok 5 haber olur.</p>
+            </section>
+            <section class="grup">
+                <header><h2>Kaynaklar</h2></header>
+                <div class="kutu">
+                    <label class="sat alan"><span>İngilizce kaynakları da tara</span><input type="checkbox" class="anahtar" name="RadarGlobalKaynakAktif" value="true" checked="@Model.RadarGlobalKaynakAktif" /></label>
+                </div>
+            </section>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+    <script src="~/js/radar.js" asp-append-version="true"></script>
+}

@@ -1,120 +1,180 @@
-@model Mizan.Models.ViewModels.HaftalikOzetViewModel
-@using System.Globalization
+@model HaftalikOzetViewModel
 @{
-    ViewData["Title"] = "Haftalık Özet";
-    var tr = new CultureInfo("tr-TR");
-}
+    ViewData["Title"] = "Haftalık özet";
+    var tr = BicimHelper.Tr;
+    var pb = User.ParaBirimi();
+    var enCokOdak = Math.Max(1, Model.Odak.Max(o => o.Dakika));
+    var enCokIs = Model.OdakIsleri.Count > 0 ? Math.Max(1, Model.OdakIsleri[0].Dakika) : 1;
+    var enCokKategori = Model.Kategoriler.Count > 0 ? Math.Max(1, Model.Kategoriler[0].Tutar) : 1;
+    var odakFarki = Model.OdakToplam - Model.OncekiOdak;
+    var harcamaFarki = Model.Harcama - Model.OncekiHarcama;
+    var tarih = Model.IlkGun.ToString(Model.IlkGun.Month == Model.Bugun.Month ? "%d" : "d MMMM", tr) + " – " + Model.Bugun.ToString("d MMMM", tr);
 
-<div class="mizan-container-wide">
-    <div class="page-header">
-        <div>
-            <div class="page-eyebrow">@Model.BaslangicTarihi.ToString("d MMM", tr) – @Model.BitisTarihi.ToString("d MMM yyyy", tr)</div>
-            <h1 class="page-title">Haftalık Mizan Özeti</h1>
-            <p class="page-subtitle">Son 7 günlük görev, odak, alışkanlık ve harcama dengen.</p>
-        </div>
-    </div>
-
-    <!-- Mizan Kişisel İçgörü Kartı -->
-    @if (Model.MizanIcgoruleri.Any())
+    string Hareketler(int? kategoriId) => Url.Action("Index", "Harcama", new
     {
-        <div class="insight-card">
-            <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;color:var(--accent-emerald);">
-                ✦ Mizan İçgörüsü
-            </div>
-            <ul class="insight-list">
-                @foreach (var icgoru in Model.MizanIcgoruleri)
+        tab = "hareketler",
+        islemTuru = "Gider",
+        kategoriId,
+        baslangic = Model.IlkGun.ToString("yyyy-MM-dd"),
+        bitis = Model.Bugun.ToString("yyyy-MM-dd")
+    })!;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/takvim.css" asp-append-version="true" />
+}
+<div class="sayfa">
+    <header class="sayfa-bas">
+        <div>
+            <p class="soluk">@tarih</p>
+            <h1>Haftalık özet</h1>
+        </div>
+    </header>
+
+    <div class="iki" data-parca="listeler">
+        <div>
+            <section class="kutu">
+                <div class="para">
+                    <h2 class="soluk ince">Odak süresi</h2>
+                    <p class="dev">@BicimHelper.Sure(Model.OdakToplam)</p>
+                    @if (Model.OncekiOdak > 0)
+                    {
+                        <p class="soluk">@(odakFarki == 0 ? "Önceki 7 günle aynı" : $"Önceki 7 günden {BicimHelper.Sure(Math.Abs(odakFarki))} {(odakFarki > 0 ? "fazla" : "az")}")</p>
+                    }
+                    <ul class="cubuklar odak-gunleri" aria-label="Gün gün odak süresi">
+                        @foreach (var o in Model.Odak)
+                        {
+                            <li aria-current="@(o.Gun == Model.Bugun ? "date" : null)" aria-label="@o.Gun.ToString("dddd", tr), @BicimHelper.Sure(o.Dakika)"><span>@(o.Dakika > 0 ? o.Dakika : "")</span><i style="height:@Math.Max(4, o.Dakika * 130 / enCokOdak)px"></i>@o.Gun.ToString("ddd", tr)</li>
+                        }
+                    </ul>
+                </div>
+                <dl class="uc">
+                    <div><dt>Oturum</dt><dd>@Model.OturumSayisi</dd></div>
+                    <div><dt>Günlük</dt><dd>@BicimHelper.Sure((int)Math.Round(Model.OdakToplam / 7.0))</dd></div>
+                    <div><dt>En uzun</dt><dd>@BicimHelper.Sure(Model.EnUzunOturum)</dd></div>
+                </dl>
+            </section>
+
+            @if (Model.OdakIsleri.Count > 0)
+            {
+                <section class="grup">
+                    <header><h2>Nelere odaklandın</h2></header>
+                    <ul class="kutu">
+                        @foreach (var o in Model.OdakIsleri)
+                        {
+                            <li><div class="sat duz"><span class="m"><b>@o.Ad</b><span class="yol"><i style="--r:var(--mavi);width:@(o.Dakika * 100 / enCokIs)%"></i></span></span><span class="son tut"><b>@BicimHelper.Sure(o.Dakika)</b><small>@o.Oturum oturum</small></span></div></li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            <section class="grup">
+                <header><h2>Harcama</h2><a class="kaldir" href="@Hareketler(null)">Tümünü göster</a></header>
+                <div class="kutu">
+                    <div class="para">
+                        <p class="dev mizan-money">@BicimHelper.Para(Model.Harcama, pb)</p>
+                        <p class="soluk">
+                            @if (Model.OncekiHarcama > 0 && harcamaFarki != 0)
+                            {
+                                <text>Önceki 7 günden <span class="mizan-money">@BicimHelper.Para(harcamaFarki, pb)</span> @(harcamaFarki > 0 ? "fazla" : "az")</text>
+                            }
+                            else
+                            {
+                                @(Model.OncekiHarcama > 0 ? "Önceki 7 günle aynı" : "Önceki 7 günde harcama yok")
+                            }
+                        </p>
+                    </div>
+                    @if (Model.Kategoriler.Count > 0)
+                    {
+                        <ul class="alt-liste">
+                            @foreach (var k in Model.Kategoriler)
+                            {
+                                var (simge, renk) = ParaSimgesi.Bul(false, k.Kategori);
+                                <li>
+                                    <a class="sat" href="@Hareketler(k.Kategori?.Id)">
+                                        <span class="sim" style="--r:@renk"><svg class="simge"><use href="#s-@simge" /></svg></span>
+                                        <span class="m"><b>@(k.Kategori?.KategoriAdi ?? "Kategorisiz")</b><span class="yol"><i style="--r:@renk;width:@((int)(k.Tutar / enCokKategori * 100))%"></i></span></span>
+                                        <span class="son tut"><b class="mizan-money">@BicimHelper.Para(k.Tutar, pb)</b></span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div>
+            <section class="grup">
+                <header><h2>İşler</h2><a class="kaldir" href="/Gorev/Index">Tümünü göster</a></header>
+                @if (Model.IsSayisi == 0)
                 {
-                    <li>@icgoru</li>
+                    <p class="kutu bos">Bu yedi güne yazılmış iş yok.</p>
                 }
-            </ul>
-        </div>
-    }
+                else
+                {
+                    <div class="kutu para">
+                        <p class="dev">@Model.BitenIs/@Model.IsSayisi</p>
+                        <span class="yol kalin"><i style="--r:var(--yesil);width:@(Model.BitenIs * 100 / Model.IsSayisi)%"></i></span>
+                        <p class="soluk">@(Model.AcikIsler.Count == 0 ? "Günü gelen işlerin hepsi bitti." : $"Günü gelen {Model.IsSayisi} işten {Model.AcikIsler.Count} tanesi açık.")</p>
+                    </div>
+                }
+            </section>
 
-    <div class="stat-grid">
-        <div class="stat-card">
-            <div class="stat-label">Görev Tamamlama</div>
-            <div class="stat-value">%@Model.GorevTamamlamaOrani</div>
-            <div class="stat-sub">@Model.TamamlananGorevSayisi / @Model.ToplamGorevSayisi görev tamamlandı</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-label">Toplam Odak Süresi</div>
-            <div class="stat-value">@Model.ToplamOdakDakika dk</div>
-            <div class="stat-sub">@Model.OdakOturumSayisi odak oturumu kaydedildi</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-label">Alışkanlık Uyumu</div>
-            <div class="stat-value">%@Model.AliskanlikUyumYuzdesi</div>
-            <div class="stat-sub">@Model.ToplamAliskanlikTamamlama / @Model.HedefAliskanlikTamamlama günlük işaretleme</div>
-        </div>
-
-        <div class="stat-card">
-            <div class="stat-label">Haftalık Harcama</div>
-            <div class="stat-value">@Model.HaftalikToplamHarcama.ToString("N0", tr) ₺</div>
-            <div class="stat-sub">Son 7 gün toplamı</div>
-        </div>
-    </div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;">
-        <!-- En Çok Odaklanılan Görevler -->
-        <div class="mizan-card">
-            <div style="font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:16px;">
-                En Çok Odaklanılan Görevler
-            </div>
-            @if (Model.EnCokOdaklanilanGorevler.Any())
+            @if (Model.AcikIsler.Count > 0)
             {
-                <div style="display:flex;flex-direction:column;gap:12px;">
-                    @foreach (var item in Model.EnCokOdaklanilanGorevler)
-                    {
-                        var barOran = Model.ToplamOdakDakika > 0
-                            ? (int)Math.Round((double)item.ToplamDakika * 100 / Model.ToplamOdakDakika)
-                            : 0;
-
-                        <div class="bar-row">
-                            <div class="bar-meta">
-                                <span>@item.GorevBaslik</span>
-                                <span style="color:var(--text-secondary);">@item.ToplamDakika dk · @item.OturumSayisi oturum</span>
-                            </div>
-                            <div class="bar-track">
-                                <div class="bar-fill" style="width:@(barOran)%;background:var(--accent-emerald);"></div>
-                            </div>
-                        </div>
-                    }
-                </div>
+                <section class="grup">
+                    <header><h2>Açık kalanlar</h2></header>
+                    <ul class="kutu">
+                        @foreach (var g in Model.AcikIsler.Take(5))
+                        {
+                            @await Html.PartialAsync("_Is", g, new ViewDataDictionary(ViewData) { ["Yer"] = "o", ["TarihYaz"] = true })
+                        }
+                    </ul>
+                </section>
             }
-            else
-            {
-                <div class="empty-state" style="padding:20px 0;">Son 7 günde kaydedilmiş odak oturumu bulunmuyor.</div>
-            }
-        </div>
 
-        <!-- Kategori Bazlı Harcama Dağılımı -->
-        <div class="mizan-card">
-            <div style="font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);margin-bottom:16px;">
-                Harcama Kategori Dağılımı
-            </div>
-            @if (Model.HarcamaKategoriDagilimi.Any())
+            <section class="grup">
+                <header><h2>Alışkanlıklar</h2><a class="kaldir" href="/Aliskanlik/Index">Tümünü göster</a></header>
+                @if (Model.Aliskanliklar.Count == 0)
+                {
+                    <p class="kutu bos">Henüz alışkanlık yok. <a class="bag" href="/Aliskanlik/Olustur">İlkini ekle</a></p>
+                }
+                else
+                {
+                    <ul class="kutu">
+                        @for (var i = 0; i < Model.Aliskanliklar.Count; i++)
+                        {
+                            var a = Model.Aliskanliklar[i];
+                            <li><div class="sat duz" style="--r:@AliskanlikBugunDto.Renk(i)"><span class="m"><b>@a.Ad</b></span><span class="yedi" aria-hidden="true">@foreach (var yapildi in a.Gunler) {<i class="@(yapildi ? "var" : null)"></i>}</span><span class="son">@a.Gunler.Count(g => g)/7</span></div></li>
+                        }
+                    </ul>
+                }
+            </section>
+
+            @if (Model.OdakSaati != null || Model.HarcamaGunu != null || Model.GunSonuModu != null)
             {
-                <div>
-                    @foreach (var kat in Model.HarcamaKategoriDagilimi)
-                    {
-                        <div class="bar-row">
-                            <div class="bar-meta">
-                                <span>@kat.KategoriAdi</span>
-                                <span style="color:var(--text-secondary);">@kat.Tutar.ToString("N2", tr) ₺ (%@kat.Yuzde)</span>
-                            </div>
-                            <div class="bar-track">
-                                <div class="bar-fill" style="width:@(kat.Yuzde)%;"></div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-            else
-            {
-                <div class="empty-state" style="padding:20px 0;">Son 7 günde harcama kaydı bulunmuyor.</div>
+                <section class="grup">
+                    <header><h2>Genelde</h2><span class="soluk">Bütün kayıtlarına göre</span></header>
+                    <ul class="kutu">
+                        @if (Model.OdakSaati is { } saat)
+                        {
+                            <li><div class="sat"><span class="sim" style="--r:var(--lacivert)"><svg class="simge"><use href="#s-saat" /></svg></span><span class="m">En çok odaklandığın saatler</span><span class="son">@saat.ToString("00"):00 – @(((saat + 3) % 24).ToString("00")):00</span></div></li>
+                        }
+                        @if (Model.HarcamaGunu is { } gun)
+                        {
+                            <li><div class="sat"><span class="sim" style="--r:var(--yesil)"><svg class="simge"><use href="#s-para" /></svg></span><span class="m">En çok harcadığın gün</span><span class="son">@tr.DateTimeFormat.GetDayName(gun)</span></div></li>
+                        }
+                        @if (Model.GunSonuModu is { } mod)
+                        {
+                            <li><div class="sat"><span class="sim" style="--r:var(--turuncu)"><svg class="simge"><use href="#s-ay" /></svg></span><span class="m">Günü en sık kapatışın</span><span class="son">@(mod == "Daginik" ? "Dağınık" : mod)</span></div></li>
+                        }
+                    </ul>
+                </section>
             }
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/tasks.js" asp-append-version="true"></script>
+}

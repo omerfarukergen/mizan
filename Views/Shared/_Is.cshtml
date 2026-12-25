@@ -1,0 +1,49 @@
+@model Gorev
+@using Mizan.Services
+@{
+    var bugun = DateTime.Today;
+    var gun = Model.SonTarih is { } son ? (son.Date - bugun).Days : (int?)null;
+    var gecikti = gun < 0 && !Model.TamamlandiMi;
+    // Geciken iş hem bugünün altında hem kendi gününde durur; id'ler çakışmasın
+    var id = $"is-{ViewData["Yer"]}-{Model.Id}";
+
+    // Günlere ayrılmamış listelerde iş kendi gününü de yazar
+    string? tarih = null;
+    if (gecikti) tarih = $"{-gun} gün gecikti";
+    else if (ViewData["TarihYaz"] is true && gun is { } n && Model.SonTarih is { } t)
+        tarih = n switch
+        {
+            0 => "Bugün",
+            1 => "Yarın",
+            > 1 and < 7 => t.ToString("dddd", BicimHelper.Tr),
+            _ => t.ToString(t.Year == bugun.Year ? "d MMMM" : "d MMMM yyyy", BicimHelper.Tr)
+        };
+
+    var hatirlat = Model.HatirlatmaZamani is not { } h ? null
+        : h.Date == Model.SonTarih?.Date ? h.ToString("HH:mm")
+        : ViewData["TarihYaz"] is true && h >= bugun ? $"hatırlatma {h.ToString("d MMMM HH:mm", BicimHelper.Tr)}" : null;
+    var adimlar = Model.AltGorevler.Count > 0 ? $"{Model.AltGorevler.Count(a => a.TamamlandiMi)}/{Model.AltGorevler.Count} adım bitti" : null;
+    var ayrinti = new[] { tarih, hatirlat, Model.Kategori?.KategoriAdi, adimlar }.Where(a => a != null);
+}
+<li class="sat is @(gecikti ? "gecikti" : "") @(Model.TamamlandiMi ? "bitti" : "")">
+    <label class="tik"><input type="checkbox" id="@id" data-is="@Model.Id" checked="@Model.TamamlandiMi" aria-label="@Model.Baslik, bitti" /><svg class="simge"><use href="#s-tik" /></svg></label>
+    <a class="m" href="/Gorev/Duzenle/@Model.Id">
+        <b>@Model.Baslik</b>
+        @if (ayrinti.Any())
+        {
+            <small>@string.Join(", ", ayrinti)</small>
+        }
+    </a>
+    @if (Model.Oncelik == "Yuksek")
+    {
+        <svg class="simge bay" role="img" aria-label="önemli"><use href="#s-bayrak" /></svg>
+    }
+    <button type="button" class="is-odak" data-start-focus-task="@Model.Id" data-task-title="@Model.Baslik" aria-label="@Model.Baslik için odak başlat" title="Odak başlat"><svg class="simge"><use href="#s-saat" /></svg></button>
+</li>
+@if (ViewData["AdimlariYaz"] is true && !Model.TamamlandiMi)
+{
+    foreach (var adim in Model.AltGorevler.OrderBy(a => a.Sira).ThenBy(a => a.Id))
+    {
+        <partial name="_Adim" model="adim" />
+    }
+}

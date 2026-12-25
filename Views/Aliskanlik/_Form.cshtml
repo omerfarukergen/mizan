@@ -1,0 +1,29 @@
+@model Aliskanlik
+@{
+    var yeni = Model.Id == 0;
+}
+<div class="sayfa dar">
+    <header class="sayfa-bas"><h1>@ViewData["Title"]</h1></header>
+
+    <form asp-action="@(yeni ? "Olustur" : "Duzenle")" asp-route-id="@(yeni ? null : Model.Id)" method="post" autocomplete="off">
+        <input type="hidden" asp-for="Id" disabled="@yeni" />
+        <div class="uyari" asp-validation-summary="ModelOnly"></div>
+        <div class="kutu">
+            <label class="sat alan"><span>Adı</span><input asp-for="Ad" required maxlength="120" autofocus="@yeni" placeholder="20 dakika kitap oku" /></label>
+            <span class="uyari" asp-validation-for="Ad"></span>
+            <label class="sat alan"><span>Hedef, üst üste gün</span><input asp-for="HedefGunSayisi" type="number" inputmode="numeric" min="1" max="365" required /></label>
+            <span class="uyari" asp-validation-for="HedefGunSayisi"></span>
+        </div>
+        <div class="ayak grup">
+            <button type="submit" class="dugme dolu">Kaydet</button>
+            <a class="dugme" asp-action="Index">Vazgeç</a>
+        </div>
+    </form>
+
+    @if (!yeni)
+    {
+        <form class="grup" asp-action="Sil" asp-route-id="@Model.Id" method="post" data-confirm="“@Model.Ad” ve işaretlediğin günler listeden kalkacak. Buradan geri getirilemez." data-confirm-title="Alışkanlığı kaldır" data-confirm-ok="Kaldır">
+            <div class="kutu"><button type="submit" class="sat sil">Alışkanlığı kaldır</button></div>
+        </form>
+    }
+</div>

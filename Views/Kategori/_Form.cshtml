@@ -1,0 +1,53 @@
+@model Kategori
+@{
+    var yeni = Model.Id == 0;
+    var secili = ParaSimgesi.Bul(false, Model).Ad;
+    (string Simge, string Deger, string Ad)[] simgeler =
+    [
+        ("etiket", "🏷️", "Etiket"), ("ev", "🏠", "Ev"), ("fincan", "☕", "Yeme içme"), ("sepet", "🛒", "Alışveriş"), ("simsek", "⚡", "Fatura"),
+        ("yol", "🚌", "Ulaşım"), ("oynat", "🎬", "Eğlence"), ("kitap", "📚", "Okul"), ("kalp", "💊", "Sağlık"), ("ekran", "💻", "Teknoloji")
+    ];
+}
+<form class="sayfa dar kategori-form" asp-action="@(yeni ? "Olustur" : "Duzenle")" asp-route-id="@(yeni ? null : Model.Id)" method="post" autocomplete="off">
+    <input type="hidden" asp-for="Id" disabled="@yeni" />
+    <input type="hidden" name="__Invariant" value="AylikButceLimiti" />
+    <header class="sayfa-bas">
+        <h1>@ViewData["Title"]</h1>
+    </header>
+
+    <div class="uyari" asp-validation-summary="ModelOnly"></div>
+    <div class="kutu">
+        <label class="sat alan"><span>Adı</span><input asp-for="KategoriAdi" required maxlength="80" autofocus="@yeni" placeholder="Sağlık" /></label>
+        <span class="uyari" asp-validation-for="KategoriAdi"></span>
+        <label class="sat alan"><span>Nerede kullanılır</span>
+            <select asp-for="Tur">
+                @foreach (var (tur, ad) in Mizan.Controllers.KategoriController.Turler)
+                {
+                    <option value="@tur">@ad</option>
+                }
+            </select>
+        </label>
+        <label class="sat alan"><span>Rengi</span><input asp-for="Renk" type="color" value="@(string.IsNullOrWhiteSpace(Model.Renk) || Model.Renk == "#71717a" && yeni ? "#5856d6" : Model.Renk)" /></label>
+        <label class="sat alan" data-gider><span>Aylık limit</span><input name="AylikButceLimiti" type="number" inputmode="decimal" step="0.01" min="0" value="@Model.AylikButceLimiti?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" placeholder="Yok" /></label>
+        <span class="uyari" asp-validation-for="AylikButceLimiti"></span>
+        @if (!yeni)
+        {
+            <label class="sat alan"><span>Yeni kayıtlarda çıksın</span><input type="checkbox" class="anahtar" name="Durum" value="1" checked="@(Model.Durum == 1)" /><input type="hidden" name="Durum" value="0" /></label>
+        }
+    </div>
+
+    <section class="grup" data-gider>
+        <header><h2>Simgesi</h2></header>
+        <div class="kutu simgeler" role="radiogroup" aria-label="Simge">
+            @foreach (var (simge, deger, ad) in simgeler)
+            {
+                <label title="@ad"><input type="radio" name="Ikon" value="@(simge == secili ? Model.Ikon : deger)" checked="@(simge == secili)" aria-label="@ad" /><svg class="simge"><use href="#s-@simge" /></svg></label>
+            }
+        </div>
+    </section>
+
+    <div class="ayak grup">
+        <button type="submit" class="dugme dolu">Kaydet</button>
+        <a class="dugme" asp-action="Index">Vazgeç</a>
+    </div>
+</form>
