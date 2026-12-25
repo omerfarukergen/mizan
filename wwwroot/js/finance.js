@@ -1,4 +1,4 @@
-// Para sayfaları: pencereler, kategori seçimi, hesap makinesi, sabit ödemeler ve hedefler
+// Finans sayfaları: pencereler, kategori seçimi, hesap makinesi, sabit ödemeler ve hedefler
 (function () {
     'use strict';
 

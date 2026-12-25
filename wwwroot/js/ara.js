@@ -70,7 +70,7 @@
                 const groups = [
                     { title: 'Notlar', items: serverData.notlar || [] },
                     { title: 'Görevler', items: serverData.gorevler || [] },
-                    { title: 'Para', items: serverData.harcamalar || [] },
+                    { title: 'Finans', items: serverData.harcamalar || [] },
                     { title: 'Linkler', items: serverData.linkler || [], sil: '/YerImi/Sil' }
                 ];
 

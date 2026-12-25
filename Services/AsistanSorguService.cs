@@ -124,7 +124,7 @@ namespace Mizan.Services
                 IlgiliSayfaUrl = seciliKategori != null
                     ? $"/Harcama/Index?kategoriId={seciliKategori.Id}&islemTuru={islemTuru}"
                     : $"/Harcama/Index?islemTuru={islemTuru}",
-                IlgiliSayfaMetni = "Para'da gör",
+                IlgiliSayfaMetni = "Finans'ta gör",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Toplam", Deger = toplamStr, ParaMi = true, RenkSinif = islemTuru == "Gelir" ? "emerald" : null },
@@ -167,13 +167,13 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "Bakiye",
-                Baslik = $"Para özeti, {donemEtiket}",
+                Baslik = $"Finans özeti, {donemEtiket}",
                 OzetMetin = $"{donemEtiket} döneminde gelirin {gelirStr}, giderin {giderStr} ve net bakiyen {netStr}.",
                 AnaDeger = netStr,
                 ParaBirimi = pb,
                 ParaDegeriMi = true,
                 IlgiliSayfaUrl = "/Harcama/Index",
-                IlgiliSayfaMetni = "Para'ya git",
+                IlgiliSayfaMetni = "Finans'a git",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Gelir", Deger = gelirStr, ParaMi = true, RenkSinif = "emerald" },

@@ -255,29 +255,6 @@ button, input, select, textarea {
 
 .arac.bildirim { order: 2; }
 
-.odak-kart {
-    order: 3;
-    display: grid;
-    gap: 6px;
-    margin-top: 14px;
-    padding: 6px;
-    border-radius: 14px;
-    background: var(--kutu);
-}
-
-.odak-kart .arac {
-    min-height: 52px;
-    padding: 0 6px;
-}
-
-.odak-kart b {
-    display: block;
-    font-size: 22px;
-    line-height: 1.1;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
 .arac small {
     display: block;
     font-size: 14px;
@@ -285,14 +262,8 @@ button, input, select, textarea {
     color: var(--soluk);
 }
 
-.odak-kart > .dugme {
-    min-height: 40px;
-    border-radius: 10px;
-    background: var(--secili);
-}
-
 .arac.kisi {
-    order: 4;
+    order: 3;
     margin-top: auto;
     min-height: 58px;
 }
@@ -372,6 +343,71 @@ button, input, select, textarea {
 .ana {
     margin-left: var(--menu);
     padding: 26px 28px 60px;
+}
+
+/* Solda bölüm sayfaları, sağda saat; bölüm sayfası yoksa başlık saatin yanına çıkar */
+.ust {
+    display: flex;
+    align-items: start;
+    gap: 16px;
+    max-width: 1024px;
+    margin: 0 auto;
+}
+
+.ust:not(:has(.alt-sayfalar)) {
+    float: right;
+    margin: 0 max(0px, (100% - 1024px) / 2) 0 20px;
+}
+
+.ust:not(:has(.alt-sayfalar)) ~ .sayfa > .sayfa-bas { align-items: start; }
+
+.saat {
+    flex: none;
+    display: flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 3px;
+    border-radius: 14px;
+    background: var(--kutu);
+    font-variant-numeric: tabular-nums;
+}
+
+.saat time {
+    padding: 0 14px 0 13px;
+    border-right: 1px solid var(--cizgi);
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.saat .arac {
+    width: auto;
+    min-height: 38px;
+    gap: 7px;
+    margin-left: 4px;
+}
+
+.saat .arac .simge {
+    width: 20px;
+    color: var(--lacivert);
+}
+
+.saat .arac b { font-weight: 600; }
+
+.saat .dugme {
+    min-width: 92px;
+    min-height: 38px;
+    border-radius: 11px;
+    background: var(--secili);
+}
+
+/* Dar pencerede bölüm sayfalarına yer kalsın; süre panelden başlatılır */
+@media (min-width: 861px) and (max-width: 1060px) {
+    .saat .dugme { display: none; }
+    .ust .alt-sayfalar a { padding: 0 10px; }
+}
+
+#focusPanel {
+    inset: 80px 28px auto auto;
 }
 
 .alt-sayfalar {
@@ -459,7 +495,9 @@ button, input, select, textarea {
     .arac .sim,
     .arac .avatar,
     .arac-ad,
-    .odak-kart > .dugme {
+    .saat time,
+    .saat .dugme,
+    .saat b:not(.calisiyor) {
         display: none;
     }
 
@@ -472,14 +510,27 @@ button, input, select, textarea {
         gap: 4px;
     }
 
-    .odak-kart {
-        display: contents;
+    /* Saat telefonda öteki araçların solunda yalnız simgedir; süre çalışırken yazısı da görünür */
+    .ust,
+    .ust:not(:has(.alt-sayfalar)) {
+        display: block;
+        float: none;
+        margin: 0;
+    }
+
+    .saat {
+        position: absolute;
+        top: 14px;
+        right: 160px;
+        z-index: 20;
+        padding: 0;
+        background: none;
     }
 
     .arac,
     .arac.ara,
     .arac.kisi,
-    .odak-kart .arac {
+    .saat .arac {
         position: relative;
         justify-content: center;
         width: auto;
@@ -492,21 +543,10 @@ button, input, select, textarea {
         color: var(--bag);
     }
 
-    .arac .simge {
+    .arac .simge,
+    .saat .arac .simge {
         width: 22px;
-    }
-
-    /* Süre çalışırken saat üstte görünür */
-    .arac:has(.calisiyor) .arac-ad {
-        display: block;
-    }
-
-    .odak-kart .arac b {
-        font-size: 16px;
-    }
-
-    .odak-kart .arac small {
-        display: none;
+        color: inherit;
     }
 
     .arac .sayi.rozet {
@@ -522,7 +562,8 @@ button, input, select, textarea {
         padding: 0 min(12px, 2.6vw);
     }
 
-    .panel {
+    .panel,
+    #focusPanel {
         inset: 66px 12px auto;
         width: auto;
         max-height: calc(100dvh - 78px - var(--alt));

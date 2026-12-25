@@ -1,6 +1,6 @@
 @model ParaOzetViewModel
 @{
-    ViewData["Title"] = "Para";
+    ViewData["Title"] = "Finans";
     ViewData["ParaSekmesi"] = "ozet";
     ViewData["YeniTur"] = Model.GelirMi ? "Gelir" : "Gider";
     var pb = User.ParaBirimi();
@@ -28,7 +28,7 @@
     <header class="sayfa-bas">
         <div>
             <p class="soluk">@ay.Ay.ToString("MMMM yyyy", BicimHelper.Tr)</p>
-            <h1>Para</h1>
+            <h1>Finans</h1>
         </div>
         <div>
             <nav class="secenekler tur" aria-label="Tür">

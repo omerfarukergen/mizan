@@ -1,6 +1,6 @@
 namespace Mizan.Models.ViewModels
 {
-    /// <summary>Para bölümünün ilk sayfası: seçilen ayın gideri ya da geliri ve genel durum.</summary>
+    /// <summary>Finans bölümünün ilk sayfası: seçilen ayın gideri ya da geliri ve genel durum.</summary>
     public class ParaOzetViewModel
     {
         public bool GelirMi { get; set; }

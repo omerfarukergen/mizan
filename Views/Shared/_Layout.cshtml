@@ -28,7 +28,17 @@
         <partial name="_Menu" />
 
         <main id="icerik" class="ana">
-            <partial name="_AltSayfalar" />
+            <div class="ust">
+                <partial name="_AltSayfalar" />
+                <div class="saat">
+                    <time id="simdikiSaat" title="Şu anki saat">@DateTime.Now.ToString("HH:mm")</time>
+                    <button type="button" class="arac" data-panel-ac="focusPanel" aria-expanded="false" aria-controls="focusPanel" aria-label="Odak zamanlayıcı" title="Odak süresi">
+                        <svg class="simge"><use href="#s-saat" /></svg>
+                        <b id="focusClockText">25:00</b>
+                    </button>
+                    <button type="button" id="focusHizliBtn" class="dugme">Başlat</button>
+                </div>
+            </div>
 
             @if (TempData["Mesaj"] != null)
             {
@@ -77,7 +87,7 @@
                 <div class="shortcut-row"><span>Ara</span><kbd>Ctrl + K</kbd></div>
                 <div class="shortcut-row"><span>Tutarları gizle ya da göster</span><kbd>B</kbd></div>
                 <div class="shortcut-row"><span>Tam ekran odak</span><kbd>Z</kbd></div>
-                <div class="shortcut-row"><span>Hesap makinesi, Para sayfasında</span><kbd>C</kbd></div>
+                <div class="shortcut-row"><span>Hesap makinesi, Finans sayfasında</span><kbd>C</kbd></div>
                 <div class="shortcut-row"><span>Bu liste</span><kbd>?</kbd></div>
                 <div class="shortcut-row"><span>Açık pencereyi kapat</span><kbd>Esc</kbd></div>
                 <div class="modal-dugmeler"><button type="button" class="dugme" data-close-shortcuts>Kapat</button></div>

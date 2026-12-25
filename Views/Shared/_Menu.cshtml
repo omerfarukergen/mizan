@@ -5,7 +5,7 @@
     {
         "Ajanda" or "Takvim" or "Aliskanlik" or "Rapor" => "Bugün",
         "Gorev" or "Inbox" => "Görevler",
-        "Harcama" => "Para",
+        "Harcama" => "Finans",
         "Not" => "Notlar",
         "Radar" => "Radar",
         "Account" or "CopKutusu" or "Kategori" => "Hesap",
@@ -15,7 +15,7 @@
     {
         ("Bugün", "/", "bugun", "kirmizi"),
         ("Görevler", "/Gorev/Index", "gorev", "turuncu"),
-        ("Para", "/Harcama/Index", "para", "yesil"),
+        ("Finans", "/Harcama/Index", "para", "yesil"),
         ("Notlar", "/Not/Index", "not", "mor"),
         ("Radar", "/Radar/Index", "radar", "turkuaz")
     };
@@ -32,15 +32,6 @@
             <span class="arac-ad">Bildirimler</span>
             <span id="notifBadge" class="sayi rozet" hidden>0</span>
         </button>
-
-        <div class="odak-kart">
-            <button type="button" class="arac" data-panel-ac="focusPanel" aria-expanded="false" aria-controls="focusPanel" aria-label="Odak zamanlayıcı">
-                <span class="sim" style="--r:var(--lacivert)"><svg class="simge"><use href="#s-saat" /></svg></span>
-                <svg class="simge cizgi"><use href="#s-saat" /></svg>
-                <span class="arac-ad"><b id="focusClockText">25:00</b><small>Odak süresi</small></span>
-            </button>
-            <button type="button" id="focusHizliBtn" class="dugme">Başlat</button>
-        </div>
 
         <button type="button" class="arac kisi @(bolum == "Hesap" ? "secili" : "")" data-panel-ac="hesapPanel" aria-expanded="false" aria-controls="hesapPanel" aria-label="Hesap ve ayarlar">
             <span class="avatar">@if (User.FindFirstValue("ProfilResmi") is { Length: > 0 } resim) {<img src="@resim" alt="" />} else {@basHarfler}</span>

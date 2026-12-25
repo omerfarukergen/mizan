@@ -2,7 +2,6 @@
 
 .sayfa { max-width: 1024px; margin: 0 auto; }
 .sayfa.dar > * { max-width: 640px; }
-.ana:has(> .sayfa) > .alt-sayfalar { margin-left: max(0px, (100% - 1024px) / 2); }
 
 :where(.sayfa, .pencere) :where(h1, h2, p, ul, dl, dd, fieldset) {
     margin: 0;

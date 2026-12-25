@@ -250,8 +250,14 @@
             window.mizanStartFocusForTask(gorevId, gorevBaslik, 25);
         });
 
-        renderTimer();
-        setInterval(renderTimer, 1000);
+        const simdikiSaat = document.getElementById('simdikiSaat');
+        const saniyede = () => {
+            renderTimer();
+            const saat = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+            if (simdikiSaat && simdikiSaat.textContent !== saat) simdikiSaat.textContent = saat;
+        };
+        saniyede();
+        setInterval(saniyede, 1000);
     }
 
     // ==================== 2. ZEN TAM EKRAN ODAK MODU & WEB AUDIO API ====================

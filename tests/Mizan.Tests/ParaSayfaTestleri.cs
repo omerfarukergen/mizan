@@ -92,8 +92,8 @@ public sealed class ParaSayfaTestleri : IDisposable
     }
 
     [Theory]
-    [InlineData("/Harcama/Index", "<h1>Para</h1>")]
-    [InlineData("/Harcama/Index?tur=gelir", "<h1>Para</h1>")]
+    [InlineData("/Harcama/Index", "<h1>Finans</h1>")]
+    [InlineData("/Harcama/Index?tur=gelir", "<h1>Finans</h1>")]
     [InlineData("/Harcama/Index?tab=hareketler", "<h1>Hareketler</h1>")]
     [InlineData("/Harcama/Index?islemTuru=Gider", "<h1>Hareketler</h1>")]
     [InlineData("/Harcama/Index?kategoriId=7&islemTuru=Gider", "<h1>Hareketler</h1>")]
