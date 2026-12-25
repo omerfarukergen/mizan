@@ -52,14 +52,15 @@
                         @foreach (var h in grup)
                         {
                             var (simge, renk) = Simge(h.Kategori);
-                            var kaynak = string.Join(", ", new[] { h.Kaynak, BicimHelper.NeZaman(h.YayinTarihi) }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                            var kaynak = string.Join(", ", new[] { RadarMetni.Kaynak(h.Kaynak), BicimHelper.NeZaman(h.YayinTarihi) }.Where(p => !string.IsNullOrWhiteSpace(p)));
+                            var ozet = RadarMetni.Ozet(h.Baslik, h.Ozet, h.Kaynak);
                             <li class="sat haber @(h.OkunduMu ? "" : "yeni")" data-haber="@h.Id">
                                 <span class="sim" style="--r:var(--@renk)"><svg class="simge"><use href="#s-@simge" /></svg></span>
                                 <a class="m" href="@h.Link" target="_blank" rel="noopener noreferrer">
                                     <b>@h.Baslik</b>
-                                    @if (!string.IsNullOrWhiteSpace(h.Ozet))
+                                    @if (ozet != null)
                                     {
-                                        <small class="ozet">@h.Ozet</small>
+                                        <small class="ozet">@ozet</small>
                                     }
                                     <small>
                                         @kaynak
@@ -77,9 +78,9 @@
                                 <template>
                                     <h2>@h.Baslik</h2>
                                     <p class="soluk">@kaynak@(h.IlgiAlani != null ? $", {h.IlgiAlani.Ad}" : "")</p>
-                                    @if (!string.IsNullOrWhiteSpace(h.Ozet))
+                                    @if (ozet != null)
                                     {
-                                        <p>@h.Ozet</p>
+                                        <p>@ozet</p>
                                     }
                                     @if (!string.IsNullOrWhiteSpace(h.NedenOnemli))
                                     {

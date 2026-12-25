@@ -322,18 +322,15 @@ namespace Mizan.Services
                 (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
                 return;
 
-            var temizOzet = TemizMetin(ozetRaw, 300);
-            if (string.Equals(temizOzet, baslik, StringComparison.OrdinalIgnoreCase))
-                temizOzet = string.Empty;
-
+            var temizOzet = RadarMetni.Ozet(baslik, TemizMetin(ozetRaw, 300), kaynakAdi);
             var linkHash = LinkHashUret(link);
             var yayinTarihi = TarihCozumle(tarihRaw);
-            var sonKaynak = string.IsNullOrWhiteSpace(kaynakAdi) ? parsedUri.Host.Replace("www.", "") : kaynakAdi;
+            var sonKaynak = RadarMetni.Kaynak(kaynakAdi) ?? parsedUri.Host.Replace("www.", "");
 
             hedef.Add(new HamRadarOgesiDto
             {
                 Baslik = Kisalt(baslik, 290),
-                Ozet = string.IsNullOrWhiteSpace(temizOzet) ? null : Kisalt(temizOzet, 300),
+                Ozet = temizOzet,
                 Link = Kisalt(link, 1490),
                 LinkHash = linkHash,
                 Kaynak = Kisalt(sonKaynak, 115),

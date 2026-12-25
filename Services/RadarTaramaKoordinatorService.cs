@@ -576,8 +576,8 @@ namespace Mizan.Services
                 var puanRenk = item.OnemPuani >= 8 ? "#34d399" : item.OnemPuani >= 5 ? "#fbbf24" : "#a1a1aa";
                 var linkEnc = WebUtility.HtmlEncode(item.Link);
                 var baslikEnc = WebUtility.HtmlEncode(item.Baslik);
-                var ozetEnc = WebUtility.HtmlEncode(item.Ozet ?? string.Empty);
-                var kaynakEnc = WebUtility.HtmlEncode(item.Kaynak ?? "Kaynak");
+                var ozetEnc = WebUtility.HtmlEncode(RadarMetni.Ozet(item.Baslik, item.Ozet, item.Kaynak) ?? string.Empty);
+                var kaynakEnc = WebUtility.HtmlEncode(RadarMetni.Kaynak(item.Kaynak) ?? "Kaynak");
                 var nedenEnc = WebUtility.HtmlEncode(item.NedenOnemli ?? string.Empty);
                 var sonTarihHtml = item.SonTarihTahmini.HasValue
                     ? $"<span style='display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#2e2515;color:#fbbf24;font-size:11px;'>Son tarih: {item.SonTarihTahmini.Value:dd.MM.yyyy}</span>"

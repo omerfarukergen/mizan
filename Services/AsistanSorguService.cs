@@ -396,7 +396,7 @@ namespace Mizan.Services
                 Ogeler = ogeler.Select(r => new SorguOgeDto
                 {
                     Baslik = r.Baslik,
-                    AltBilgi = $"{r.Kaynak ?? "Radar"}, {r.YayinTarihi.ToString("dd MMM", TrCulture)}",
+                    AltBilgi = $"{RadarMetni.Kaynak(r.Kaynak) ?? "Radar"}, {r.YayinTarihi.ToString("dd MMM", TrCulture)}",
                     Rozet = $"{r.OnemPuani}/10",
                     Url = r.Link,
                     HariciUrl = true

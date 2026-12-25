@@ -146,6 +146,24 @@ public sealed class RadarTestleri : IDisposable
         Assert.Contains("gönderilemedi", sonuc.Mesaj);
     }
 
+    [Theory]
+    [InlineData("Faiz kararı belli oldu", "Faiz kararı belli oldu  A Para", "A Para", null)]
+    [InlineData("KYK burs ücreti ne olacak?", "KYK burs ücreti ne olacak? https://www.ornek.com/", "https://www.ornek.com/", null)]
+    [InlineData("KYK burs ücreti ne olacak?", "KYK burs ücreti ne olacak? https://www.ornek.com/", "ornek.com", null)]
+    [InlineData("Uzun başlık burada kesiliyor…", "Uzun başlık burada kesiliyor - Örnek", "Örnek", null)]
+    [InlineData("Faiz kararı", "  ", "A Para", null)]
+    [InlineData("Faiz kararı", "Faiz kararı piyasaları etkiledi.", "A Para", "Faiz kararı piyasaları etkiledi.")]
+    [InlineData("Faiz kararı", "Merkez Bankası oranı değiştirmedi.", null, "Merkez Bankası oranı değiştirmedi.")]
+    public void Basligi_tekrarlayan_ozet_gizlenir(string baslik, string ozet, string? kaynak, string? beklenen) =>
+        Assert.Equal(beklenen, RadarMetni.Ozet(baslik, ozet, kaynak));
+
+    [Theory]
+    [InlineData("https://www.ornek.com/", "ornek.com")]
+    [InlineData("www.ornek.com.tr/haber?x=1", "ornek.com.tr")]
+    [InlineData("DHA | Demirören Haber Ajansı", "DHA | Demirören Haber Ajansı")]
+    [InlineData("", null)]
+    public void Ham_adres_site_adina_doner(string kaynak, string? beklenen) => Assert.Equal(beklenen, RadarMetni.Kaynak(kaynak));
+
     [Fact]
     public async Task Listeler_sayilariyla_gelir_ve_yalniz_kendi_haberlerini_gosterir()
     {

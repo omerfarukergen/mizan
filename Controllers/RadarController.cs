@@ -257,11 +257,11 @@ namespace Mizan.Controllers
                 return Json(new { success = false, message = "Haber bulunamadı." });
 
             var aciklamaSb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(oge.Ozet))
-                aciklamaSb.AppendLine(oge.Ozet);
+            if (RadarMetni.Ozet(oge.Baslik, oge.Ozet, oge.Kaynak) is { } ozet)
+                aciklamaSb.AppendLine(ozet);
             if (!string.IsNullOrWhiteSpace(oge.NedenOnemli))
                 aciklamaSb.AppendLine($"Not: {oge.NedenOnemli}");
-            aciklamaSb.Append($"Kaynak ({oge.Kaynak ?? "Radar"}): {oge.Link}");
+            aciklamaSb.Append($"Kaynak ({RadarMetni.Kaynak(oge.Kaynak) ?? "Radar"}): {oge.Link}");
 
             var aciklama = aciklamaSb.ToString();
             if (aciklama.Length > 990) aciklama = aciklama[..989] + "…";
@@ -305,16 +305,16 @@ namespace Mizan.Controllers
                 return Json(new { success = false, message = "Haber bulunamadı." });
 
             var sb = new StringBuilder();
-            if (!string.IsNullOrWhiteSpace(oge.Ozet))
+            if (RadarMetni.Ozet(oge.Baslik, oge.Ozet, oge.Kaynak) is { } ozet)
             {
-                sb.AppendLine(oge.Ozet);
+                sb.AppendLine(ozet);
                 sb.AppendLine();
             }
             if (!string.IsNullOrWhiteSpace(oge.NedenOnemli))
             {
                 sb.AppendLine($"**Neden Önemli:** {oge.NedenOnemli}");
             }
-            sb.AppendLine($"**Kaynak:** {oge.Kaynak ?? "Mizan Radar"}");
+            sb.AppendLine($"**Kaynak:** {RadarMetni.Kaynak(oge.Kaynak) ?? "Mizan Radar"}");
             sb.AppendLine($"**Önem Puanı:** {oge.OnemPuani}/10");
             if (oge.SonTarihTahmini.HasValue)
             {
