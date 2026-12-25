@@ -138,6 +138,23 @@ public sealed class RadarTestleri : IDisposable
     }
 
     [Fact]
+    public void Bultende_her_haber_bir_kez_gorunur_ve_metni_kacislidir()
+    {
+        var html = EpostaSablonu.Haberler("Sabah bülteni", "Günaydın <Ali>", [
+            new() { Baslik = "Kur <b>arttı</b>", Ozet = "Kur <b>arttı</b> A Para", Kaynak = "A Para", Link = "https://ornek.com/?a=1&b=\"2\"", Kategori = "Finans", IlgiAlaniId = 3 },
+            new() { Baslik = "Burs başvurusu", Kaynak = "https://www.ornek.com/", Link = "https://ornek.com/2", Kategori = "Egitim", SonTarihTahmini = DateTime.Today }
+        ], "Not");
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(html, "arttı"));
+        Assert.DoesNotContain("<b>arttı", html);
+        Assert.DoesNotContain("<Ali>", html);
+        Assert.Contains("a=1&amp;b=&quot;2&quot;", html);
+        Assert.Contains("Sertifika ve eğitim</h2>", html);
+        Assert.Contains(">ornek.com", html);
+        Assert.Contains("Son başvuru", html);
+    }
+
+    [Fact]
     public async Task Test_bulteni_gitmezse_basarisiz_doner()
     {
         var id = await KullaniciVeHaberAsync(3);

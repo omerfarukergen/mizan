@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Net;
-using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Mizan.Data;
@@ -214,12 +212,12 @@ namespace Mizan.Services
             {
                 var ilkBaslik = bildirilecekler[0].Baslik;
                 var mesaj = bildirilecekler.Count == 1
-                    ? $"{ilkBaslik} (Önem: {bildirilecekler[0].OnemPuani}/10)"
-                    : $"{bildirilecekler.Count} kritik fırsat/haber yakalandı. Öne çıkan: {ilkBaslik}";
+                    ? ilkBaslik
+                    : $"{ilkBaslik} ve {bildirilecekler.Count - 1} haber daha";
 
                 _context.Bildirimler.Add(new Bildirim
                 {
-                    Baslik = "📡 Mizan Radar · Kritik Fırsat",
+                    Baslik = "Radar'da önemli haber",
                     Mesaj = mesaj.Length > 490 ? mesaj[..489] + "…" : mesaj,
                     Tur = "Radar",
                     OkunduMu = false,
@@ -249,10 +247,14 @@ namespace Mizan.Services
 
             var kritikOgeler = adaylar.Take(5).ToList();
             var konu = kritikOgeler.Count == 1
-                ? $"Mizan Radar Kritik: {kritikOgeler[0].Baslik}"
-                : $"Mizan Radar: {kritikOgeler.Count} Kritik Fırsat & Haber";
+                ? kritikOgeler[0].Baslik
+                : $"Radar'da {kritikOgeler.Count} önemli haber";
 
-            var html = KritikMailHtmlOlustur(kullanici, kritikOgeler);
+            var html = EpostaSablonu.Haberler(
+                "Önemli haberler",
+                $"Merhaba {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, Radar bunları önemli buldu.",
+                kritikOgeler,
+                "Hangi haberlerin e-postayla geleceğini Radar'daki Bülten sayfasından değiştirebilirsin.");
             var gonderildi = await _emailService.SendEmailAsync(kullanici.Email.Trim(), konu, html, cancellationToken);
 
             // Bekleme süresi başarısız denemede de işler; e-posta servisi her taramada yeniden zorlanmaz
@@ -299,7 +301,7 @@ namespace Mizan.Services
                 return (false, "Kullanıcı bulunamadı.", 0);
 
             if (string.IsNullOrWhiteSpace(kullanici.Email))
-                return (false, "Bülten göndermek için önce Profil sayfasından e-posta adresinizi tanımlayın.", 0);
+                return (false, "Bülten göndermek için önce Hesap sayfasından e-posta adresini yaz.", 0);
 
             var mevcutSayi = await _context.RadarOgeleri
                 .AsNoTracking()
@@ -333,23 +335,25 @@ namespace Mizan.Services
             }
 
             if (bultenOgeleri.Count == 0)
-                return (false, "Bülten için henüz haber/fırsat öğesi toplanamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.", 0);
+                return (false, "Bültene koyacak haber bulunamadı. İnternet bağlantını kontrol edip yeniden dene.", 0);
 
             var simdi = DateTime.Now;
             var tarihMetin = simdi.ToString("d MMMM yyyy", TrCulture);
             var (slotBaslik, selamlama) = slotAdi switch
             {
-                "Sabah" => ("Sabah Bülteni", "Günaydın"),
-                "Ogle" => ("Öğle Bülteni", "İyi günler"),
-                "Aksam" => ("Akşam Bülteni", "İyi akşamlar"),
-                _ => ("Günlük Bülten", "Merhaba")
+                "Sabah" => ("Sabah bülteni", "Günaydın"),
+                "Ogle" => ("Öğle bülteni", "İyi günler"),
+                "Aksam" => ("Akşam bülteni", "İyi akşamlar"),
+                _ => ("Radar bülteni", "Merhaba")
             };
 
-            var konu = testModu
-                ? $"Mizan Radar Bülteni (Test) — {tarihMetin}"
-                : $"Mizan Radar {slotBaslik} — {tarihMetin}";
+            var konu = $"{slotBaslik}, {tarihMetin}{(testModu ? " (deneme)" : "")}";
 
-            var html = GunlukBultenHtmlOlustur(kullanici, bultenOgeleri, tarihMetin, slotBaslik, selamlama);
+            var html = EpostaSablonu.Haberler(
+                slotBaslik,
+                $"{selamlama} {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, {tarihMetin} için {bultenOgeleri.Count} haber.",
+                bultenOgeleri,
+                "Bülten saatlerini ve konularını Radar'daki Bülten sayfasından değiştirebilirsin.");
             var gonderildi = await _emailService.SendEmailAsync(kullanici.Email.Trim(), konu, html, cancellationToken);
 
             if (!testModu)
@@ -372,7 +376,7 @@ namespace Mizan.Services
             if (!gonderildi)
                 return (false, $"Bülten {kullanici.Email} adresine gönderilemedi. E-posta ayarlarını ve Profil'deki adresi kontrol edin.", 0);
 
-            return (true, $"Radar {slotBaslik.ToLower(TrCulture)} ({bultenOgeleri.Count} öğe) {kullanici.Email} adresine gönderildi.", bultenOgeleri.Count);
+            return (true, $"{bultenOgeleri.Count} haberlik bülten {kullanici.Email} adresine gönderildi.", bultenOgeleri.Count);
         }
 
         /// <summary>
@@ -491,120 +495,6 @@ namespace Mizan.Services
                 return ts;
             }
             return new TimeSpan(8, 30, 0);
-        }
-
-        private static string GunlukBultenHtmlOlustur(
-            Kullanici kullanici,
-            List<RadarOgesi> ogeler,
-            string tarihMetin,
-            string slotBaslik = "Günlük Bülten",
-            string selamlama = "Günaydın")
-        {
-            var ad = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(kullanici.AdSoyad) ? kullanici.KullaniciAdi : kullanici.AdSoyad);
-
-            var dunya = ogeler.Where(o => o.Kategori == "Dunya").Take(4).ToList();
-            var finans = ogeler.Where(o => o.Kategori == "Finans").Take(4).ToList();
-            var sertifikaEgitim = ogeler.Where(o => o.Kategori is "Sertifika" or "Egitim").Take(4).ToList();
-            var ilgiDallari = ogeler.Where(o => o.Kategori == "Ozel" || o.IlgiAlaniId.HasValue).Take(5).ToList();
-
-            var sb = new StringBuilder();
-            sb.Append($@"<!DOCTYPE html>
-<html lang='tr'>
-<body style='margin:0;padding:24px 12px;background:#121214;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,sans-serif;color:#f4f4f5;'>
-  <div style='max-width:620px;margin:0 auto;background:#1c1c20;border:1px solid #2e2e34;border-radius:14px;overflow:hidden;'>
-    <div style='padding:24px 28px;border-bottom:1px solid #2e2e34;background:#18181b;'>
-      <div style='font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#a1a1aa;'>MİZAN RADAR · {WebUtility.HtmlEncode(slotBaslik.ToUpper(TrCulture))}</div>
-      <h1 style='margin:6px 0 4px;font-size:21px;font-weight:600;color:#f4f4f5;'>{WebUtility.HtmlEncode(selamlama)} {ad}</h1>
-      <div style='font-size:13px;color:#a1a1aa;'>{WebUtility.HtmlEncode(tarihMetin)} · Senin için derlenen {ogeler.Count} öne çıkan başlık</div>
-    </div>
-    <div style='padding:20px 28px;'>");
-
-            BolumYaz(sb, "🌍 Dünya Gündemi", dunya);
-            BolumYaz(sb, "💹 Finans & Ekonomi", finans);
-            BolumYaz(sb, "🎓 Sertifika & Eğitim Fırsatları", sertifikaEgitim);
-            BolumYaz(sb, "📡 İlgi Dallarım", ilgiDallari);
-
-            sb.Append(@"
-    </div>
-    <div style='padding:16px 28px;border-top:1px solid #2e2e34;background:#18181b;font-size:12px;color:#71717a;text-align:center;'>
-      Mizan Kişisel Ajanda & Radar tarafından otomatik oluşturuldu. Bülten saatini ve ilgi alanlarını Mizan Radar üzerinden dilediğin zaman değiştirebilirsin.
-    </div>
-  </div>
-</body>
-</html>");
-
-            return sb.ToString();
-        }
-
-        private static string KritikMailHtmlOlustur(Kullanici kullanici, List<RadarOgesi> kritikOgeler)
-        {
-            var ad = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(kullanici.AdSoyad) ? kullanici.KullaniciAdi : kullanici.AdSoyad);
-            var sb = new StringBuilder();
-            sb.Append($@"<!DOCTYPE html>
-<html lang='tr'>
-<body style='margin:0;padding:24px 12px;background:#121214;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Inter,sans-serif;color:#f4f4f5;'>
-  <div style='max-width:620px;margin:0 auto;background:#1c1c20;border:1px solid #2e2e34;border-radius:14px;overflow:hidden;'>
-    <div style='padding:22px 26px;border-bottom:1px solid #2e2e34;background:#18181b;'>
-      <div style='font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#34d399;'>MİZAN RADAR · KRİTİK FIRSAT UYARISI</div>
-      <h1 style='margin:6px 0 4px;font-size:19px;font-weight:600;color:#f4f4f5;'>Merhaba {ad}, önemli gelişmeler yakalandı</h1>
-      <div style='font-size:13px;color:#a1a1aa;'>Kritik önem eşiğin ({kullanici.RadarKritikEsik}/10) üzerindeki yeni öğeler:</div>
-    </div>
-    <div style='padding:18px 26px;'>");
-
-            BolumYaz(sb, "⚡ Kritik Öncelikli Öğeler", kritikOgeler);
-
-            sb.Append(@"
-    </div>
-    <div style='padding:14px 26px;border-top:1px solid #2e2e34;background:#18181b;font-size:12px;color:#71717a;text-align:center;'>
-      Bu uyarı tek e-postada en fazla 5 kritik öğeyi birleştirir.
-    </div>
-  </div>
-</body>
-</html>");
-
-            return sb.ToString();
-        }
-
-        private static void BolumYaz(StringBuilder sb, string baslik, List<RadarOgesi> liste)
-        {
-            if (liste.Count == 0) return;
-
-            sb.Append($"<div style='margin-bottom:22px;'><div style='font-size:13px;font-weight:600;color:#e4e4e7;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid #2a2a30;'>{WebUtility.HtmlEncode(baslik)}</div>");
-
-            foreach (var item in liste)
-            {
-                var puanRenk = item.OnemPuani >= 8 ? "#34d399" : item.OnemPuani >= 5 ? "#fbbf24" : "#a1a1aa";
-                var linkEnc = WebUtility.HtmlEncode(item.Link);
-                var baslikEnc = WebUtility.HtmlEncode(item.Baslik);
-                var ozetEnc = WebUtility.HtmlEncode(RadarMetni.Ozet(item.Baslik, item.Ozet, item.Kaynak) ?? string.Empty);
-                var kaynakEnc = WebUtility.HtmlEncode(RadarMetni.Kaynak(item.Kaynak) ?? "Kaynak");
-                var nedenEnc = WebUtility.HtmlEncode(item.NedenOnemli ?? string.Empty);
-                var sonTarihHtml = item.SonTarihTahmini.HasValue
-                    ? $"<span style='display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:#2e2515;color:#fbbf24;font-size:11px;'>Son tarih: {item.SonTarihTahmini.Value:dd.MM.yyyy}</span>"
-                    : string.Empty;
-
-                sb.Append($@"
-      <div style='padding:12px 14px;margin-bottom:10px;background:#161619;border:1px solid #27272c;border-radius:10px;'>
-        <div style='margin-bottom:6px;font-size:11px;color:#a1a1aa;'>
-          <span style='display:inline-block;padding:2px 7px;border-radius:999px;background:#232328;color:{puanRenk};font-weight:600;margin-right:6px;'>{item.OnemPuani}/10</span>
-          <span>{kaynakEnc}</span>
-          {sonTarihHtml}
-        </div>
-        <a href='{linkEnc}' target='_blank' style='display:block;font-size:14.5px;font-weight:600;color:#f4f4f5;text-decoration:none;line-height:1.4;margin-bottom:5px;'>{baslikEnc} ↗</a>");
-
-                if (!string.IsNullOrWhiteSpace(ozetEnc))
-                {
-                    sb.Append($"<div style='font-size:13px;color:#a1a1aa;line-height:1.5;'>{ozetEnc}</div>");
-                }
-                if (!string.IsNullOrWhiteSpace(nedenEnc))
-                {
-                    sb.Append($"<div style='margin-top:6px;font-size:11.5px;color:#34d399;'>✦ {nedenEnc}</div>");
-                }
-
-                sb.Append("</div>");
-            }
-
-            sb.Append("</div>");
         }
     }
 }

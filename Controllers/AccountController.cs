@@ -316,15 +316,12 @@ namespace Mizan.Controllers
                 return RedirectToAction(nameof(Profil));
             }
 
-            var ad = HtmlEncoder.Default.Encode(kullanici.AdSoyad ?? kullanici.KullaniciAdi);
-            var html = $@"
-<div style=""background:#121214;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:28px;border-radius:12px;max-width:480px;margin:0 auto;border:1px solid #27272a;"">
-  <div style=""font-size:12px;color:#a1a1aa;letter-spacing:0.06em;text-transform:uppercase;margin-bottom:8px;"">Mizan</div>
-  <h2 style=""margin:0 0 10px;font-size:19px;color:#f4f4f5;"">Hatırlatma E-Postası Hazır ✓</h2>
-  <p style=""margin:0;font-size:14px;color:#a1a1aa;line-height:1.6;"">Merhaba {ad}, Mizan e-posta bildirimlerin başarıyla bağlandı. Görevlerine hatırlatma zamanı eklediğinde buraya otomatik bildirim gelecek.</p>
-</div>";
-
-            var basarili = await _emailService.SendEmailAsync(kullanici.Email, "Mizan — Test Hatırlatma E-Postası", html);
+            var html = EpostaSablonu.Sayfa(
+                "E-postan çalışıyor",
+                $"Merhaba {kullanici.AdSoyad ?? kullanici.KullaniciAdi}, hatırlatma saati verdiğin işler bu adrese gelecek.",
+                "",
+                "Bu e-postayı Hesap sayfasından sen istedin.");
+            var basarili = await _emailService.SendEmailAsync(kullanici.Email, "Mizan deneme e-postası", html);
             TempData[basarili ? "Mesaj" : "Hata"] = basarili
                 ? $"Test e-postası {kullanici.Email} adresine gönderildi."
                 : "E-posta gönderilemedi. E-posta ayarlarını kontrol et.";

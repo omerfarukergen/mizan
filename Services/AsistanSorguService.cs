@@ -124,7 +124,7 @@ namespace Mizan.Services
                 IlgiliSayfaUrl = seciliKategori != null
                     ? $"/Harcama/Index?kategoriId={seciliKategori.Id}&islemTuru={islemTuru}"
                     : $"/Harcama/Index?islemTuru={islemTuru}",
-                IlgiliSayfaMetni = "Finans'ta Gör",
+                IlgiliSayfaMetni = "Para'da gör",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Toplam", Deger = toplamStr, ParaMi = true, RenkSinif = islemTuru == "Gelir" ? "emerald" : null },
@@ -167,13 +167,13 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "Bakiye",
-                Baslik = $"Finans Özeti, {donemEtiket}",
+                Baslik = $"Para özeti, {donemEtiket}",
                 OzetMetin = $"{donemEtiket} döneminde gelirin {gelirStr}, giderin {giderStr} ve net bakiyen {netStr}.",
                 AnaDeger = netStr,
                 ParaBirimi = pb,
                 ParaDegeriMi = true,
                 IlgiliSayfaUrl = "/Harcama/Index",
-                IlgiliSayfaMetni = "Finans Paneline Git",
+                IlgiliSayfaMetni = "Para'ya git",
                 Metrikler = new List<SorguMetrikDto>
                 {
                     new() { Etiket = "Gelir", Deger = gelirStr, ParaMi = true, RenkSinif = "emerald" },
@@ -238,7 +238,7 @@ namespace Mizan.Services
                 OzetMetin = ozet,
                 AnaDeger = $"{gorevler.Count} görev",
                 IlgiliSayfaUrl = "/Gorev/Index",
-                IlgiliSayfaMetni = "Görevlere Git",
+                IlgiliSayfaMetni = "Görevlere git",
                 Ogeler = gorevler.Select(g =>
                 {
                     var oncelikEtiket = g.Oncelik switch { "Yuksek" => "Yüksek", "Dusuk" => "Düşük", _ => "Orta" };
@@ -295,7 +295,7 @@ namespace Mizan.Services
                 OzetMetin = ozet,
                 AnaDeger = $"{notlar.Count} not",
                 IlgiliSayfaUrl = string.IsNullOrWhiteSpace(q) ? "/Not/Index" : $"/Not/Index?arama={Uri.EscapeDataString(q)}",
-                IlgiliSayfaMetni = "Notlara Git",
+                IlgiliSayfaMetni = "Notlara git",
                 Ogeler = notlar.Select(n => new SorguOgeDto
                 {
                     Baslik = n.Baslik,
@@ -335,13 +335,13 @@ namespace Mizan.Services
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "AliskanlikDurum",
-                Baslik = "Bugünkü Alışkanlık Durumun",
+                Baslik = "Bugünkü alışkanlıkların",
                 OzetMetin = detaylar.Count > 0
                     ? $"Bugün {detaylar.Count} alışkanlıktan {tamam} tanesini tamamladın. En yüksek aktif serin: {enUzun} gün."
                     : "Henüz aktif bir alışkanlık tanımlamadın.",
                 AnaDeger = $"{tamam}/{detaylar.Count}",
                 IlgiliSayfaUrl = "/Aliskanlik/Index",
-                IlgiliSayfaMetni = "Alışkanlıklara Git",
+                IlgiliSayfaMetni = "Alışkanlıklara git",
                 Ogeler = detaylar.Take(6).Select(x => new SorguOgeDto
                 {
                     Baslik = x.Ad,
@@ -382,17 +382,17 @@ namespace Mizan.Services
                 .ToListAsync(cancellationToken);
 
             var ozet = ogeler.Count > 0
-                ? $"Seçili aralıkta en yüksek puanlı {ogeler.Count} Radar başlığı listelendi."
-                : "Bu aralıkta henüz Radar öğesi yok. Radar sayfasından anlık tarama başlatabilirsin.";
+                ? $"Radar'daki en önemli {ogeler.Count} haber."
+                : "Bu günlerde haber yok. Radar sayfasından yeni tarama başlatabilirsin.";
 
             return new AsistanSorguYanitDto
             {
                 SorguTipi = "RadarOzet",
-                Baslik = "📡 Öne Çıkan Radar Haberleri",
+                Baslik = "Öne çıkan haberler",
                 OzetMetin = ozet,
-                AnaDeger = ogeler.Count > 0 ? $"En yüksek {ogeler[0].OnemPuani}/10" : "0 öğe",
+                AnaDeger = ogeler.Count > 0 ? $"{ogeler.Count} haber" : "Haber yok",
                 IlgiliSayfaUrl = "/Radar/Index",
-                IlgiliSayfaMetni = "Mizan Radar'a Git",
+                IlgiliSayfaMetni = "Radar'a git",
                 Ogeler = ogeler.Select(r => new SorguOgeDto
                 {
                     Baslik = r.Baslik,

@@ -207,7 +207,7 @@ namespace Mizan.Services
                                 Periyot = periyot,
                                 KisaAciklama = tekrarEden
                                     ? $"{periyot} tekrar eden {(islemTuru == "Gelir" ? "gelir" : "gider")} önerisi"
-                                    : $"{kategori} · {tarih:dd MMM}"
+                                    : $"{kategori}, {tarih:dd MMM}"
                             });
 
                             continue;
@@ -237,7 +237,7 @@ namespace Mizan.Services
                             EmailHatirlatmaAktif = true,
                             Oncelik = oncelik,
                             Ikon = "✅",
-                            KisaAciklama = $"Son tarih: {sonTarih:dd MMM} · Hatırlatma: {saat}"
+                            KisaAciklama = $"Son tarih: {sonTarih:dd MMM}, hatırlatma {saat}"
                         });
                     }
                 }
