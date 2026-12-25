@@ -81,3 +81,11 @@
     height: 8px;
     background: var(--r);
 }
+
+/* ---------- Haftalık özet ---------- */
+.odak-gunleri { margin-top: 0; }
+.odak-gunleri span { font-size: 13px; font-variant-numeric: tabular-nums; }
+.alt-liste { border-top: 1px solid var(--cizgi); }
+.yedi { display: flex; gap: 5px; }
+.yedi i { width: 14px; height: 14px; border-radius: 50%; background: var(--dolgu); }
+.yedi .var { background: var(--r); }

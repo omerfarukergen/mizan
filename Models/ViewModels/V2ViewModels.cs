@@ -2,44 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Mizan.Models.ViewModels
 {
-    public class HaftalikOzetViewModel
-    {
-        public DateTime BaslangicTarihi { get; set; }
-        public DateTime BitisTarihi { get; set; }
-
-        public int ToplamGorevSayisi { get; set; }
-        public int TamamlananGorevSayisi { get; set; }
-        public int GorevTamamlamaOrani => ToplamGorevSayisi > 0
-            ? (int)Math.Round((double)TamamlananGorevSayisi * 100 / ToplamGorevSayisi)
-            : 0;
-
-        public int ToplamOdakDakika { get; set; }
-        public int OdakOturumSayisi { get; set; }
-        public List<GorevOdakOzet> EnCokOdaklanilanGorevler { get; set; } = new();
-
-        public int AliskanlikUyumYuzdesi { get; set; }
-        public int ToplamAliskanlikTamamlama { get; set; }
-        public int HedefAliskanlikTamamlama { get; set; }
-
-        public decimal HaftalikToplamHarcama { get; set; }
-        public List<KategoriHarcamaOzet> HarcamaKategoriDagilimi { get; set; } = new();
-        public List<string> MizanIcgoruleri { get; set; } = new();
-    }
-
-    public class GorevOdakOzet
-    {
-        public string GorevBaslik { get; set; } = string.Empty;
-        public int ToplamDakika { get; set; }
-        public int OturumSayisi { get; set; }
-    }
-
-    public class KategoriHarcamaOzet
-    {
-        public string KategoriAdi { get; set; } = string.Empty;
-        public decimal Tutar { get; set; }
-        public int Yuzde { get; set; }
-    }
-
     public class ProfilViewModel
     {
         [Required(ErrorMessage = "Adını yaz.")]
