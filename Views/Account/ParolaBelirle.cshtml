@@ -2,16 +2,20 @@
 @{
     ViewData["Title"] = "Yeni parolanı belirle";
 }
-<div class="sayfa dar">
-    <header class="sayfa-bas"><h1>Yeni parolanı belirle</h1></header>
-    <p>Hesabın hâlâ herkesin bildiği başlangıç parolasını kullanıyor. Yenisini belirleyince bütün sayfalar açılır.</p>
+@section Styles {
+    <link rel="stylesheet" href="~/css/hesap.css" asp-append-version="true" />
+}
+<main class="sayfa giris">
+    <span class="sim"><svg class="simge"><use href="#s-mizan" /></svg></span>
+    <h1>Yeni parolanı belirle</h1>
+    <p class="soluk">Başlangıç parolasını herkes biliyor. Kendi parolanı yazınca Mizan açılır.</p>
 
-    <section class="grup"><partial name="_ParolaFormu" model="Model" /></section>
+    <partial name="_ParolaFormu" model="Model" />
 
-    <form class="grup" asp-action="Logout" method="post">
-        <div class="kutu"><button type="submit" class="sat sil">Çıkış yap</button></div>
+    <form asp-action="Logout" method="post" class="vazgec">
+        <button type="submit" class="kaldir">Başka hesapla gir</button>
     </form>
-</div>
+</main>
 
 @section Scripts {
     <script src="~/js/hesap.js" asp-append-version="true"></script>

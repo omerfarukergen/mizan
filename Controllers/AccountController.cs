@@ -268,6 +268,14 @@ namespace Mizan.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> SifreDegistir(SifreDegistirViewModel model)
         {
+            var kilitliydi = User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1");
+            if (kilitliydi)
+            {
+                // Ekran başlangıç parolasını yeniden sormaz; hâlâ o mu diye aşağıda yine doğrulanır
+                model.MevcutParola = ParolaDegistirmeFiltresi.VarsayilanParola;
+                ModelState.Remove(nameof(model.MevcutParola));
+            }
+
             if (!ModelState.IsValid)
             {
                 TempData["Hata"] = "Parola değişmedi. Yeni parola en az 8 karakter olmalı ve iki kutuya da aynısı yazılmalı.";
@@ -287,7 +295,6 @@ namespace Mizan.Controllers
 
             kullanici.Parola = _passwordHasher.HashPassword(kullanici, model.YeniParola);
             await _context.SaveChangesAsync();
-            var kilitliydi = User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1");
             await SignInKullaniciAsync(kullanici, true, parolaDegistirmeli: false);
 
             TempData["Mesaj"] = "Parolan güncellendi. Diğer cihazlardaki oturumların kapatıldı.";

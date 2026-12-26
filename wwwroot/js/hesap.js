@@ -12,6 +12,24 @@
         document.getElementById('fotoBilgi').textContent = 'Kaydet’e basınca değişir.';
     });
 
+    // Eksik ya da farklı yazılan parolada düğme sessiz kalmaz, nedeni altında yazar
+    const form = document.querySelector('[data-parola-formu]');
+    const hata = document.getElementById('parolaHatasi');
+    form.noValidate = true;
+    form.addEventListener('input', () => { hata.textContent = ''; });
+    form.addEventListener('submit', (e) => {
+        const { MevcutParola: eski, YeniParola: yeni, YeniParolaTekrar: tekrar } = form.elements;
+        const [kutu, neden] = eski && !eski.value ? [eski, 'Şimdiki parolanı yaz.']
+            : yeni.value.length < 8 ? [yeni, yeni.value ? 'Yeni parolan en az 8 karakter olmalı.' : 'Yeni parolanı yaz.']
+            : tekrar.value !== yeni.value ? [tekrar, tekrar.value ? 'İki kutuya yazdıkların aynı değil.' : 'Yeni parolanı ikinci kutuya da yaz.']
+            : [];
+        if (!kutu) return;
+        e.preventDefault();
+        e.stopPropagation();
+        hata.textContent = neden;
+        kutu.focus();
+    });
+
     const guc = document.getElementById('parolaGucu');
     const ilkYazi = guc.textContent;
     document.querySelector('[name="YeniParola"]').addEventListener('input', (e) => {

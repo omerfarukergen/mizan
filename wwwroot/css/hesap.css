@@ -46,6 +46,9 @@
 .giris form > .dugme { width: 100%; margin-top: 16px; }
 .giris form > .uyari { padding: 0 16px 12px; }
 
+.giris .ayak .dugme { width: 100%; }
+.giris .vazgec { margin: 0; text-align: center; }
+
 /* ---------- Hata sayfaları ---------- */
 .durum { display: grid; align-content: center; gap: 12px; min-height: 70dvh; max-width: 520px; padding: 0 16px; }
 .durum .ayak { margin-top: 12px; }

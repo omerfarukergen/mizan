@@ -1,12 +1,20 @@
 @model string
-<form asp-action="SifreDegistir" method="post">
+@{
+    // Başlangıç parolasıyla giren kişi onu az önce yazdı, ikinci kez sorulmaz
+    var kilitli = User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1");
+}
+<form asp-action="SifreDegistir" method="post" data-parola-formu>
     <div class="kutu">
         <input type="text" name="username" value="@Model" autocomplete="username" hidden />
+        @if (!kilitli)
+        {
         <label class="sat alan"><span>Şimdiki</span><input type="password" name="MevcutParola" data-parola required autocomplete="current-password" /></label>
+        }
         <label class="sat alan"><span>Yeni</span><input type="password" name="YeniParola" data-parola minlength="8" maxlength="100" required autocomplete="new-password" aria-describedby="parolaGucu" /></label>
         <label class="sat alan"><span>Yeni, bir daha</span><input type="password" name="YeniParolaTekrar" data-parola minlength="8" maxlength="100" required autocomplete="new-password" /></label>
         <label class="sat alan"><span>Yazdıklarımı göster</span><input type="checkbox" class="anahtar" data-parola-goster /></label>
     </div>
     <p class="ipucu" id="parolaGucu" role="status">En az 8 karakter. Değişince öteki cihazlardaki oturumların kapanır.</p>
-    <div class="ayak grup"><button type="submit" class="dugme">Parolayı değiştir</button></div>
+    <p class="uyari" id="parolaHatasi" role="alert">@(kilitli ? TempData["Hata"] : null)</p>
+    <div class="ayak grup"><button type="submit" class="dugme @(kilitli ? "dolu" : null)">@(kilitli ? "Kaydet ve Mizan’ı aç" : "Parolayı değiştir")</button></div>
 </form>

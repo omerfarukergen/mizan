@@ -2,6 +2,8 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
     var paraBirimi = User.ParaBirimi();
+    // Parolasını belirlemeden açamayacağı sekmeleri görmesin
+    var menuVar = User.Identity?.IsAuthenticated == true && !User.HasClaim(Mizan.Services.ParolaDegistirmeFiltresi.ClaimTuru, "1");
     var csrfToken = Antiforgery.GetAndStoreTokens(Context).RequestToken;
 }
 <!DOCTYPE html>
@@ -22,7 +24,7 @@
 </head>
 <body data-currency="@paraBirimi">
     <partial name="_Simgeler" />
-    @if (User.Identity?.IsAuthenticated == true)
+    @if (menuVar)
     {
         <a class="atla" href="#icerik">İçeriğe geç</a>
         <partial name="_Menu" />

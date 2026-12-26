@@ -35,8 +35,6 @@ namespace Mizan.Services
                 return;
             }
 
-            // Sekmeye basan kişi neden aynı sayfada kaldığını görmeli
-            if (context.Controller is Controller sayfa) sayfa.TempData["Hata"] = Mesaj;
             context.Result = new RedirectToActionResult("Profil", "Account", null);
         }
 
