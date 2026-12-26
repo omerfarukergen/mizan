@@ -5,13 +5,13 @@ using Microsoft.AspNetCore.Mvc.Filters;
 namespace Mizan.Services
 {
     /// <summary>
-    /// Varsayılan parolayla ("1234") giriş yapan kullanıcıyı, parolasını değiştirene kadar Profil sayfasında tutar.
+    /// Varsayılan parolayla ("1234") giriş yapan kullanıcıyı, parolasını değiştirene kadar parola belirleme ekranında tutar.
     /// </summary>
     public class ParolaDegistirmeFiltresi : IActionFilter
     {
         public const string ClaimTuru = "ParolaDegistirmeli";
         public const string VarsayilanParola = "1234";
-        public const string Mesaj = "Varsayılan parolayla giriş yaptın. Devam etmek için aşağıdan yeni bir parola belirle.";
+        public const string Mesaj = "Sayfaların açılması için önce yeni bir parola belirle.";
 
         public void OnActionExecuting(ActionExecutingContext context)
         {
@@ -35,6 +35,8 @@ namespace Mizan.Services
                 return;
             }
 
+            // Sekmeye basan kişi neden aynı sayfada kaldığını görmeli
+            if (context.Controller is Controller sayfa) sayfa.TempData["Hata"] = Mesaj;
             context.Result = new RedirectToActionResult("Profil", "Account", null);
         }
 

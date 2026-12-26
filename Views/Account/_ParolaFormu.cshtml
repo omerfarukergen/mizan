@@ -1,0 +1,12 @@
+@model string
+<form asp-action="SifreDegistir" method="post">
+    <div class="kutu">
+        <input type="text" name="username" value="@Model" autocomplete="username" hidden />
+        <label class="sat alan"><span>Şimdiki</span><input type="password" name="MevcutParola" data-parola required autocomplete="current-password" /></label>
+        <label class="sat alan"><span>Yeni</span><input type="password" name="YeniParola" data-parola minlength="8" maxlength="100" required autocomplete="new-password" aria-describedby="parolaGucu" /></label>
+        <label class="sat alan"><span>Yeni, bir daha</span><input type="password" name="YeniParolaTekrar" data-parola minlength="8" maxlength="100" required autocomplete="new-password" /></label>
+        <label class="sat alan"><span>Yazdıklarımı göster</span><input type="checkbox" class="anahtar" data-parola-goster /></label>
+    </div>
+    <p class="ipucu" id="parolaGucu" role="status">En az 8 karakter. Değişince öteki cihazlardaki oturumların kapanır.</p>
+    <div class="ayak grup"><button type="submit" class="dugme">Parolayı değiştir</button></div>
+</form>

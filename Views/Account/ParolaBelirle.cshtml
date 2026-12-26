@@ -1,0 +1,18 @@
+@model string
+@{
+    ViewData["Title"] = "Yeni parolanı belirle";
+}
+<div class="sayfa dar">
+    <header class="sayfa-bas"><h1>Yeni parolanı belirle</h1></header>
+    <p>Hesabın hâlâ herkesin bildiği başlangıç parolasını kullanıyor. Yenisini belirleyince bütün sayfalar açılır.</p>
+
+    <section class="grup"><partial name="_ParolaFormu" model="Model" /></section>
+
+    <form class="grup" asp-action="Logout" method="post">
+        <div class="kutu"><button type="submit" class="sat sil">Çıkış yap</button></div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/hesap.js" asp-append-version="true"></script>
+}

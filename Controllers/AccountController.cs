@@ -107,7 +107,6 @@ namespace Mizan.Controllers
 
             if (varsayilanParola)
             {
-                TempData["Hata"] = ParolaDegistirmeFiltresi.Mesaj;
                 return RedirectToAction(nameof(Profil));
             }
 
@@ -187,6 +186,8 @@ namespace Mizan.Controllers
             var kullaniciId = AktifKullaniciId;
             var kullanici = await _context.Kullanicilar.AsNoTracking().FirstOrDefaultAsync(k => k.Id == kullaniciId);
             if (kullanici == null) return NotFound();
+
+            if (User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1")) return View("ParolaBelirle", kullanici.KullaniciAdi);
 
             return View(await ProfilViewModelOlusturAsync(kullanici));
         }
@@ -286,10 +287,11 @@ namespace Mizan.Controllers
 
             kullanici.Parola = _passwordHasher.HashPassword(kullanici, model.YeniParola);
             await _context.SaveChangesAsync();
+            var kilitliydi = User.HasClaim(ParolaDegistirmeFiltresi.ClaimTuru, "1");
             await SignInKullaniciAsync(kullanici, true, parolaDegistirmeli: false);
 
             TempData["Mesaj"] = "Parolan güncellendi. Diğer cihazlardaki oturumların kapatıldı.";
-            return RedirectToAction(nameof(Profil));
+            return kilitliydi ? RedirectToAction("Index", "Ajanda") : RedirectToAction(nameof(Profil));
         }
 
         [HttpPost]

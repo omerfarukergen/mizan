@@ -123,15 +123,25 @@ public sealed class GirisTestleri : IDisposable
         Assert.Equal("/Account/Profil", (await t.GetAsync("/Account/Kullanicilar")).Headers.Location!.OriginalString);
         Assert.Equal(HttpStatusCode.Forbidden, (await t.AjaxAsync("/Harcama/IslemKopyala?id=1", await t.JetonAsync("/Account/Profil"))).StatusCode);
 
+        // Neden ilerleyemediği ekranda yazmalı
+        await t.GetAsync("/Gorev");
+        var ekran = WebUtility.HtmlDecode(await t.MetinAsync("/Account/Profil"));
+        Assert.Contains("<h1>Yeni parolanı belirle</h1>", ekran);
+        Assert.Contains(ParolaDegistirmeFiltresi.Mesaj, ekran);
+        Assert.DoesNotContain("Verilerin", ekran);
+
         // Profili kaydetmek zorunluluğu kaldırmamalı, kısa parola kabul edilmemeli
-        await t.FormGonderAsync("/Account/Profil", "/Account/Profil", ("AdSoyad", "Yönetici"), ("ParaBirimi", "₺"));
+        await t.AjaxAsync("/Account/Profil?AdSoyad=Yönetici&ParaBirimi=₺", await t.JetonAsync("/Account/Profil"));
+        Assert.Equal("Yönetici", app.Db(d => d.Kullanicilar.Single(k => k.KullaniciAdi == "admin").AdSoyad));
         await t.FormGonderAsync("/Account/Profil", "/Account/SifreDegistir",
             ("MevcutParola", "1234"), ("YeniParola", "1234"), ("YeniParolaTekrar", "1234"));
         Assert.Equal(HttpStatusCode.Redirect, (await t.GetAsync("/Harcama")).StatusCode);
 
-        await t.FormGonderAsync("/Account/Profil", "/Account/SifreDegistir",
+        var degisti = await t.FormGonderAsync("/Account/Profil", "/Account/SifreDegistir",
             ("MevcutParola", "1234"), ("YeniParola", Parola), ("YeniParolaTekrar", Parola));
+        Assert.Equal("/", degisti.Headers.Location!.OriginalString);
         Assert.Equal(HttpStatusCode.OK, (await t.GetAsync("/Harcama")).StatusCode);
+        Assert.Contains("<h1>Hesap</h1>", await t.MetinAsync("/Account/Profil"));
         Assert.True(GirisYapildi(await app.YeniTarayici().GirisAsync("admin", Parola)));
     }
 }

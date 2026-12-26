@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    document.querySelector('[name="profilResmi"]').addEventListener('change', (e) => {
+    document.querySelector('[name="profilResmi"]')?.addEventListener('change', (e) => {
         const dosya = e.target.files[0];
         if (!dosya) return;
         const resim = new Image();
